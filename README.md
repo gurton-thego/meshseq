@@ -1,0 +1,94 @@
+# meshseq
+
+**Single-packet musical sequences over LoRa (MeshCore).**
+
+> **Experimental, pre-1.0.** The format (codec revision 4) is close to final but may still change before 1.0.
+> Breaking changes before then are listed in [CHANGELOG.md](CHANGELOG.md). At 1.0, revision 4 freezes and anything new arrives as an extension.
+
+meshseq fits a short piece of music (melody, bass, harmony and a drum loop) into one ordinary MeshCore text message:
+
+```
+sq1:#fKAyc7W0pXd1Em&+"uJPY"
+```
+
+That's the ringtone demo: 27 characters. Paste it into the preview box at **https://meshseq.mxdash.net** to hear it, or compose your own there.
+
+## What's in a sequence
+
+- Tempo (40–295 bpm), a grid from 8th notes to 32nd triplets, and any time signature that fits the grid.
+- Up to 10 voices, each a single line (one note at a time) with its own General MIDI instrument and a 29-semitone range.
+- Up to 8 drum patterns of 1–4 bars on an 8-sound kit, with a running order (A A A B …) that loops.
+- Repeats are coded, so a long but repetitive piece stays small: 120 bars of a looping phrase fit in under 40 characters.
+- No velocity, no pitch bend, no polyphony within a voice. Decoding is exact: what was encoded is what plays, nothing is generated or guessed. Converting from MIDI is where it's lossy.
+
+The text is `sq1:` followed by the bytes in basE91. The default budget is 130 characters. The editor shows how much of a message a sequence uses, and lets you go far past it while composing.
+
+## For app developers
+
+The full format is in [SPEC.md](SPEC.md). In short:
+
+| level | plays | for |
+|---|---|---|
+| **full** (the target) | every voice, the drum running order, with the reference synth or a General MIDI synth | apps |
+| **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
+| **minimal** | voice 1 as beeps | buzzer-only hardware |
+
+Every level should offer looping. Extensions (the drum arrangement and voices 3–10) are blocks a decoder can skip by their length, and skipping them still sounds right: older or smaller players fall back to voices 1–2 and the main pattern.
+
+**What full support takes:** basE91 decoding (about 30 lines) and parsing everything (about 150 lines) are small. The only real work is sound:
+- **If your app can host a web view,** run [`site/sq1-player.js`](site/sq1-player.js) in it, unchanged. It has no dependencies and is the reference sound.
+- **Native, no web view:** turn the song into a MIDI file (about 50 lines) and use the platform's MIDI playback.
+- **Zero code:** turn a message into a link that opens the demo page with it ready to play, `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url. See SPEC.md for the details.
+
+**Test vectors:** [`test-vectors.json`](test-vectors.json) lists strings with every expected note, drum hit and length, plus strings a decoder must reject. If you're writing a decoder, please try building it from SPEC.md and the vectors before reading the reference code. Anywhere you have to guess, or get a different answer, is a gap in the spec, and an issue about it is very welcome.
+
+Using the reference player in a web page:
+
+```js
+const song = SQ1.decodeText('sq1:#fKAyc7W0pXd1Em&+"uJPY"');
+const ctx = new AudioContext();            // create or resume it from a tap or click
+const out = SQ1.output(ctx);
+let end = SQ1.play(ctx, song, out);        // one pass; returns when it ends
+// to loop: start the next pass exactly at `end`
+const timer = setInterval(() => { if (ctx.currentTime > end - 0.5) end = SQ1.play(ctx, song, out, end); }, 100);
+// to stop: clearInterval(timer); SQ1.stop(out);
+```
+
+## In this repo
+
+| path | what it is |
+|---|---|
+| [`SPEC.md`](SPEC.md) | the format |
+| [`test-vectors.json`](test-vectors.json) | strings and exactly what they must decode to |
+| [`site/`](site) | the demo page: `index.html` (editor and preview), `sq1-player.js` (reference decoder and synth), the share image. This folder is what gets deployed. |
+| [`tools/meshseq.py`](tools/meshseq.py) | command-line encoder and decoder, MIDI in and out, Python 3.8+ standard library only |
+| [`tests/`](tests) | `check_vectors.py` and `check-vectors.js` check both reference decoders against the vectors; `make_vectors.py` rebuilds them |
+
+## Command line
+
+```
+python3 tools/meshseq.py info song.mid                  # list tracks and channels
+python3 tools/meshseq.py encode song.mid                # MIDI to an sq1: string that fits one message
+python3 tools/meshseq.py encode song.mid --split --patterns 8 --no-truncate   # every track, a full drum arrangement
+python3 tools/meshseq.py decode "sq1:..." -o out.mid    # back to MIDI
+```
+
+## Tests
+
+```
+python3 tests/check_vectors.py
+node tests/check-vectors.js
+```
+
+Both should report every vector passing.
+
+## Contributing
+
+Issues are the best way in, especially:
+- strings that decode wrong, play wrong, or break the editor (paste the string),
+- places where SPEC.md is unclear or doesn't match the reference code,
+- what arrives at the other end when a string goes through a particular MeshCore client.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,47 @@
+// Checks site/sq1-player.js against test-vectors.json.  Run: node tests/check-vectors.js
+// Also a worked example of reading the vectors from another language: decode, then compare tempo, grid, bar length,
+// sequence length, each voice's notes and every drum hit.
+const fs = require("fs"), path = require("path");
+const SQ1 = require(path.join(__dirname, "..", "site", "sq1-player.js"));
+const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "test-vectors.json"), "utf8"));
+const LETTERS = "ABCDEFGH";
+
+function describe(song, rev) {
+  const L = SQ1.songLength(song), voices = [];
+  song.parts.forEach((v, k) => {
+    const lastEnd = v.notes.reduce((m, n) => Math.max(m, n.s + n.l), 0);
+    if (!v.notes.length && !v.end) return;
+    const e = { voice: k + 1, instrument: v.voice, lowest: v.base, notes: v.notes.map((n) => [n.s, n.l, n.p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) };
+    if (v.end && v.end > lastEnd) e.ends_at = v.end;
+    voices.push(e);
+  });
+  const P = SQ1.barSteps(song) * song.drums.bars, hits = SQ1.drumEvents(song, L);
+  let drums = null;
+  if (hits.length || [song.drums.hits, ...(song.drums.extra || [])].some((p) => p.some((h) => h.some((s) => s < P)))) {
+    // the patterns in use, as the running order names them (unused ones dropped, as the reference does)
+    const order = (song.drums.order && song.drums.order.length ? song.drums.order : [0]);
+    const used = [...new Set(order.filter((x) => x))].sort((a, b) => a - b), all = [song.drums.hits, ...(song.drums.extra || [])];
+    const pats = [all[0], ...used.map((x) => all[x])];
+    drums = { bars: song.drums.bars, pattern_steps: P,
+      patterns: pats.map((h) => Object.fromEntries(h.map((s, k) => [SQ1.KIT[k], s.filter((x) => x < P).sort((a, b) => a - b)]).filter(([, s]) => s.length))),
+      order: order.map((x) => LETTERS[x ? used.indexOf(x) + 1 : 0]).join(""), hits };
+  }
+  return { revision: rev, grid: song.spq, bpm: song.bpm, bar_steps: SQ1.barSteps(song), length_steps: L, voices, drums };
+}
+// the same JSON text for equal values, whatever order the keys were written in
+const canon = (x) => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((q) => [q, v[q]])) : v);
+
+let failed = 0;
+for (const v of data.vectors) {
+  let ok;
+  try {
+    const bytes = v.text ? SQ1.b91decode(SQ1.cleanText(v.text).slice(4)) : Uint8Array.from(Buffer.from(v.hex, "hex"));
+    const got = describe(SQ1.decodeBytes(bytes), bytes[0] >> 4);
+    ok = !v.expect.error && canon(got) === canon(v.expect);
+    if (!ok && !v.expect.error) console.log("   got     ", canon(got).slice(0, 300), "\n   expected", canon(v.expect).slice(0, 300));
+  } catch (e) { ok = !!v.expect.error; if (!ok) console.log("   threw:", e.message); }
+  console.log(ok ? "ok  " : "FAIL", v.name);
+  if (!ok) failed++;
+}
+console.log(`${data.vectors.length - failed} of ${data.vectors.length} passed`);
+process.exit(failed ? 1 : 0);
