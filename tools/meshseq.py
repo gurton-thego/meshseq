@@ -28,7 +28,8 @@ PAYLOAD (sq1, codec revision 4)
             bit 3 a bar-length byte follows the header,
             bit 4 extension blocks follow the drums,
             bits 5-6 drum pattern length in bars minus 1 (1-4 bars),
-            bit 7 is 0
+            bit 7 loop: the sequence is meant to repeat until stopped (players
+            may cap it); 0 plays once unless the listener asks to loop
   Bar length, only if bit 3 is set: 1 byte, grid steps per bar (1-255).
     Otherwise a bar is 4 beats (4 * grid steps per quarter). On a 16th grid
     12 is 3/4 (or 6/8), 14 is 7/8, 20 is 5/4. Only the length is stored.
@@ -627,6 +628,8 @@ def encode_song(song):
             soft_data += soft_bytes(j, h, softs_w[j], plan[0])
     if arr or extra or levels or soft_data:
         parts |= 16
+    if song.get("loop"):
+        parts |= 128
     out = bytearray([(REV << 4) | spq, max(40, min(295, rnd(song["bpm"]))) - 40, parts])
     if parts & 8:
         out.append(bar)
@@ -689,6 +692,8 @@ def decode_song(b):
     song = empty_song()
     song["spq"], song["bpm"] = spq, b[1] + 40
     song["drums"]["bars"] = ((b[2] >> 5) & 3) + 1
+    if b[2] & 128:
+        song["loop"] = True
     i = 3
     limit = len(b)
 
@@ -1192,7 +1197,8 @@ def describe(song, payload):
         lines.append(f"drums: {kind}; {', '.join(used)}" + (f"; {soft} soft hits" if soft else "")
                      + level_note(song["drums"]))
     bar = bar_steps(song)
-    lines.append(f"{song_length(song) / bar:g} bars of {meter_name(song)} at {rnd(song['bpm'])} bpm; "
+    lines.append(f"{song_length(song) / bar:g} bars of {meter_name(song)} at {rnd(song['bpm'])} bpm"
+                 + (", looping" if song.get("loop") else "") + "; "
                  f"{len(payload)} bytes, {len(to_text(payload))} characters as text")
     return lines
 
@@ -1286,6 +1292,8 @@ def cmd_encode(args):
                                   report, args.patterns, not args.no_meter)
         if args.bar:
             song["bar"] = 0 if args.bar == 4 * args.grid else args.bar
+        if args.loop:
+            song["loop"] = True
         if args.no_truncate:
             payload, cut = encode_song(song)[0], 0
         else:
@@ -1378,6 +1386,8 @@ def main(argv=None):
                    help="one voice per track, up to 10: the busiest upper track is voice 1, the lowest is voice 2, "
                         "then the rest in file order, each with its own program change. Ignores -t/-c/--t2/--c2. "
                         "Voices 3+ are an extension and cost characters")
+    p.add_argument("--loop", action="store_true",
+                   help="mark the sequence to repeat until stopped (a header bit; costs nothing)")
     p.add_argument("--text-limit", type=int, default=DEFAULT_TEXT_LIMIT,
                    help=f"max characters including sq1: (default {DEFAULT_TEXT_LIMIT})")
     p.add_argument("--no-truncate", action="store_true", help="ignore the limit")

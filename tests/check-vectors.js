@@ -32,7 +32,9 @@ function describe(song, rev) {
       order: order.map((x) => LETTERS[x ? used.indexOf(x) + 1 : 0]).join(""), hits };
     if (song.drums.level != null && song.drums.level < SQ1.FULL_LEVEL) drums.level = song.drums.level;
   }
-  return { revision: rev, grid: song.spq, bpm: song.bpm, bar_steps: SQ1.barSteps(song), length_steps: L, voices, drums };
+  const out = { revision: rev, grid: song.spq, bpm: song.bpm, bar_steps: SQ1.barSteps(song), length_steps: L, voices, drums };
+  if (song.loop) out.loop = true; // header bit 7
+  return out;
 }
 // the same JSON text for equal values, whatever order the keys were written in
 const canon = (x) => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((q) => [q, v[q]])) : v);

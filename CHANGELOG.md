@@ -3,6 +3,25 @@
 meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
 At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
 
+## 0.6.0
+
+Nothing breaks: every 0.5.0 string decodes and plays the same.
+- Header bit 7 (was reserved) is the loop flag: the sequence should repeat until stopped. Costs nothing; players that
+  ignore it play the sequence once, and players may cap it. meshseq.py: `--loop`. The editor: "loop for recipient".
+  That was the last spare header bit; anything new from here on is an extension block.
+- Reference synth, clicks fixed:
+  - In Firefox-based browsers, instruments whose tone brightens and then darkens quickly at the start of a note (the
+    pianos, harp, guitars, basses, trumpet and others) clicked, because Firefox moves a filter in steps. Those quick, unresonant
+    sweeps are now a fade between two fixed filters, which is smooth everywhere and sounds the same. Slow or resonant
+    sweeps still move the filter.
+  - Each voice starts at its own point in the waveform, so voices playing the same note at once no longer double up and
+    click on sharp attacks.
+- The editor: "show other voices" shows the other voices faded behind the one being edited, for building chords across
+  voices; the mixer's channel dots light up as each channel plays; the preview box has a clear button; clear all and
+  loading a demo also clear an imported file's track pickers; the "how a sequence is packed" section covers extensions
+  3 and 4 and the loop flag. New rave cave and special effect demos.
+- Test vectors: a loop-flag vector (`loop: true` in its expectation); the demo vectors follow the new demos.
+
 ## 0.5.0
 
 Nothing breaks: every 0.4.0 string decodes and plays the same.

@@ -28,7 +28,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // sq1, revision 4: up to two voices (one note at a time each) plus looping drums.
 // Header: [rev<<4 | grid steps per beat] [tempo - 40] [parts]
 //   parts bit 0 voice 1, bit 1 voice 2, bit 2 drums, bit 3 a bar-length byte follows the header,
-//   bit 4 extension blocks follow the drums, bits 5-6 drum pattern length in bars minus 1 (1-4 bars), bit 7 reserved (0)
+//   bit 4 extension blocks follow the drums, bits 5-6 drum pattern length in bars minus 1 (1-4 bars),
+//   bit 7 loop: the sequence is meant to repeat until stopped
 // Bar length (only when bit 3 is set): 1 byte, steps per bar 1-255. Otherwise a bar is 4 beats.
 // Voice: [lowest note] [GM instrument] [byte count n: 1 byte if under 128, else 2 (low 7 bits | 0x80, then n >> 7)] [n event bytes]
 //   event: pitch code (bits 7-3) + length index (bits 2-0)
@@ -206,6 +207,7 @@ function encodeSong(song) {
     pats.forEach((h, j) => softData.push(...softBytes(j, h, softs[j], plan.P)));
   }
   if (arr || extra || levels.length || softData.length) parts |= 16;
+  if (song.loop) parts |= 128;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
   const voiceBytes = (x) => {
@@ -244,6 +246,7 @@ function decodeBytes(b) {
   const song = emptySong();
   song.spq = spq; song.bpm = b[1] + 40;
   song.drums.bars = ((b[2] >> 5) & 3) + 1;
+  if (b[2] & 128) song.loop = true;
   let i = 3;
   const need = (n) => { if (i + n > b.length) throw new Error("this sequence is cut off partway through, so it may not have been copied in full."); };
   if (b[2] & 8) {
@@ -590,7 +593,15 @@ function driveCurve(k) {
 }
 
 // one note of instrument `prog` at MIDI pitch `p`, from time t0 for dur seconds, into `out`
-function voiceNote(c, out, prog, p, t0, dur, level = 1) {
+// Each voice starts its oscillators at its own point in the waveform (a fraction of a period). Without this, two
+// voices playing the same note at the same moment on the same instrument are sample-for-sample identical and add up
+// to double the peak, which drives a sharp attack (pianos, harp) into the output's soft clip as a click. Spread like
+// this, any two of voices 1-4 sit at least a quarter period apart; voice 1 is unchanged.
+const VOICE_PHASE = [0, .5, .25, .75, .125, .625, .375, .875, .0625, .5625];
+const voicePhase = (k) => VOICE_PHASE[k] || 0;
+// which brightness envelopes become a fade between two filters (see voiceNote): quick ones on an unresonant filter
+const FADE_SWEEP = (R) => (R.ft ?? .2) < 0.4 && (R.q ?? (R.bp ? 1 : 0.7)) <= 1 && R.fe > 0;
+function voiceNote(c, out, prog, p, t0, dur, level = 1, phase = 0) {
   const R = INSTRUMENTS[prog] || INSTRUMENTS[81];
   const freq = 440 * Math.pow(2, (p - 69) / 12);
   const g = level * INSTRUMENT_LEVEL[prog];
@@ -598,6 +609,7 @@ function voiceNote(c, out, prog, p, t0, dur, level = 1) {
   const end = R.rev ? t0 + dur : t0 + Math.max(0.03, dur - Math.min(0.02, dur * 0.1));
   const stopAt = end + r * 4 + 0.05 + (R.echo ? R.echo[0] * 6 : 0);
   const nodes = [];
+  const ts = Math.max(c.currentTime, t0 - phase / freq); // the oscillators run silently from here until t0
 
   // amplitude envelope
   const amp = c.createGain(); amp.gain.value = 0;
@@ -626,11 +638,24 @@ function voiceNote(c, out, prog, p, t0, dur, level = 1) {
   if (R.dr) { const ws = c.createWaveShaper(); ws.curve = driveCurve(R.dr); ws.connect(head); head = ws; }
   // filter
   if (R.lp) {
-    const f = c.createBiquadFilter(); f.type = R.bp ? "bandpass" : "lowpass"; f.Q.value = R.q ?? (R.bp ? 1 : 0.7);
-    const cut = Math.min(16000, freq * R.lp + (R.bp ? 0 : 300));
-    if (R.fe) { f.frequency.setValueAtTime(Math.min(18000, cut * (1 + R.fe)), t0); f.frequency.setTargetAtTime(cut, t0, (R.ft ?? .2) / 3); }
-    else f.frequency.value = cut;
-    f.connect(head); head = f;
+    const type = R.bp ? "bandpass" : "lowpass", Q = R.q ?? (R.bp ? 1 : 0.7);
+    const cut = Math.min(16000, freq * R.lp + (R.bp ? 0 : 300)), ft = R.ft ?? .2;
+    const filter = (fr, into) => { const f = c.createBiquadFilter(); f.type = type; f.Q.value = Q; f.frequency.value = fr; f.connect(into); return f; };
+    if (R.fe && FADE_SWEEP(R)) {
+      // a quick brightness envelope on a plain filter: a fade from a bright filter to the dark one, not a moving
+      // filter. Firefox moves a filter's frequency in steps every few milliseconds, and on a fast sweep each step
+      // ticks; a fade between two fixed filters is smooth in every browser and sounds nearly the same.
+      const bright = c.createGain(), dark = c.createGain();
+      bright.gain.setValueAtTime(1, t0); bright.gain.setTargetAtTime(0, t0, ft / 3);
+      dark.gain.value = 0; dark.gain.setValueAtTime(0, t0); dark.gain.setTargetAtTime(1, t0, ft / 3);
+      bright.connect(head); dark.connect(head);
+      const split = c.createGain();
+      split.connect(filter(Math.min(18000, cut * (1 + R.fe)), bright)); split.connect(filter(cut, dark));
+      head = split;
+    } else if (R.fe) { // slow or resonant sweeps really move: their small steps don't tick, and a resonance has to travel
+      const f = filter(cut, head); f.frequency.setValueAtTime(Math.min(18000, cut * (1 + R.fe)), t0); f.frequency.setTargetAtTime(cut, t0, ft / 3);
+      head = f;
+    } else head = filter(cut, head);
   }
   // echo
   if (R.echo) {
@@ -668,9 +693,9 @@ function voiceNote(c, out, prog, p, t0, dur, level = 1) {
       if (R.fm) {
         const m = c.createOscillator(); m.frequency.value = freq * ratio * R.fm[0];
         const mg = c.createGain(); mg.gain.setValueAtTime(freq * ratio * R.fm[1], t0); mg.gain.setTargetAtTime(freq * ratio * R.fm[1] * 0.15, t0, R.fm[2] / 3);
-        m.connect(mg); mg.connect(o.frequency); m.start(t0); m.stop(stopAt);
+        m.connect(mg); mg.connect(o.frequency); m.start(ts); m.stop(stopAt);
       }
-      o.connect(lg); lg.connect(head); o.start(t0); o.stop(stopAt);
+      o.connect(lg); lg.connect(head); o.start(ts); o.stop(stopAt);
     }
     if (R.pc) { // a short percussive partial at the start (organ key click, music box tine)
       const o = c.createOscillator(); o.type = "sine"; o.frequency.value = freq * R.pc[0];
@@ -778,12 +803,12 @@ function play(c, song, out, when) {
   // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
   const sounding = song.parts.filter((v) => v.notes.length).length, vbus = c.createGain();
   vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(out);
-  for (const v of song.parts) {
+  for (const [k, v] of song.parts.entries()) {
     // each voice at its saved level (an extension; full when there isn't one)
     const vg = c.createGain(); vg.gain.value = levelGain(v.level); vg.connect(vbus);
     for (const n of v.notes) {
       const t = start + n.s * stepSec, d = n.l * stepSec;
-      events.push([t, () => voiceNote(c, vg, v.voice, n.p, t, d)]);
+      events.push([t, () => voiceNote(c, vg, v.voice, n.p, t, d, 1, voicePhase(k))]);
     }
   }
   const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(song.drums.level); dbus.connect(out);

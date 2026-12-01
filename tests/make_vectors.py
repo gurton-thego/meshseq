@@ -38,8 +38,11 @@ def expected(song, payload):
                  "hits": [list(h) for h in M.drum_events(song, L)]}
         if song["drums"].get("level") is not None and song["drums"]["level"] < M.FULL_LEVEL:
             drums["level"] = song["drums"]["level"]
-    return {"revision": payload[0] >> 4, "grid": song["spq"], "bpm": song["bpm"], "bar_steps": M.bar_steps(song),
-            "length_steps": L, "voices": voices, "drums": drums}
+    out = {"revision": payload[0] >> 4, "grid": song["spq"], "bpm": song["bpm"], "bar_steps": M.bar_steps(song),
+           "length_steps": L, "voices": voices, "drums": drums}
+    if song.get("loop"):
+        out["loop"] = True  # header bit 7; left out when the sequence plays once
+    return out
 
 
 def vec(name, note, text=None, hexs=None, error=None):
@@ -95,6 +98,11 @@ s = M.empty_song(); s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["d
 ph = [[0, 4, 72], [4, 4, 74], [8, 4, 76], [12, 4, 79], [16, 4, 77], [20, 4, 76], [24, 4, 74], [28, 4, 72], [32, 4, 71], [36, 4, 72], [40, 4, 74], [44, 4, 76], [48, 8, 72], [56, 8, 67]]
 s["parts"][0]["notes"] = [[a + k * 64, l, p] for k in range(30) for a, l, p in ph]
 V.append(vec("long repeat", "a 14-note, 4-bar phrase played 30 times: 120 bars from a few dozen bytes. A repeat may copy events it is itself producing", build(s)))
+
+# header bit 7: the 7/8 case marked to repeat until stopped
+s = M.decode_song(M.b91decode("MoRuVqxj00tc8jXj[CIAnBB8A")); s["loop"] = True
+V.append(vec("loop flag", "the 7/8 case with header bit 7 set: it should repeat until stopped. Same length as the 7/8 case; "
+             "a player that ignores the bit plays it once", build(s)))
 
 # extension 3: levels. voice 2 at level 10 (-10 dB), voice 3 at level 5 (-20 dB), the drums at level 12 (-6 dB)
 s = M.empty_song(); s["parts"].append(M.empty_voice(2))
@@ -165,7 +173,7 @@ V += [
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
                 "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
-                "order, which of each pattern's hits are soft, and any levels (0-14, in 2 dB steps below full; full is left out). Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
+                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, and any levels (0-14, in 2 dB steps below full; full is left out). Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)
