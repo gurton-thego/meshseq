@@ -174,7 +174,9 @@ button.danger, button.danger:hover { background: var(--warn); color: #2a0a05; bo
 /* mute / solo as a little mixing desk: one column per channel, name on top, then solo, then mute */
 .mix { display: flex; align-items: flex-start; gap: 10px; margin-top: -10px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
 .mix > .label { padding-top: 3px; }
-.mixdesk { display: grid; grid-auto-flow: column; grid-template-rows: auto auto auto; gap: 4px 6px; }
+.mixdesk { display: grid; grid-auto-flow: column; grid-template-rows: auto auto auto auto; gap: 4px 6px; }
+.mixdesk select { min-height: 28px; min-width: 40px; padding: 0 2px; font: 600 11px var(--f-mono); border-radius: 8px; text-align: center; }
+.mixdesk select.cut { border-color: var(--tie); color: var(--tie); }
 .mixdesk .ch { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; min-height: 22px; }
 .mixdesk .ch .dot { margin: 0; }
 .mixdesk .rowlabel { display: flex; align-items: center; justify-content: flex-end; font-size: 12px; font-weight: 700; color: var(--muted); padding-right: 4px; white-space: nowrap; }
@@ -479,9 +481,9 @@ details[open] > summary { margin-bottom: 8px; }
       <div class="count-bar" aria-hidden="true"><i id="countBar"></i></div>
     </div>
   </div>
-  <div class="mix" id="mix" role="group" aria-label="mute and solo, for playback only"></div>
+  <div class="mix" id="mix" role="group" aria-label="mixer: solo and mute for playback, level saved in the sequence"></div>
   <details class="hint" id="kpHint" hidden><summary>play a key to add that note after the selected one. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>piano key</dt><dd>add that note after the selected one, at the length picked above</dd><dt>rest</dt><dd>add a pause the same way</dd><dt>shorter · longer</dt><dd>change the selected note or rest</dd><dt>− · +</dt><dd>switch octaves</dd><dt>delete</dt><dd>remove the selected note; what follows moves up</dd></dl></div><div class="cmdgroup"><h3>several at once</h3><dl><dt>select, or <kbd>shift</kbd> + tap</dt><dd>pick a range of notes</dd><dt>copy · paste</dt><dd>paste goes after the selection, or replaces a range</dd><dt>delete · shorter · longer</dt><dd>act on the whole range</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>a</kbd> <kbd>w</kbd> <kbd>s</kbd> … <kbd>j</kbd></dt><dd>piano keys</dd><dt><kbd>r</kbd></dt><dd>rest</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>shorter, longer</dd><dt><kbd>z</kbd> <kbd>x</kbd></dt><dd>octave down, up</dd><dt><kbd>←</kbd> <kbd>→</kbd> · <kbd>shift</kbd></dt><dd>move · extend the range</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd> · <kbd>backspace</kbd></dt><dd>copy, cut, paste · delete</dd><dt><kbd>space</kbd></dt><dd>play from the selected note</dd></dl></div></div><p class="cmdnote">the copy is shared with the piano roll.</p></details>
-  <details class="hint" id="rollHint"><summary>click to add a note, drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>click an empty spot</dt><dd>add a note (drag across to make it longer)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add or delete</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>this voice / all voices</dt><dd>what the selection covers (never the drums)</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate</dt><dd>copy the bar range right after itself, pushing later notes along</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>alt</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
+  <details class="hint" id="rollHint"><summary>click to add a note, drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>click an empty spot</dt><dd>add a note (drag across to make it longer)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add or delete</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>this voice / all voices</dt><dd>what the selection covers (never the drums)</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate</dt><dd>copy the bar range right after itself, pushing later notes along</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd><dt>level</dt><dd>turn a voice or the drums down; saved in the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>alt</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
 
   <section class="panel" aria-labelledby="drumTitle">
     <div class="panel-head">
@@ -520,7 +522,7 @@ details[open] > summary { margin-bottom: 8px; }
       <span id="barLabel" class="mono"></span>
       <button id="barNext" type="button" aria-label="next bars">▶</button>
     </div>
-    <details class="hint"><summary>pattern A loops under the whole sequence. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>grid</h3><dl><dt>click a step</dt><dd>add or remove a hit (drag to paint several)</dd><dt>click a sound's name</dt><dd>hear it</dd><dt>1 · 2 · 3 · 4 bars</dt><dd>pattern length; longer costs more characters</dd></dl></div><div class="cmdgroup"><h3>arrangement</h3><dl><dt>+ pattern</dt><dd>copy the current pattern for a fill or change</dd><dt>tap a slot</dt><dd>change which pattern plays there</dd><dt>+ · −</dt><dd>add or remove a slot in the running order</dd></dl></div></div><p class="cmdnote">players that don't know about extra patterns just loop A, so keep the main groove there. the toms are short synthetic tones that also work as woodblocks or cowbells.</p></details>
+    <details class="hint"><summary>pattern A loops under the whole sequence. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>grid</h3><dl><dt>click a step</dt><dd>full hit, then soft hit (fainter), then off; drag to paint the same onto several</dd><dt>click a sound's name</dt><dd>hear it</dd><dt>1 · 2 · 3 · 4 bars</dt><dd>pattern length; longer costs more characters</dd></dl></div><div class="cmdgroup"><h3>arrangement</h3><dl><dt>+ pattern</dt><dd>copy the current pattern for a fill or change</dd><dt>tap a slot</dt><dd>change which pattern plays there</dd><dt>+ · −</dt><dd>add or remove a slot in the running order</dd></dl></div></div><p class="cmdnote">players that don't know about extra patterns just loop A, so keep the main groove there; ones that don't know soft hits play them full. the toms are short synthetic tones that also work as woodblocks or cowbells.</p></details>
   </section>
 
   <section class="panel result" aria-labelledby="ioTitle">
@@ -588,8 +590,15 @@ let CW = narrow() ? 20 : 22, CH = narrow() ? 14 : 15;
 //   pattern as [sound mask][bitmaps], then the running order to the end of the block, one byte per run:
 //   pattern index (0 = the main pattern) << 5 | (run length - 1). The order loops for the length of the sequence.
 //   Type 2, more voices: [mask, bit k = voice k + 3 is present], then each present voice exactly like a core voice.
+//   Type 3, levels: one byte per part that isn't at full level: part << 4 | level. Part 0-9 is voice 1-10, 15 the drums;
+//   level 0-14 is 30 dB to 2 dB below full, in 2 dB steps (15, full, is never written).
+//   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
+//   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4;
+// part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
+const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
+const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
 // what a new voice 3-10 starts as: a lowest note and an instrument, so each added voice sounds different
 const EXTRA_VOICES = [[60, 4], [48, 89], [60, 11], [60, 73], [48, 48], [60, 56], [28, 33], [48, 24]];
 const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low tom", "high tom", "crash"];
@@ -601,7 +610,8 @@ const emptyVoice = (k) => k >= 2 ? { base: EXTRA_VOICES[(k - 2) % 8][0], voice: 
   : k ? { base: 31, voice: 38, notes: [] } : { base: 60, voice: DEFAULT_VOICE, notes: [] };
 const emptyHits = () => [[], [], [], [], [], [], [], []];
 // hits: the main pattern; extra: more patterns (each 8 hit lists); order: running order of pattern indices, 0 = main ([] = loop the main one)
-const emptyDrums = () => ({ bars: 2, hits: emptyHits(), extra: [], order: [] });
+// soft / extraSoft: which of those hits are soft, in the same shape; level: the drums' level (missing = full)
+const emptyDrums = () => ({ bars: 2, hits: emptyHits(), extra: [], order: [], soft: emptyHits(), extraSoft: [] });
 const emptySong = () => ({ spq: 4, bpm: 120, bar: 0, parts: [emptyVoice(0), emptyVoice(1)], drums: emptyDrums(), active: 0 });
 const voiceLength = (v) => Math.max(lastNoteEnd(v.notes), v.end || 0);
 const varint = (n) => n < 128 ? [n] : [0x80 | (n & 0x7F), n >> 7];
@@ -619,23 +629,25 @@ function drumPlan(song) {
   if (!order.length) order = [0];
   const used = [...new Set(order.filter((x) => x))].sort((a, b) => a - b);
   const pats = [d.hits, ...used.map((x) => extra[x - 1])];
+  const softs = [d.soft || emptyHits(), ...used.map((x) => (d.extraSoft || [])[x - 1] || emptyHits())];
   order = order.map((x) => x ? used.indexOf(x) + 1 : 0);
   const masks = pats.map((h) => hitsMask(h, P));
   if (!masks.some((m) => m)) return null;
-  return { P, pats, masks, order };
+  return { P, pats, softs, masks, order };
 }
 const drumLength = (song) => { const p = drumPlan(song); return p ? p.P * p.order.length : 0; };
 // the sequence is as long as its longest part: a voice (with any trailing rest) or one pass of the drum running order
 function songLength(song) {
   return Math.max(drumLength(song), ...song.parts.map(voiceLength));
 }
-// every drum hit in the first `total` steps, as [step, sound]
+// every drum hit in the first `total` steps, as [step, sound, soft (1) or full (0)]
 function drumEvents(song, total) {
   const p = drumPlan(song), out = [];
   if (!p) return out;
+  const softSets = p.softs.map((h) => h.map((steps) => new Set(steps)));
   for (let slot = 0, t0 = 0; t0 < total; slot++, t0 += p.P) {
-    const h = p.pats[p.order[slot % p.order.length]];
-    h.forEach((steps, k) => { for (const s of steps) if (s < p.P && t0 + s < total) out.push([t0 + s, k]); });
+    const j = p.order[slot % p.order.length], h = p.pats[j];
+    h.forEach((steps, k) => { for (const s of steps) if (s < p.P && t0 + s < total) out.push([t0 + s, k, softSets[j][k].has(s) ? 1 : 0]); });
   }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
@@ -713,7 +725,14 @@ function plainOrder(plan, voices) {
   // the order may have dropped patterns: renumber what's left
   const used = [...new Set(o.filter((x) => x))].sort((a, b) => a - b);
   return { pats: [plan.pats[0], ...used.map((x) => plan.pats[x])], masks: [plan.masks[0], ...used.map((x) => plan.masks[x])],
-    order: o.map((x) => x ? used.indexOf(x) + 1 : 0) };
+    softs: [plan.softs[0], ...used.map((x) => plan.softs[x])], order: o.map((x) => x ? used.indexOf(x) + 1 : 0) };
+}
+// a soft-hits group for one pattern: only steps that are hits count. [] when the pattern has no soft hits
+function softBytes(index, hits, soft, P) {
+  const sets = hits.map((h) => new Set(h.filter((s) => s < P)));
+  const marked = soft.map((steps, k) => steps.filter((s) => s < P && sets[k].has(s)));
+  const mask = hitsMask(marked, P);
+  return mask ? [index, ...patternBytes(marked, mask, P)] : [];
 }
 function encodeSong(song) {
   const voices = song.parts.map((v) => { const ev = voiceEvents(v); return { v, ev, ...packVoice(ev) }; });
@@ -725,7 +744,17 @@ function encodeSong(song) {
   voices.forEach((x, k) => { if (k >= 2 && k < MAXVOICES && x.ev.length) extra |= 1 << (k - 2); });
   if (bar !== 4 * song.spq) parts |= 8;
   if (plan) parts |= 4 | ((clamp(song.drums.bars, 1, 4) - 1) << 5);
-  if (arr || extra) parts |= 16;
+  // levels: voices that have notes and aren't at full, then the drums
+  const levels = [];
+  voices.forEach((x, k) => { const L = x.v.level; if (k < MAXVOICES && x.ev.length && L != null && L < FULL_LEVEL) levels.push((k << 4) | clamp(L, 0, 14)); });
+  if (plan && song.drums.level != null && song.drums.level < FULL_LEVEL) levels.push((15 << 4) | clamp(song.drums.level, 0, 14));
+  // soft hits, numbered the way the written patterns are
+  const softData = [];
+  if (plan) {
+    const pats = arr ? arr.pats : [plan.pats[0]], softs = arr ? arr.softs : [plan.softs[0]];
+    pats.forEach((h, j) => softData.push(...softBytes(j, h, softs[j], plan.P)));
+  }
+  if (arr || extra || levels.length || softData.length) parts |= 16;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
   const voiceBytes = (x) => {
@@ -749,6 +778,8 @@ function encodeSong(song) {
     voices.forEach((x, k) => { if (k >= 2 && extra & (1 << (k - 2))) data.push(...voiceBytes(x)); });
     out.push(EXT_VOICES, ...varint(data.length), ...data);
   }
+  if (levels.length) out.push(EXT_LEVELS, ...varint(levels.length), ...levels);
+  if (softData.length) out.push(EXT_SOFT, ...varint(softData.length), ...softData);
   return { bytes: Uint8Array.from(out), voices, truncated };
 }
 
@@ -818,6 +849,7 @@ function decodeBytes(b) {
   };
   if (b[2] & 4) readPattern(song.drums.hits);
   if (b[2] & 16) {
+    const pendLevels = {}, pendSoft = {}; // applied after every block is read: blocks may come in any order
     while (i < b.length) {
       need(2);
       const type = b[i++];
@@ -841,8 +873,24 @@ function decodeBytes(b) {
             readVoice(song.parts[k + 2]);
           }
         });
+      } else if (type === EXT_LEVELS) {
+        for (; i < end; i++) pendLevels[b[i] >> 4] = b[i] & 15;
+      } else if (type === EXT_SOFT) {
+        bounded(() => { while (i < end) { need(1); const j = b[i++], h = emptyHits(); readPattern(h); pendSoft[j] = h; } });
       }
       i = end; // unknown blocks (and anything after a known block's data) are skipped
+    }
+    for (const [k, L] of Object.entries(pendLevels)) {
+      if (L >= FULL_LEVEL) continue;
+      if (+k === 15) song.drums.level = L;
+      else if (+k < song.parts.length) song.parts[+k].level = L;
+    }
+    for (const [j, h] of Object.entries(pendSoft)) {
+      const pat = +j === 0 ? song.drums.hits : song.drums.extra[+j - 1];
+      if (!pat) continue; // a pattern that doesn't exist
+      const soft = h.map((steps, k) => steps.filter((s) => pat[k].includes(s)));
+      if (+j === 0) song.drums.soft = soft;
+      else { while (song.drums.extraSoft.length < +j) song.drums.extraSoft.push(emptyHits()); song.drums.extraSoft[+j - 1] = soft; }
     }
   }
   return song;
@@ -987,10 +1035,10 @@ function parseMidi(buf) {
       if (kind === 0x90 && d2 > 0) { if (!active.has(key)) active.set(key, []); active.get(key).push([tick, d2]); }
       else if (kind === 0x80 || (kind === 0x90 && d2 === 0)) {
         const st = active.get(key);
-        if (st && st.length) { const [s] = st.shift(); notes.push({ start: s, end: tick, pitch: d1, ch, track: t }); }
+        if (st && st.length) { const [s, vel] = st.shift(); notes.push({ start: s, end: tick, pitch: d1, ch, track: t, vel }); }
       }
     }
-    for (const [key, st] of active) for (const [s] of st) notes.push({ start: s, end: tick, pitch: key % 128, ch: Math.floor(key / 128), track: t });
+    for (const [key, st] of active) for (const [s, vel] of st) notes.push({ start: s, end: tick, pitch: key % 128, ch: Math.floor(key / 128), track: t, vel });
   }
   tempos.sort((a, b) => a[0] - b[0]); timesigs.sort((a, b) => a[0] - b[0]);
   return { division, tempos, timesigs, names, notes, ntrks, programs };
@@ -1017,6 +1065,11 @@ function normSong(x) {
   x.active = clamp(x.active | 0, 0, x.parts.length - 1);
   x.drums.extra = Array.isArray(x.drums.extra) ? x.drums.extra.slice(0, MAXPATS - 1) : [];
   x.drums.order = Array.isArray(x.drums.order) ? x.drums.order.filter((i) => i >= 0 && i <= x.drums.extra.length) : [];
+  // soft hits run alongside the hit lists, one set of 8 per pattern
+  const eight = (h) => Array.isArray(h) && h.length === 8 && h.every(Array.isArray) ? h : emptyHits();
+  x.drums.soft = eight(x.drums.soft);
+  x.drums.extraSoft = x.drums.extra.map((_, i) => eight((x.drums.extraSoft || [])[i]));
+  for (const part of [...x.parts, x.drums]) if (!(Number.isInteger(part.level) && part.level >= 0 && part.level < FULL_LEVEL)) delete part.level;
   return x;
 }
 function validSong(x) { return x && Array.isArray(x.parts) && x.parts.length >= 2 && x.drums && Array.isArray(x.drums.hits) && x.spq >= 1 && x.spq <= 15; }
@@ -1315,6 +1368,8 @@ function setMeter(bar) {
   if (bar === old) return;
   song.drums.hits = song.drums.hits.map((h) => rebar(h, old, bar, bars));
   song.drums.extra = song.drums.extra.map((p) => p.map((h) => rebar(h, old, bar, bars)));
+  song.drums.soft = song.drums.soft.map((h) => rebar(h, old, bar, bars));
+  song.drums.extraSoft = song.drums.extraSoft.map((p) => p.map((h) => rebar(h, old, bar, bars)));
   song.bar = bar === 4 * song.spq ? 0 : bar;
 }
 // steps [a, b) of the bar range for a song; "to the end" ends where the sequence does
@@ -1708,6 +1763,9 @@ const KIT_SHORT = ["kick", "snare", "c. hat", "o. hat", "clap", "lo tom", "hi to
 let drumNow = null, drumPaint = null, drumPage = 0, drumEdit = 0, orderNow = -1;
 // pattern j's hit lists: 0 is the main pattern, 1-7 the extra ones
 const patHits = (j) => j ? song.drums.extra[j - 1] : song.drums.hits;
+const patSoft = (j) => j ? song.drums.extraSoft[j - 1] : song.drums.soft; // which of pattern j's hits are soft
+// a drum cell: 0 off, 1 a full hit, 2 a soft hit
+const cellState = (k, st) => !patHits(drumEdit)[k].includes(st) ? 0 : patSoft(drumEdit)[k].includes(st) ? 2 : 1;
 const shownOrder = () => song.drums.order.length ? song.drums.order : [0];
 const LETTERS = "ABCDEFGH";
 function setOrder(o) { song.drums.order = o.length === 1 && o[0] === 0 ? [] : o; }
@@ -1766,7 +1824,8 @@ function drawDrums() {
   const g = sizeCanvas($("drumGrid"), W, H);
   g.fillStyle = tok("--panel"); g.fillRect(0, 0, W, H);
   g.textBaseline = "middle";
-  const sets = patHits(drumEdit).map((h) => new Set(h)), beat = beatSteps(song), bar = barSteps(song);
+  const sets = patHits(drumEdit).map((h) => new Set(h)), softs = patSoft(drumEdit).map((h) => new Set(h));
+  const beat = beatSteps(song), bar = barSteps(song);
   for (let k = 0; k < 8; k++) {
     const y = k * rowH;
     g.fillStyle = sets[k].size ? tok("--fg") : tok("--muted");
@@ -1775,8 +1834,9 @@ function drawDrums() {
     for (let i = 0; i < count; i++) {
       const st = from + i, x = labelW + i * cell, on = sets[k].has(st);
       const onBeat = (st % bar) % beat === 0;
+      const soft = on && softs[k].has(st); // a soft hit: the same colour, fainter
       g.fillStyle = on ? tok("--note") : onBeat ? tok("--grid-strong") : tok("--soft");
-      g.globalAlpha = on ? 1 : onBeat ? 0.55 : 1;
+      g.globalAlpha = soft ? 0.42 : on ? 1 : onBeat ? 0.55 : 1;
       roundRect(g, x + 2, y + 3, cell - 4, rowH - 6, 4); g.fill();
       g.globalAlpha = 1;
     }
@@ -1802,11 +1862,12 @@ function drumAt(e) {
   const i = Math.floor((x - dv.labelW) / dv.cell);
   return i >= 0 && i < dv.count ? { k, st: dv.from + i } : null;
 }
-function setHit(k, st, on) {
-  const h = patHits(drumEdit)[k], i = h.indexOf(st);
-  if (on && i < 0) { h.push(st); h.sort((a, b) => a - b); }
-  if (!on && i >= 0) h.splice(i, 1);
+// v: 0 off, 1 full, 2 soft
+function setHit(k, st, v) {
+  const put = (h, on) => { const i = h.indexOf(st); if (on && i < 0) { h.push(st); h.sort((a, b) => a - b); } if (!on && i >= 0) h.splice(i, 1); };
+  put(patHits(drumEdit)[k], v > 0); put(patSoft(drumEdit)[k], v === 2);
 }
+const nextCell = (v) => (v + 1) % 3; // a click goes off → full → soft → off
 const dg = $("drumGrid");
 dg.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
@@ -1814,15 +1875,15 @@ dg.addEventListener("pointerdown", (e) => {
   if (c.label) { previewDrum(c.k); return; }
   if (e.pointerType === "touch") { drumPaint = { touch: true, c, x0: e.clientX, y0: e.clientY }; return; }
   e.preventDefault(); dg.setPointerCapture(e.pointerId);
-  const on = !patHits(drumEdit)[c.k].includes(c.st);
-  drumPaint = { on, prev: snapshot(), done: new Set([`${c.k}:${c.st}`]) };
-  setHit(c.k, c.st, on); if (on) previewDrum(c.k);
+  const v = nextCell(cellState(c.k, c.st));
+  drumPaint = { v, prev: snapshot(), done: new Set([`${c.k}:${c.st}`]) };
+  setHit(c.k, c.st, v); if (v) previewDrum(c.k, v === 2);
   render();
 });
 dg.addEventListener("pointermove", (e) => {
   if (!drumPaint || drumPaint.touch) return;
   const c = drumAt(e); if (!c || c.label || drumPaint.done.has(`${c.k}:${c.st}`)) return;
-  drumPaint.done.add(`${c.k}:${c.st}`); setHit(c.k, c.st, drumPaint.on); if (drumPaint.on) previewDrum(c.k);
+  drumPaint.done.add(`${c.k}:${c.st}`); setHit(c.k, c.st, drumPaint.v); if (drumPaint.v) previewDrum(c.k, drumPaint.v === 2);
   render();
 });
 function endDrumPaint(e) {
@@ -1830,8 +1891,8 @@ function endDrumPaint(e) {
   const d = drumPaint; drumPaint = null;
   if (d.touch) {
     if (Math.abs(e.clientX - d.x0) > 8 || Math.abs(e.clientY - d.y0) > 8 || e.type === "pointercancel") return;
-    const on = !patHits(drumEdit)[d.c.k].includes(d.c.st);
-    change(() => setHit(d.c.k, d.c.st, on)); if (on) previewDrum(d.c.k);
+    const v = nextCell(cellState(d.c.k, d.c.st));
+    change(() => setHit(d.c.k, d.c.st, v)); if (v) previewDrum(d.c.k, v === 2);
     return;
   }
   pushUndo(d.prev); render();
@@ -2309,9 +2370,9 @@ function drumHit(c, out, k, t) {
     n.connect(f); f.connect(envGain(c, out, t, 0.28, 1.1, 0.003)); run(n, 1.1);
   }
 }
-function previewDrum(k) {
+function previewDrum(k, soft = false) {
   if (playing) return;
-  const c = ctx(), out = masterOut(c), dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL; dbus.connect(out);
+  const c = ctx(), out = masterOut(c), dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL * (soft ? SOFT_GAIN : 1); dbus.connect(out);
   drumHit(c, dbus, k, c.currentTime + 0.005);
   setTimeout(() => { out.disconnect(); out.comp.disconnect(); }, 1800);
 }
@@ -2328,8 +2389,8 @@ function applyMix() {
   if (!playing) return;
   const now = audio.currentTime, set = (gn, v) => gn.gain.setTargetAtTime(v, now, 0.01);
   for (const p of playing.passes) {
-    p.voiceGains.forEach((gn, k) => set(gn, audible(k) ? 1 : 0));
-    set(p.drumGain, audible("d") ? 1 : 0);
+    p.voiceGains.forEach((gn, k) => set(gn, audible(k) ? p.levels[k] : 0));
+    set(p.drumGain, audible("d") ? p.drumLevel : 0);
     set(p.clickGain, $("metro").checked ? 1 : 0);
   }
 }
@@ -2340,17 +2401,20 @@ function syncMix() {
   if (desk.dataset.n !== String(keys.length)) {
     desk.textContent = ""; desk.dataset.n = keys.length;
     // the first column names the rows, for anyone who hasn't used a mixer: solo plays only what's soloed, mute silences
-    for (const [text, title] of [["mixer", ""], ["solo", "play only the soloed channels"], ["mute", "silence a channel"]]) {
+    for (const [text, title] of [["mixer", ""], ["solo", "play only the soloed channels"], ["mute", "silence a channel"],
+      ["level", "dB below full. unlike solo and mute, the level is saved in the sequence (an extension, 2 bytes plus 1 per part turned down)"]]) {
       const l = document.createElement("span"); l.className = "rowlabel"; l.textContent = text; if (title) l.title = title; desk.appendChild(l);
     }
-    // grid-auto-flow: column fills each column top to bottom: name, solo, mute
+    // grid-auto-flow: column fills each column top to bottom: name, solo, mute, level
     for (const key of keys) {
       const name = key === "d" ? "drums" : `voice ${key + 1}`;
       const ch = document.createElement("span"); ch.className = "ch"; ch.dataset.key = key;
       const dot = document.createElement("i"); dot.className = "dot"; ch.append(dot, key === "d" ? "drums" : `v${key + 1}`);
       const so = document.createElement("button"); so.type = "button"; so.dataset.s = ""; so.dataset.key = key; so.textContent = "S"; so.setAttribute("aria-label", `solo ${name}`);
       const m = document.createElement("button"); m.type = "button"; m.dataset.m = ""; m.dataset.key = key; m.textContent = "M"; m.setAttribute("aria-label", `mute ${name}`);
-      desk.append(ch, so, m);
+      const lv = document.createElement("select"); lv.dataset.lv = ""; lv.dataset.key = key; lv.setAttribute("aria-label", `${name} level, dB below full`);
+      for (let L = FULL_LEVEL; L >= 0; L--) { const o = document.createElement("option"); o.value = L; o.textContent = L === FULL_LEVEL ? "0" : `−${2 * (FULL_LEVEL - L)}`; lv.appendChild(o); }
+      desk.append(ch, so, m, lv);
     }
   }
   for (const el of desk.children) {
@@ -2359,6 +2423,11 @@ function syncMix() {
     if (el.classList.contains("ch")) el.querySelector(".dot").style.background = key === "d" ? tok("--muted") : voiceColor(key);
     if (el.dataset.m !== undefined) el.setAttribute("aria-pressed", String(mix.mute.has(key)));
     if (el.dataset.s !== undefined) el.setAttribute("aria-pressed", String(mix.solo.has(key)));
+    if (el.dataset.lv !== undefined) {
+      const L = (key === "d" ? song.drums : song.parts[key]).level ?? FULL_LEVEL;
+      el.value = L; el.classList.toggle("cut", L < FULL_LEVEL);
+      el.title = L < FULL_LEVEL ? `${key === "d" ? "drums" : `voice ${key + 1}`} plays ${2 * (FULL_LEVEL - L)} dB quieter, saved in the sequence` : "full level";
+    }
     el.classList.toggle("silent", !audible(key));
   }
 }
@@ -2367,6 +2436,14 @@ $("mix").addEventListener("click", (e) => {
   const key = b.dataset.key === "d" ? "d" : +b.dataset.key, set = b.dataset.m !== undefined ? mix.mute : mix.solo;
   set.has(key) ? set.delete(key) : set.add(key);
   syncMix(); applyMix();
+});
+// a level is part of the song: it goes through undo and into the text, and the playing sound follows straight away
+$("mix").addEventListener("change", (e) => {
+  const lv = e.target.closest("select[data-lv]"); if (!lv) return;
+  const key = lv.dataset.key === "d" ? "d" : +lv.dataset.key, L = +lv.value;
+  change(() => { const part = key === "d" ? song.drums : song.parts[key]; if (L >= FULL_LEVEL) delete part.level; else part.level = L; });
+  if (playing && !playing.src) for (const p of playing.passes) { if (key === "d") p.drumLevel = levelGain(L); else p.levels[key] = levelGain(L); }
+  applyMix();
 });
 $("metro").addEventListener("change", applyMix);
 // a metronome tick: a short blip, higher on the first beat of a bar
@@ -2388,8 +2465,10 @@ function schedulePass(start, from = 0) {
   // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
   const sounding = dec.parts.filter((v) => v.notes.length).length, vbus = c.createGain();
   vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(g);
-  const voiceGains = dec.parts.map((_, k) => { const vg = c.createGain(); vg.gain.value = audible(k) ? 1 : 0; vg.connect(vbus); return vg; });
-  const drumGain = c.createGain(); drumGain.gain.value = audible("d") ? 1 : 0; drumGain.connect(g);
+  // each voice's saved level (an extension), times mute / solo
+  const levels = dec.parts.map((v) => levelGain(v.level)), drumLevel = levelGain(dec.drums.level);
+  const voiceGains = dec.parts.map((_, k) => { const vg = c.createGain(); vg.gain.value = audible(k) ? levels[k] : 0; vg.connect(vbus); return vg; });
+  const drumGain = c.createGain(); drumGain.gain.value = audible("d") ? drumLevel : 0; drumGain.connect(g);
   const clickGain = c.createGain(); clickGain.gain.value = $("metro").checked ? 1 : 0; clickGain.connect(g);
   const stepSec = 60 / dec.bpm / dec.spq, P = patSteps(dec);
   // the notes are handed to the audio engine a little ahead of time (see pump), not all at once: a long
@@ -2402,9 +2481,10 @@ function schedulePass(start, from = 0) {
   const bar = barSteps(dec), beat = beatSteps(dec);
   for (let st = a; st < b; st++) if ((st % bar) % beat === 0) { const t = start + (st - a) * stepSec; events.push([t, () => clickAt(c, clickGain, t, st % bar === 0)]); }
   const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL; dbus.connect(drumGain);
-  for (const [st, k] of drumEvents(dec, b)) if (st >= a) { const t = start + (st - a) * stepSec; events.push([t, () => drumHit(c, dbus, k, t)]); }
+  const softBus = c.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus); // soft hits (an extension)
+  for (const [st, k, soft] of drumEvents(dec, b)) if (st >= a) { const t = start + (st - a) * stepSec; events.push([t, () => drumHit(c, soft ? softBus : dbus, k, t)]); }
   events.sort((x, y) => x[0] - y[0]);
-  const pass = { start, stepSec, total: b - a, offset: a, P, end: start + (b - a) * stepSec, gain: g, events, next: 0, voiceGains, drumGain, clickGain };
+  const pass = { start, stepSec, total: b - a, offset: a, P, end: start + (b - a) * stepSec, gain: g, events, next: 0, voiceGains, drumGain, clickGain, levels, drumLevel };
   playing.passes.push(pass);
   pump(pass);
   return pass;
@@ -2620,7 +2700,7 @@ $("redo").addEventListener("click", redo);
 $("clear").addEventListener("click", () => { stop(); change(() => { state.notes = []; delete state.end; }); $("status").textContent = `cleared voice ${song.active + 1}. undo brings the notes back.`; });
 $("clearDrums").addEventListener("click", () => {
   const j = drumEdit, many = song.drums.extra.length > 0;
-  change(() => { for (const h of patHits(j)) h.length = 0; });
+  change(() => { for (const h of [...patHits(j), ...patSoft(j)]) h.length = 0; });
   $("status").textContent = `${many ? `cleared pattern ${LETTERS[j]}` : "cleared the drums"}. undo brings them back.`;
 });
 $("meter").addEventListener("change", () => {
@@ -2634,6 +2714,7 @@ $("addPat").addEventListener("click", () => {
   const from = drumEdit;
   change(() => {
     song.drums.extra.push(patHits(from).map((h) => [...h]));
+    song.drums.extraSoft.push(patSoft(from).map((h) => [...h]));
     const j = song.drums.extra.length, o = shownOrder();
     if (patSteps(song) * (o.length + 1) <= MAX_STEPS) setOrder([...o, j]);
     drumEdit = j;
@@ -2644,6 +2725,7 @@ $("delPat").addEventListener("click", () => {
   const j = drumEdit; if (!j) return;
   change(() => {
     song.drums.extra.splice(j - 1, 1);
+    song.drums.extraSoft.splice(j - 1, 1);
     const o = shownOrder().filter((x) => x !== j).map((x) => x > j ? x - 1 : x);
     setOrder(o.length ? o : [0]);
     drumEdit = j - 1;
@@ -2704,14 +2786,17 @@ for (const b of $("barsSeg").children) b.addEventListener("click", () => {
   change(() => {
     const oldP = patSteps(song), newP = barSteps(song) * bars;
     // growing into empty bars: repeat each pattern so the beat sounds the same until it's changed
-    const grow = (p) => newP > oldP && !p.some((h) => h.some((s) => s >= oldP && s < newP))
-      ? p.map((h) => {
-        const base = h.filter((s) => s < oldP), out = [...h.filter((s) => s >= newP)];
-        for (let off = 0; off < newP; off += oldP) for (const s of base) if (s + off < newP) out.push(s + off);
-        return out.sort((x, y) => x - y);
-      }) : p;
-    song.drums.hits = grow(song.drums.hits);
-    song.drums.extra = song.drums.extra.map(grow);
+    // (a pattern's soft hits grow along with its hits)
+    const repeat = (h) => {
+      const base = h.filter((s) => s < oldP), out = [...h.filter((s) => s >= newP)];
+      for (let off = 0; off < newP; off += oldP) for (const s of base) if (s + off < newP) out.push(s + off);
+      return out.sort((x, y) => x - y);
+    };
+    const grows = (p) => newP > oldP && !p.some((h) => h.some((s) => s >= oldP && s < newP));
+    const d = song.drums, gm = grows(d.hits), ge = d.extra.map(grows);
+    if (gm) { d.hits = d.hits.map(repeat); d.soft = d.soft.map(repeat); }
+    d.extra = d.extra.map((p, i) => ge[i] ? p.map(repeat) : p);
+    d.extraSoft = d.extraSoft.map((p, i) => ge[i] ? p.map(repeat) : p);
     song.drums.bars = bars;
   });
 });
@@ -2761,13 +2846,18 @@ function songToMidi(x) {
   const div = x.spq * 120, tick = 120, total = songLength(x), ev = [];
   const chan = (k) => k < 9 ? k : k + 1; // channel 10 is the drums
   x.parts.forEach((v, k) => { const ch = chan(k); for (const n of v.notes) { ev.push([n.s * tick, 1, [0x90 | ch, n.p, 127]], [(n.s + n.l) * tick, 0, [0x80 | ch, n.p, 0]]); } });
-  for (const [st, k] of drumEvents(x, total)) ev.push([st * tick, 1, [0x99, KIT_GM[k], 127]], [(st + 1) * tick, 0, [0x89, KIT_GM[k], 0]]);
+  // soft hits: velocity 71 is about 10 dB down on a General MIDI synth (loudness follows velocity squared)
+  for (const [st, k, soft] of drumEvents(x, total)) ev.push([st * tick, 1, [0x99, KIT_GM[k], soft ? 71 : 127]], [(st + 1) * tick, 0, [0x89, KIT_GM[k], 0]]);
   ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const vlq = (n) => { const o = [n & 0x7F]; n >>= 7; while (n) { o.unshift((n & 0x7F) | 0x80); n >>= 7; } return o; };
   const us = Math.round(60000000 / x.bpm), trk = [0, 0xFF, 0x51, 3, us >> 16, (us >> 8) & 255, us & 255];
   const m = meterOf(barSteps(x), x.spq);
   if (m) trk.push(0, 0xFF, 0x58, 4, m[0], m[1], 24, 8);
   x.parts.forEach((v, k) => trk.push(0, 0xC0 | chan(k), v.voice & 0x7F));
+  // levels as channel volume (controller 7), which General MIDI synths also apply as a square law
+  const cc7 = (L) => Math.round(127 * Math.sqrt(levelGain(L)));
+  x.parts.forEach((v, k) => { if (v.level != null && v.level < FULL_LEVEL) trk.push(0, 0xB0 | chan(k), 7, cc7(v.level)); });
+  if (x.drums.level != null && x.drums.level < FULL_LEVEL) trk.push(0, 0xB9, 7, cc7(x.drums.level));
   let last = 0;
   for (const [t, , msg] of ev) { trk.push(...vlq(t - last), ...msg); last = t; }
   trk.push(...vlq(Math.max(last, total * tick) - last), 0xFF, 0x2F, 0);
@@ -2832,7 +2922,7 @@ function extractLine(midi, spq, pick, minRest = 2) {
   const step = midi.division / spq, sel = midi.notes.filter(pick), on = new Map();
   for (const n of sel) {
     const st = Math.round(n.start / step), e = Math.max(Math.round(n.end / step), st + 1), cur = on.get(st);
-    if (!cur || n.pitch > cur[2] || (n.pitch === cur[2] && e > cur[1])) on.set(st, [st, e, n.pitch]);
+    if (!cur || n.pitch > cur[2] || (n.pitch === cur[2] && e > cur[1])) on.set(st, [st, e, n.pitch, n.vel]);
   }
   const line = [];
   for (const st of [...on.keys()].sort((a, b) => a - b)) {
@@ -2843,20 +2933,28 @@ function extractLine(midi, spq, pick, minRest = 2) {
   for (let k = 0; k + 1 < line.length; k++) { const gap = line[k + 1][0] - line[k][1]; if (gap > 0 && gap < minRest) line[k][1] = line[k + 1][0]; }
   return { line, src: sel.length };
 }
-// Drum hits [[step, sound]] cut into pattern-length windows, the same rules as meshseq.py's arrange_drums.
+// Drum hits [[step, sound, soft]] cut into pattern-length windows, the same rules as meshseq.py's arrange_drums.
+// A soft hit and a full hit on the same step count as different.
 // patterns 1: the most common window loops (empty windows don't count). More: the most common windows become
 // patterns (the most common first) and each window plays the nearest one (fewest hits different).
+const SOFT_CUT = 0.6; // MIDI import: a drum hit under this share of the loudest hit's velocity comes in soft
 function arrangeDrums(hits, P, total, patterns) {
   const wins = [];
-  for (let w = 0; w < total; w += P) wins.push(hits.filter(([st]) => st >= w && st < w + P).map(([st, k]) => `${st - w}:${k}`).sort());
+  for (let w = 0; w < total; w += P) wins.push(hits.filter(([st]) => st >= w && st < w + P).map(([st, k, f]) => `${st - w}:${k}:${f}`).sort());
   const keyOf = (win) => win.join(","), count = new Map(), first = new Map(), byKey = new Map();
   wins.forEach((win, i) => { const k = keyOf(win); count.set(k, (count.get(k) || 0) + 1); if (!first.has(k)) { first.set(k, i); byKey.set(k, win); } });
   const rank = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || first.get(a) - first.get(b));
   const filled = rank.filter((k) => k);
-  if (!filled.length) return { main: emptyHits(), extra: [], order: [], windows: wins.length, exact: 0 };
+  if (!filled.length) return { main: emptyHits(), mainSoft: emptyHits(), extra: [], extraSoft: [], order: [], windows: wins.length, exact: 0 };
   const chosen = [filled[0], ...(patterns > 1 ? rank.filter((k) => k !== filled[0]).slice(0, patterns - 1) : [])];
-  const asHits = (k) => { const h = emptyHits(); for (const it of byKey.get(k)) { const [st, s] = it.split(":").map(Number); h[s].push(st); } h.forEach((x) => x.sort((a, b) => a - b)); return h; };
-  if (chosen.length === 1) return { main: asHits(chosen[0]), extra: [], order: [], windows: wins.length, exact: count.get(chosen[0]) };
+  const asHits = (k, soft) => {
+    const h = emptyHits();
+    for (const it of byKey.get(k)) { const [st, s, f] = it.split(":").map(Number); if (!soft || f) h[s].push(st); }
+    h.forEach((x) => x.sort((a, b) => a - b)); return h;
+  };
+  const out = { main: asHits(chosen[0]), mainSoft: asHits(chosen[0], true), extra: chosen.slice(1).map((k) => asHits(k)),
+    extraSoft: chosen.slice(1).map((k) => asHits(k, true)), windows: wins.length };
+  if (chosen.length === 1) return { ...out, order: [], exact: count.get(chosen[0]) };
   const sets = chosen.map((k) => new Set(byKey.get(k)));
   const dist = (win, set) => { const ws = new Set(win); let d = 0; for (const x of ws) if (!set.has(x)) d++; for (const x of set) if (!ws.has(x)) d++; return d; };
   let exact = 0;
@@ -2866,7 +2964,7 @@ function arrangeDrums(hits, P, total, patterns) {
     if (!bd) exact++;
     return best;
   });
-  return { main: asHits(chosen[0]), extra: chosen.slice(1).map(asHits), order, windows: wins.length, exact };
+  return { ...out, order, exact };
 }
 // The tracks (track:channel, drums left out) with their note counts and middle pitch, in file order.
 function midiRows(midi) {
@@ -2905,11 +3003,14 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
   }
   const bar = barSteps(x);
   const lines = x.parts.map((_, k) => picks[k] ? extractLine(midi, spq, picks[k]) : { line: [], src: 0 });
-  const step = midi.division / spq, hitMap = new Map();
+  const step = midi.division / spq, hitMap = new Map(); // "step:sound" -> [step, sound, loudest velocity there]
   if (bars) for (const n of midi.notes) if (n.ch === 9 && GM_TO_KIT[n.pitch] !== undefined) {
-    const st = Math.round(n.start / step), k = GM_TO_KIT[n.pitch]; hitMap.set(`${st}:${k}`, [st, k]);
+    const st = Math.round(n.start / step), k = GM_TO_KIT[n.pitch], key = `${st}:${k}`, cur = hitMap.get(key);
+    hitMap.set(key, [st, k, Math.max(cur ? cur[2] : 0, n.vel)]);
   }
-  const hits = [...hitMap.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // a drum hit well under the loudest one in the file comes in soft
+  const loudest = Math.max(0, ...[...hitMap.values()].map((h) => h[2]));
+  const hits = [...hitMap.values()].map(([st, k, vel]) => [st, k, vel < SOFT_CUT * loudest ? 1 : 0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const starts = [...lines.flatMap((l) => l.line.map((n) => n[0])), ...hits.map((h) => h[0])];
   // leading silence comes off in whole bars, so the music stays on the beat
   const offset = starts.length ? Math.floor(Math.min(...starts) / bar) * bar : 0;
@@ -2923,11 +3024,21 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
   });
   if (hits.length) {
     x.drums.bars = bars;
-    const P = patSteps(x), shifted = hits.map(([st, k]) => [st - offset, k]).filter(([st]) => st < MAX_STEPS);
+    const P = patSteps(x), shifted = hits.map(([st, k, f]) => [st - offset, k, f]).filter(([st]) => st < MAX_STEPS);
     const total = Math.min(MAX_STEPS, Math.max(songLength(x), ...shifted.map((h) => h[0] + 1)));
     const a = arrangeDrums(shifted, P, total, clamp(patterns, 1, MAXPATS));
-    x.drums.hits = a.main; x.drums.extra = a.extra; x.drums.order = a.order;
+    x.drums.hits = a.main; x.drums.soft = a.mainSoft; x.drums.extra = a.extra; x.drums.extraSoft = a.extraSoft; x.drums.order = a.order;
     report.drums = { windows: a.windows, matched: a.exact, patterns: 1 + a.extra.length };
+  }
+  // levels from the average velocity of each part, against the loudest part (the same rule as meshseq.py)
+  const means = [];
+  lines.forEach(({ line }, k) => { if (line.length) means.push([x.parts[k], line.reduce((t, n) => t + n[3], 0) / line.length]); });
+  const full = [...hitMap.values()].map((h) => h[2]).filter((v) => v >= SOFT_CUT * loudest); // soft hits are already quieter
+  if (hits.length && full.length) means.push([x.drums, full.reduce((t, v) => t + v, 0) / full.length]);
+  const ref = Math.max(0, ...means.map((m) => m[1]));
+  for (const [part, m] of means) {
+    const level = m > 0 ? clamp(FULL_LEVEL + Math.round(20 * Math.log10(m / ref)), 0, FULL_LEVEL) : 0;
+    if (level < FULL_LEVEL) part.level = level;
   }
   return { song: x, report };
 }

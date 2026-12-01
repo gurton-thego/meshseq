@@ -22,15 +22,22 @@ def expected(song, payload):
                  "notes": [list(n) for n in sorted(v["notes"])]}
             if v.get("end") and v["end"] > M.last_note_end(v["notes"]):
                 e["ends_at"] = v["end"]  # a trailing rest
+            if v.get("level") is not None and v["level"] < M.FULL_LEVEL:
+                e["level"] = v["level"]  # extension 3; left out at full level
             voices.append(e)
     plan = M.drum_plan(song)
     drums = None
     if plan:
-        P, pats, masks, order = plan
+        P, pats, masks, order, softs = plan
+        by_kit = lambda h: {M.KIT[k]: sorted(s for s in h[k] if s < P) for k in range(8) if any(s < P for s in h[k])}
         drums = {"bars": song["drums"]["bars"], "pattern_steps": P,
-                 "patterns": [{M.KIT[k]: sorted(s for s in h[k] if s < P) for k in range(8) if h[k] and any(s < P for s in h[k])} for h in pats],
+                 "patterns": [by_kit(h) for h in pats],
+                 # extension 4: which of each pattern's hits are soft (only bits on real hits count)
+                 "soft": [by_kit([[s for s in sh[k] if s in h[k]] for k in range(8)]) for h, sh in zip(pats, softs)],
                  "order": "".join(LETTERS[x] for x in order),
                  "hits": [list(h) for h in M.drum_events(song, L)]}
+        if song["drums"].get("level") is not None and song["drums"]["level"] < M.FULL_LEVEL:
+            drums["level"] = song["drums"]["level"]
     return {"revision": payload[0] >> 4, "grid": song["spq"], "bpm": song["bpm"], "bar_steps": M.bar_steps(song),
             "length_steps": L, "voices": voices, "drums": drums}
 
@@ -89,6 +96,53 @@ ph = [[0, 4, 72], [4, 4, 74], [8, 4, 76], [12, 4, 79], [16, 4, 77], [20, 4, 76],
 s["parts"][0]["notes"] = [[a + k * 64, l, p] for k in range(30) for a, l, p in ph]
 V.append(vec("long repeat", "a 14-note, 4-bar phrase played 30 times: 120 bars from a few dozen bytes. A repeat may copy events it is itself producing", build(s)))
 
+# extension 3: levels. voice 2 at level 10 (-10 dB), voice 3 at level 5 (-20 dB), the drums at level 12 (-6 dB)
+s = M.empty_song(); s["parts"].append(M.empty_voice(2))
+s["parts"][0]["notes"] = [[i * 4, 4, [72, 76, 79, 76][i % 4]] for i in range(16)]
+s["parts"][1]["notes"] = [[i * 8, 8, [48, 43][i % 2]] for i in range(8)]; s["parts"][1]["level"] = 10
+s["parts"][2]["notes"] = [[0, 32, 64], [32, 32, 67]]; s["parts"][2]["level"] = 5
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][1] = [4, 12]; s["drums"]["level"] = 12
+V.append(vec("extension 3: levels", "voice 2 at level 10 (-10 dB), voice 3 at level 5 (-20 dB), drums at level 12 (-6 dB); voice 1 is at full "
+             "level, so it isn't listed. A player without extension 3 plays everything at full level", build(s)))
+LEVELS = s
+# extension 4: soft hits. a 1-bar groove with soft ghost hats between full ones
+s = M.empty_song(); s["parts"][0]["notes"] = [[0, 8, 72], [8, 8, 67]]
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][1] = [4, 12]; s["drums"]["hits"][2] = list(range(0, 16, 2))
+s["drums"]["soft"][2] = [2, 6, 10, 14]; s["drums"]["soft"][1] = [12]
+V.append(vec("extension 4: soft hits", "closed hats on every 8th, the off-beat ones soft, and the second snare soft. Hits list each soft one with a 1. "
+             "A player without extension 4 plays them all full", build(s)))
+# soft hits in an arrangement: pattern B is a fill whose first half is soft
+s = M.empty_song(); s["parts"][0]["notes"] = [[0, 64, 72]]
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][2] = list(range(0, 16, 2))
+s["drums"]["extra"] = [[[0], list(range(0, 16, 2)), [], [], [], [], [], []]]
+s["drums"]["extraSoft"] = [[[], [0, 2, 4, 6], [], [], [], [], [], []]]; s["drums"]["order"] = [0, 0, 0, 1]
+s["drums"]["level"] = 13
+ARR_SOFT = s
+V.append(vec("extensions 1, 3 and 4 together", "an AAAB arrangement where pattern B's snare roll starts soft, and the drums at level 13 (-4 dB)", build(s)))
+# blocks may come in any order: the same payload with its extension blocks reversed
+def blocks_reversed(song):
+    b = M.encode_song(song)[0]
+    for i in range(3, len(b)):  # find where the blocks start: they parse to exactly the end
+        j, bl = i, []
+        try:
+            while j < len(b):
+                n, j2 = b[j + 1], j + 2  # [type][length varint][data]
+                if n & 0x80:
+                    n, j2 = (n & 0x7F) | (b[j + 2] << 7), j + 3
+                if j2 + n > len(b):
+                    raise ValueError
+                bl.append(b[j:j2 + n]); j = j2 + n
+        except (ValueError, IndexError):
+            continue
+        if j == len(b) and len(bl) >= 2 and all(x[0] in (1, 2, 3, 4) for x in bl):
+            out = b[:i] + b"".join(reversed(bl))
+            if M.decode_song(out) == M.decode_song(b):
+                return out
+    raise SystemExit("couldn't reorder the blocks")
+V.append(vec("extension blocks in another order", "the previous case with its blocks written 4, 3, 1: the soft hits name pattern B before the arrangement "
+             "block defines it. Decoders apply soft hits once every block is read, so this must decode exactly like the previous case",
+             hexs=blocks_reversed(ARR_SOFT).hex()))
+
 # the demo page's demos, as they are today
 page = open(os.path.join(HERE, "..", "site", "index.html"), encoding="utf-8").read()
 import re
@@ -110,8 +164,8 @@ V += [
 
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
-                "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7] following the running "
-                "order. Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
+                "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
+                "order, which of each pattern's hits are soft, and any levels (0-14, in 2 dB steps below full; full is left out). Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)

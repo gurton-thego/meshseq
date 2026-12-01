@@ -41,8 +41,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 //   pattern as [sound mask][bitmaps], then the running order to the end of the block, one byte per run:
 //   pattern index (0 = the main pattern) << 5 | (run length - 1). The order loops for the length of the sequence.
 //   Type 2, more voices: [mask, bit k = voice k + 3 is present], then each present voice exactly like a core voice.
+//   Type 3, levels: one byte per part that isn't at full level: part << 4 | level. Part 0-9 is voice 1-10, 15 the drums;
+//   level 0-14 is 30 dB to 2 dB below full, in 2 dB steps (15, full, is never written).
+//   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
+//   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4;
+// part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
+const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
+const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
 // what a new voice 3-10 starts as: a lowest note and an instrument, so each added voice sounds different
 const EXTRA_VOICES = [[60, 4], [48, 89], [60, 11], [60, 73], [48, 48], [60, 56], [28, 33], [48, 24]];
 const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low tom", "high tom", "crash"];
@@ -54,7 +61,8 @@ const emptyVoice = (k) => k >= 2 ? { base: EXTRA_VOICES[(k - 2) % 8][0], voice: 
   : k ? { base: 31, voice: 38, notes: [] } : { base: 60, voice: DEFAULT_VOICE, notes: [] };
 const emptyHits = () => [[], [], [], [], [], [], [], []];
 // hits: the main pattern; extra: more patterns (each 8 hit lists); order: running order of pattern indices, 0 = main ([] = loop the main one)
-const emptyDrums = () => ({ bars: 2, hits: emptyHits(), extra: [], order: [] });
+// soft / extraSoft: which of those hits are soft, in the same shape; level: the drums' level (missing = full)
+const emptyDrums = () => ({ bars: 2, hits: emptyHits(), extra: [], order: [], soft: emptyHits(), extraSoft: [] });
 const emptySong = () => ({ spq: 4, bpm: 120, bar: 0, parts: [emptyVoice(0), emptyVoice(1)], drums: emptyDrums(), active: 0 });
 const voiceLength = (v) => Math.max(lastNoteEnd(v.notes), v.end || 0);
 const varint = (n) => n < 128 ? [n] : [0x80 | (n & 0x7F), n >> 7];
@@ -72,23 +80,25 @@ function drumPlan(song) {
   if (!order.length) order = [0];
   const used = [...new Set(order.filter((x) => x))].sort((a, b) => a - b);
   const pats = [d.hits, ...used.map((x) => extra[x - 1])];
+  const softs = [d.soft || emptyHits(), ...used.map((x) => (d.extraSoft || [])[x - 1] || emptyHits())];
   order = order.map((x) => x ? used.indexOf(x) + 1 : 0);
   const masks = pats.map((h) => hitsMask(h, P));
   if (!masks.some((m) => m)) return null;
-  return { P, pats, masks, order };
+  return { P, pats, softs, masks, order };
 }
 const drumLength = (song) => { const p = drumPlan(song); return p ? p.P * p.order.length : 0; };
 // the sequence is as long as its longest part: a voice (with any trailing rest) or one pass of the drum running order
 function songLength(song) {
   return Math.max(drumLength(song), ...song.parts.map(voiceLength));
 }
-// every drum hit in the first `total` steps, as [step, sound]
+// every drum hit in the first `total` steps, as [step, sound, soft (1) or full (0)]
 function drumEvents(song, total) {
   const p = drumPlan(song), out = [];
   if (!p) return out;
+  const softSets = p.softs.map((h) => h.map((steps) => new Set(steps)));
   for (let slot = 0, t0 = 0; t0 < total; slot++, t0 += p.P) {
-    const h = p.pats[p.order[slot % p.order.length]];
-    h.forEach((steps, k) => { for (const s of steps) if (s < p.P && t0 + s < total) out.push([t0 + s, k]); });
+    const j = p.order[slot % p.order.length], h = p.pats[j];
+    h.forEach((steps, k) => { for (const s of steps) if (s < p.P && t0 + s < total) out.push([t0 + s, k, softSets[j][k].has(s) ? 1 : 0]); });
   }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
@@ -166,7 +176,14 @@ function plainOrder(plan, voices) {
   // the order may have dropped patterns: renumber what's left
   const used = [...new Set(o.filter((x) => x))].sort((a, b) => a - b);
   return { pats: [plan.pats[0], ...used.map((x) => plan.pats[x])], masks: [plan.masks[0], ...used.map((x) => plan.masks[x])],
-    order: o.map((x) => x ? used.indexOf(x) + 1 : 0) };
+    softs: [plan.softs[0], ...used.map((x) => plan.softs[x])], order: o.map((x) => x ? used.indexOf(x) + 1 : 0) };
+}
+// a soft-hits group for one pattern: only steps that are hits count. [] when the pattern has no soft hits
+function softBytes(index, hits, soft, P) {
+  const sets = hits.map((h) => new Set(h.filter((s) => s < P)));
+  const marked = soft.map((steps, k) => steps.filter((s) => s < P && sets[k].has(s)));
+  const mask = hitsMask(marked, P);
+  return mask ? [index, ...patternBytes(marked, mask, P)] : [];
 }
 function encodeSong(song) {
   const voices = song.parts.map((v) => { const ev = voiceEvents(v); return { v, ev, ...packVoice(ev) }; });
@@ -178,7 +195,17 @@ function encodeSong(song) {
   voices.forEach((x, k) => { if (k >= 2 && k < MAXVOICES && x.ev.length) extra |= 1 << (k - 2); });
   if (bar !== 4 * song.spq) parts |= 8;
   if (plan) parts |= 4 | ((clamp(song.drums.bars, 1, 4) - 1) << 5);
-  if (arr || extra) parts |= 16;
+  // levels: voices that have notes and aren't at full, then the drums
+  const levels = [];
+  voices.forEach((x, k) => { const L = x.v.level; if (k < MAXVOICES && x.ev.length && L != null && L < FULL_LEVEL) levels.push((k << 4) | clamp(L, 0, 14)); });
+  if (plan && song.drums.level != null && song.drums.level < FULL_LEVEL) levels.push((15 << 4) | clamp(song.drums.level, 0, 14));
+  // soft hits, numbered the way the written patterns are
+  const softData = [];
+  if (plan) {
+    const pats = arr ? arr.pats : [plan.pats[0]], softs = arr ? arr.softs : [plan.softs[0]];
+    pats.forEach((h, j) => softData.push(...softBytes(j, h, softs[j], plan.P)));
+  }
+  if (arr || extra || levels.length || softData.length) parts |= 16;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
   const voiceBytes = (x) => {
@@ -202,6 +229,8 @@ function encodeSong(song) {
     voices.forEach((x, k) => { if (k >= 2 && extra & (1 << (k - 2))) data.push(...voiceBytes(x)); });
     out.push(EXT_VOICES, ...varint(data.length), ...data);
   }
+  if (levels.length) out.push(EXT_LEVELS, ...varint(levels.length), ...levels);
+  if (softData.length) out.push(EXT_SOFT, ...varint(softData.length), ...softData);
   return { bytes: Uint8Array.from(out), voices, truncated };
 }
 
@@ -271,6 +300,7 @@ function decodeBytes(b) {
   };
   if (b[2] & 4) readPattern(song.drums.hits);
   if (b[2] & 16) {
+    const pendLevels = {}, pendSoft = {}; // applied after every block is read: blocks may come in any order
     while (i < b.length) {
       need(2);
       const type = b[i++];
@@ -294,8 +324,24 @@ function decodeBytes(b) {
             readVoice(song.parts[k + 2]);
           }
         });
+      } else if (type === EXT_LEVELS) {
+        for (; i < end; i++) pendLevels[b[i] >> 4] = b[i] & 15;
+      } else if (type === EXT_SOFT) {
+        bounded(() => { while (i < end) { need(1); const j = b[i++], h = emptyHits(); readPattern(h); pendSoft[j] = h; } });
       }
       i = end; // unknown blocks (and anything after a known block's data) are skipped
+    }
+    for (const [k, L] of Object.entries(pendLevels)) {
+      if (L >= FULL_LEVEL) continue;
+      if (+k === 15) song.drums.level = L;
+      else if (+k < song.parts.length) song.parts[+k].level = L;
+    }
+    for (const [j, h] of Object.entries(pendSoft)) {
+      const pat = +j === 0 ? song.drums.hits : song.drums.extra[+j - 1];
+      if (!pat) continue; // a pattern that doesn't exist
+      const soft = h.map((steps, k) => steps.filter((s) => pat[k].includes(s)));
+      if (+j === 0) song.drums.soft = soft;
+      else { while (song.drums.extraSoft.length < +j) song.drums.extraSoft.push(emptyHits()); song.drums.extraSoft[+j - 1] = soft; }
     }
   }
   return song;
@@ -732,13 +778,18 @@ function play(c, song, out, when) {
   // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
   const sounding = song.parts.filter((v) => v.notes.length).length, vbus = c.createGain();
   vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(out);
-  for (const v of song.parts) for (const n of v.notes) {
-    const t = start + n.s * stepSec, d = n.l * stepSec;
-    events.push([t, () => voiceNote(c, vbus, v.voice, n.p, t, d)]);
+  for (const v of song.parts) {
+    // each voice at its saved level (an extension; full when there isn't one)
+    const vg = c.createGain(); vg.gain.value = levelGain(v.level); vg.connect(vbus);
+    for (const n of v.notes) {
+      const t = start + n.s * stepSec, d = n.l * stepSec;
+      events.push([t, () => voiceNote(c, vg, v.voice, n.p, t, d)]);
+    }
   }
-  const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL; dbus.connect(out);
-  // drums follow the running order when there is one (an extension), else the main pattern loops
-  for (const [st, k] of drumEvents(song, total)) { const t = start + st * stepSec; events.push([t, () => drumHit(c, dbus, k, t)]); }
+  const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(song.drums.level); dbus.connect(out);
+  const softBus = c.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
+  // drums follow the running order when there is one (an extension), else the main pattern loops; soft hits play 10 dB down
+  for (const [st, k, soft] of drumEvents(song, total)) { const t = start + st * stepSec; events.push([t, () => drumHit(c, soft ? softBus : dbus, k, t)]); }
   events.sort((x, y) => x[0] - y[0]);
   const p = { c, out, events, next: 0 };
   passes.add(p);
@@ -758,7 +809,7 @@ function stop(out) {
   try { out.gain.setTargetAtTime(0, out.context.currentTime, 0.01); setTimeout(() => out.disconnect(), 200); } catch {}
 }
 
-const SQ1 = { PREFIX, cleanText, KIT, KIT_GM, DRUM_LEVEL, decodeText, encodeText, decodeBytes, encodeSong, songLength, drumEvents, barSteps, emptySong, play, stop, output, INSTRUMENTS, voiceNote, drumHit, b91encode, b91decode };
+const SQ1 = { PREFIX, cleanText, KIT, KIT_GM, DRUM_LEVEL, decodeText, encodeText, decodeBytes, encodeSong, songLength, drumEvents, barSteps, levelGain, FULL_LEVEL, SOFT_GAIN, emptySong, play, stop, output, INSTRUMENTS, voiceNote, drumHit, b91encode, b91decode };
 if (typeof module !== "undefined" && module.exports) module.exports = SQ1;
 else root.SQ1 = SQ1;
 })(typeof globalThis !== "undefined" ? globalThis : this);

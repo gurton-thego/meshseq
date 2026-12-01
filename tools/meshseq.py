@@ -75,10 +75,21 @@ PAYLOAD (sq1, codec revision 4)
     then each present voice, lowest first, laid out exactly like a core
     voice. A player without this extension plays voices 1 and 2.
     MIDI export puts voice n on channel n (voice 10 on channel 11).
+  Extension type 3, levels: one byte per part below full level,
+    part << 4 | level. part 0-9 = voice 1-10, 15 = the drums; level 0-14
+    in 2 dB steps below full (0 = -30 dB); 15 (full) is never written.
+    A player without this extension plays everything at full level.
+  Extension type 4, soft drum hits: groups to the end of the block, each
+    byte    pattern (0 = main, 1-7 as in type 1)
+    then a sound mask and bitmaps like a pattern's; a set bit makes that
+    hit soft (10 dB down). Bits on empty steps are ignored. Applied after
+    every block is read: blocks may come in any order. A player without
+    this extension plays every hit full.
   Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low tom,
        6 high tom, 7 crash. The toms are short, synthetic tones that also
        stand in for woodblocks, cowbells and similar.
-  Velocity isn't stored: every note and hit plays at full velocity (127).
+  Velocity isn't stored per note: notes play at 127 times their voice's
+  level, drum hits full or soft, times the drums' level.
   Length of the sequence: its longest part, either a voice (including
   trailing rests) or one pass of the drums (the pattern, or with an
   arrangement, pattern length * slots in the running order).
@@ -108,7 +119,10 @@ LOSSY CONVERSION RULES (MIDI to sq1)
      common window becomes the loop. With up to 8, the most common windows
      become patterns and each window plays the nearest one (fewest hits
      different) in a running order.
-  8. Velocity, controllers, pitch bend, program changes are dropped.
+  8. Velocity: a drum hit under 0.6 x the file's loudest drum velocity
+     comes in soft; each voice's average velocity (the drums': their full
+     hits') against the loudest sets its level. Controllers, pitch bend
+     and later program changes are dropped.
   9. If the result doesn't fit the text limit, whole bars are cut from the end.
 
 USAGE
@@ -130,6 +144,14 @@ MAXPATS = 8         # drum patterns in an arrangement, the main one included
 EXT_VOICES = 2      # extension block type: more voices (3-10)
 MAXVOICES = 10
 MAXEVENTS = 65535  # per voice, after repeats: far beyond any one message
+EXT_LEVELS = 3      # extension block type: part levels
+EXT_SOFT = 4        # extension block type: soft drum hits
+FULL_LEVEL = 15     # levels 0-15; each step below full is 2 dB quieter
+SOFT_GAIN = 10 ** (-10 / 20)  # soft drum hits play 10 dB below full
+
+
+def level_gain(L):
+    return 1.0 if L is None or L >= FULL_LEVEL else 10 ** (-(FULL_LEVEL - max(0, L)) * 2 / 20)
 # lowest note and instrument a new voice 3-10 starts with (matches the web composer)
 EXTRA_VOICES = [(60, 4), (48, 89), (60, 11), (60, 73), (48, 48), (60, 56), (28, 33), (48, 24)]
 HEADER_LEN = 3
@@ -360,7 +382,7 @@ def empty_song():
     """bar: steps per bar, 0 = 4 beats. drums: hits is the main pattern, extra more patterns,
     order the running order of pattern indices (0 = main; empty = loop the main one)."""
     return {"spq": 4, "bpm": 120, "bar": 0, "parts": [empty_voice(0), empty_voice(1)],
-            "drums": {"bars": 2, "hits": empty_hits(), "extra": [], "order": []}}
+            "drums": {"bars": 2, "hits": empty_hits(), "extra": [], "order": [], "soft": empty_hits(), "extraSoft": []}}
 
 
 def last_note_end(notes):
@@ -419,11 +441,13 @@ def drum_plan(song):
     order = [x for x in (d.get("order") or []) if x == 0 or 0 < x <= len(extra) and x < MAXPATS] or [0]
     used = sorted(set(x for x in order if x))
     pats = [d["hits"]] + [extra[x - 1] for x in used]
+    xs = d.get("extraSoft") or []
+    softs = [d.get("soft") or empty_hits()] + [xs[x - 1] if x - 1 < len(xs) else empty_hits() for x in used]
     order = [used.index(x) + 1 if x else 0 for x in order]
     masks = [hits_mask(h, P) for h in pats]
     if not any(masks):
         return None
-    return P, pats, masks, order
+    return P, pats, masks, order, softs
 
 
 def drum_length(song):
@@ -437,16 +461,18 @@ def song_length(song):
 
 
 def drum_events(song, total):
-    """Every drum hit in the first `total` steps, as (step, sound), in order."""
+    """Every drum hit in the first `total` steps, as (step, sound, soft): soft is 1 for a soft hit, else 0."""
     plan = drum_plan(song)
     out = []
     if not plan:
         return out
-    P, pats, _, order = plan
+    P, pats, _, order, softs = plan
+    soft_sets = [[set(x) for x in h] for h in softs]
     slot = t0 = 0
     while t0 < total:
-        for k, steps in enumerate(pats[order[slot % len(order)]]):
-            out += [(t0 + s, k) for s in steps if s < P and t0 + s < total]
+        j = order[slot % len(order)]
+        for k, steps in enumerate(pats[j]):
+            out += [(t0 + s, k, 1 if s in soft_sets[j][k] else 0) for s in steps if s < P and t0 + s < total]
         slot += 1
         t0 += P
     return sorted(out)
@@ -544,7 +570,7 @@ def pattern_bytes(hits, mask, P):
 def plain_order(plan, voices):
     """The shortest running order that plays the same (see the web composer's plainOrder):
     None when a plain loop of the main pattern does."""
-    P, pats, masks, o = plan
+    P, pats, masks, o, softs = plan
     n = len(o)
     if voices >= P * n:
         for p in range(1, n):
@@ -555,7 +581,15 @@ def plain_order(plan, voices):
         return None
     used = sorted(set(x for x in o if x))
     return ([pats[0]] + [pats[x] for x in used], [masks[0]] + [masks[x] for x in used],
-            [used.index(x) + 1 if x else 0 for x in o])
+            [used.index(x) + 1 if x else 0 for x in o], [softs[0]] + [softs[x] for x in used])
+
+
+def soft_bytes(index, hits, soft, P):
+    """A soft-hits group for one pattern; only steps that are hits count. Empty when it has no soft hits."""
+    sets = [set(s for s in h if s < P) for h in hits]
+    marked = [[s for s in steps if s < P and s in sets[k]] for k, steps in enumerate(soft)]
+    mask = hits_mask(marked, P)
+    return bytes([index]) + pattern_bytes(marked, mask, P) if mask else b""
 
 
 def encode_song(song):
@@ -578,7 +612,20 @@ def encode_song(song):
         parts |= 8
     if plan:
         parts |= 4 | ((max(1, min(4, song["drums"]["bars"])) - 1) << 5)
-    if arr or extra:
+    levels = []
+    for k, v in enumerate(song["parts"][:MAXVOICES]):
+        L = v.get("level")
+        if voice_events(v) and L is not None and L < FULL_LEVEL:
+            levels.append((k << 4) | max(0, min(14, L)))
+    dl = song["drums"].get("level")
+    if plan and dl is not None and dl < FULL_LEVEL:
+        levels.append((15 << 4) | max(0, min(14, dl)))
+    soft_data = b""
+    if plan:
+        pats_w, softs_w = (arr[0], arr[3]) if arr else ([plan[1][0]], [plan[4][0]])
+        for j, h in enumerate(pats_w):
+            soft_data += soft_bytes(j, h, softs_w[j], plan[0])
+    if arr or extra or levels or soft_data:
         parts |= 16
     out = bytearray([(REV << 4) | spq, max(40, min(295, rnd(song["bpm"]))) - 40, parts])
     if parts & 8:
@@ -604,7 +651,7 @@ def encode_song(song):
         P = plan[0]
         out += pattern_bytes(plan[1][0], plan[2][0], P)
     if arr:
-        pats, masks, order = arr
+        pats, masks, order, _ = arr
         data = bytearray([len(pats) - 1])
         for j in range(1, len(pats)):
             data += pattern_bytes(pats[j], masks[j], P)
@@ -622,6 +669,10 @@ def encode_song(song):
             if extra & (1 << (k - 2)):
                 data += voice_bytes(k)
         out += bytes([EXT_VOICES] + varint(len(data))) + data
+    if levels:
+        out += bytes([EXT_LEVELS] + varint(len(levels)) + levels)
+    if soft_data:
+        out += bytes([EXT_SOFT] + varint(len(soft_data))) + soft_data
     return bytes(out), truncated
 
 
@@ -728,6 +779,7 @@ def decode_song(b):
     if b[2] & 4:
         read_pattern(song["drums"]["hits"])
     if b[2] & 16:
+        pend_levels, pend_soft = {}, {}  # applied after every block is read: blocks may come in any order
         while i < len(b):
             need(2)
             typ, n = b[i], b[i + 1]
@@ -762,7 +814,39 @@ def decode_song(b):
                             song["parts"].append(empty_voice(len(song["parts"])))
                         read_voice(song["parts"][k + 2])
                 limit = len(b)
+            elif typ == EXT_LEVELS:
+                for x in b[i:end]:
+                    pend_levels[x >> 4] = x & 15
+            elif typ == EXT_SOFT:
+                limit = end
+                while i < end:
+                    need(1)
+                    j = b[i]
+                    i += 1
+                    h = empty_hits()
+                    read_pattern(h)
+                    pend_soft[j] = h
+                limit = len(b)
             i = end  # unknown blocks are skipped
+        for k, L in pend_levels.items():
+            if L >= FULL_LEVEL:
+                continue
+            if k == 15:
+                song["drums"]["level"] = L
+            elif k < len(song["parts"]):
+                song["parts"][k]["level"] = L
+        for j, h in pend_soft.items():
+            pat = song["drums"]["hits"] if j == 0 else (song["drums"]["extra"][j - 1] if j - 1 < len(song["drums"]["extra"]) else None)
+            if pat is None:
+                continue  # a pattern that doesn't exist
+            soft = [[s for s in steps if s in pat[k]] for k, steps in enumerate(h)]
+            if j == 0:
+                song["drums"]["soft"] = soft
+            else:
+                xs = song["drums"]["extraSoft"]
+                while len(xs) < j:
+                    xs.append(empty_hits())
+                xs[j - 1] = soft
     return song
 
 
@@ -798,8 +882,8 @@ def write_midi(path, song, velocity=127):
         for s, l, p in v["notes"]:
             events.append((s * tick, 1, bytes([0x90 | ch, p, velocity])))
             events.append(((s + l) * tick, 0, bytes([0x80 | ch, p, 0])))
-    for s, k in drum_events(song, total):
-        events.append((s * tick, 1, bytes([0x99, KIT_GM[k], velocity])))
+    for s, k, soft in drum_events(song, total):  # soft hits: velocity 71, about 10 dB down on a GM synth
+        events.append((s * tick, 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
         events.append(((s + 1) * tick, 0, bytes([0x89, KIT_GM[k], 0])))
     events.sort(key=lambda e: (e[0], e[1]))
 
@@ -810,6 +894,13 @@ def write_midi(path, song, velocity=127):
         trk += b"\x00\xFF\x58\x04" + bytes([meter[0], meter[1], 24, 8])
     for k, v in enumerate(song["parts"]):
         trk += b"\x00" + bytes([0xC0 | chan(k), v["voice"] & 0x7F])
+    cc7 = lambda L: rnd(127 * math.sqrt(level_gain(L)))  # levels as channel volume (GM applies it as a square law)
+    for k, v in enumerate(song["parts"]):
+        if v.get("level") is not None and v["level"] < FULL_LEVEL:
+            trk += b"\x00" + bytes([0xB0 | chan(k), 7, cc7(v["level"])])
+    dl = song["drums"].get("level")
+    if dl is not None and dl < FULL_LEVEL:
+        trk += b"\x00" + bytes([0xB9, 7, cc7(dl)])
     last = 0
     for t, _, msg in events:
         trk += _vlq(t - last) + msg
@@ -823,7 +914,7 @@ def write_midi(path, song, velocity=127):
 # ---------------------------------------------------- MIDI to sq1 (lossy)
 
 def extract_line(midi, spq, pick, min_rest=2):
-    """Skyline melody in absolute grid steps: [[start, end, pitch], ...]."""
+    """Skyline melody in absolute grid steps: [[start, end, pitch, velocity], ...]."""
     step = midi.division / spq
     sel = [n for n in midi.notes if pick(n)]
     onsets = {}
@@ -832,7 +923,7 @@ def extract_line(midi, spq, pick, min_rest=2):
         e = max(rnd(n.end / step), s + 1)
         cur = onsets.get(s)
         if cur is None or n.pitch > cur[2] or (n.pitch == cur[2] and e > cur[1]):
-            onsets[s] = [s, e, n.pitch]
+            onsets[s] = [s, e, n.pitch, n.velocity]
     line = []
     for s in sorted(onsets):
         note = onsets[s]
@@ -860,28 +951,34 @@ def choose_base(pitches):
     return best[1]
 
 
+SOFT_CUT = 0.6  # MIDI import: a drum hit under this share of the loudest hit's velocity comes in soft
+
+
 def arrange_drums(hits, P, total, patterns):
-    """Drum hits [(step, sound)] cut into pattern-length windows. With patterns=1 the most common
-    window loops (empty windows don't count). With more, the most common windows become patterns
-    (the most common first) and every window plays the nearest one (fewest hits different).
-    Returns (main hits, extra patterns, order, windows, windows matched exactly)."""
+    """Drum hits [(step, sound, soft)] cut into pattern-length windows. With patterns=1 the most
+    common window loops (empty windows don't count). With more, the most common windows become
+    patterns (the most common first) and every window plays the nearest one (fewest hits different).
+    A soft hit and a full hit on the same step count as different.
+    Returns (main (hits, soft), extra [(hits, soft)], order, windows, windows matched exactly)."""
     wins = []
     for w in range(0, total, P):
-        wins.append(frozenset((s - w, k) for s, k in hits if w <= s < w + P))
+        wins.append(frozenset((s - w, k, soft) for s, k, soft in hits if w <= s < w + P))
     count, first = Counter(wins), {}
     for i, key in enumerate(wins):
         first.setdefault(key, i)
     rank = sorted(count, key=lambda k: (-count[k], first[k]))
     filled = [k for k in rank if k]
     if not filled:
-        return empty_hits(), [], [], len(wins), 0
+        return (empty_hits(), empty_hits()), [], [], len(wins), 0
     chosen = [filled[0]] + ([k for k in rank if k != filled[0]][:patterns - 1] if patterns > 1 else [])
 
     def as_hits(key):
-        h = empty_hits()
-        for s, k in sorted(key):
+        h, soft = empty_hits(), empty_hits()
+        for s, k, f in sorted(key):
             h[k].append(s)
-        return h
+            if f:
+                soft[k].append(s)
+        return h, soft
 
     if len(chosen) == 1:
         return as_hits(chosen[0]), [], [], len(wins), count[chosen[0]]
@@ -949,9 +1046,15 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
         else:
             lines.append(extract_line(midi, spq, pick, min_rest))
     step = midi.division / spq
-    hits = sorted({(rnd(n.start / step), GM_TO_KIT[n.pitch]) for n in midi.notes
-                   if drums_bars and n.channel == 9 and n.pitch in GM_TO_KIT})
-    starts = [n[0] for line, _ in lines for n in line] + [s for s, _ in hits]
+    vel = {}  # (step, sound) -> loudest velocity there
+    for n in midi.notes:
+        if drums_bars and n.channel == 9 and n.pitch in GM_TO_KIT:
+            key = (rnd(n.start / step), GM_TO_KIT[n.pitch])
+            vel[key] = max(vel.get(key, 0), n.velocity)
+    # a drum hit well under the loudest one in the file comes in soft
+    loudest = max(vel.values(), default=0)
+    hits = sorted((s, k, int(v < SOFT_CUT * loudest)) for (s, k), v in vel.items())
+    starts = [n[0] for line, _ in lines for n in line] + [s for s, _, _ in hits]
     # leading silence comes off in whole bars, so the music stays on the beat
     offset = (min(starts) // bar) * bar if starts else 0
     for k, (line, src) in enumerate(lines):
@@ -960,9 +1063,9 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
             v["voice"] = instruments[k]
         if not line:
             continue
-        v["base"] = choose_base([p for _, _, p in line])
+        v["base"] = choose_base([n[2] for n in line])
         folded = 0
-        for s, e, p in line:
+        for s, e, p, _ in line:
             q = fold(p, v["base"])
             folded += q != p
             v["notes"].append([s - offset, e - s, q])
@@ -970,11 +1073,22 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
     if hits:
         song["drums"]["bars"] = drums_bars
         P = pat_steps(song)
-        hits = [(s - offset, k) for s, k in hits]
-        total = max([song_length(song)] + [s + 1 for s, _ in hits])
+        hits = [(s - offset, k, f) for s, k, f in hits]
+        total = max([song_length(song)] + [s + 1 for s, _, _ in hits])
         main, extra, order, seen, exact = arrange_drums(hits, P, total, max(1, min(MAXPATS, patterns)))
-        song["drums"].update(hits=main, extra=extra, order=order)
+        song["drums"].update(hits=main[0], soft=main[1], extra=[e[0] for e in extra],
+                             extraSoft=[e[1] for e in extra], order=order)
         report["drums"] = (seen, exact, 1 + len(extra))
+    # levels from the average velocity of each part, against the loudest part
+    means = [(v, sum(n[3] for n in line) / len(line)) for v, (line, _) in zip(song["parts"], lines) if line]
+    full = [v for v in vel.values() if v >= SOFT_CUT * loudest]  # soft hits are already quieter
+    if hits and full:
+        means.append((song["drums"], sum(full) / len(full)))
+    ref = max((m for _, m in means), default=0)
+    for part, m in means:
+        level = max(0, min(FULL_LEVEL, FULL_LEVEL + rnd(20 * math.log10(m / ref)))) if m > 0 else 0
+        if level < FULL_LEVEL:
+            part["level"] = level
     return song
 
 
@@ -1047,6 +1161,11 @@ def parse_payload_arg(arg):
         raise SystemExit("couldn't read the payload as sq1: text, hex, or a file")
 
 
+def level_note(part):
+    L = part.get("level")
+    return f"; level {2 * (L - FULL_LEVEL)} dB" if L is not None and L < FULL_LEVEL else ""
+
+
 def describe(song, payload):
     lines = []
     for k, v in enumerate(song["parts"]):
@@ -1058,7 +1177,8 @@ def describe(song, payload):
         lines.append(f"voice {k + 1}: {len(v['notes'])} notes, instrument {v['voice']}, range "
                      f"{note_name(v['base'])}-{note_name(v['base'] + SPAN - 1)}, "
                      f"{sum(len(t[1]) for t in toks)} bytes"
-                     + (f" ({len(reps)} repeats covering {sum(t[2] for t in reps)} events)" if reps else ""))
+                     + (f" ({len(reps)} repeats covering {sum(t[2] for t in reps)} events)" if reps else "")
+                     + level_note(v))
     plan = drum_plan(song)
     if plan:
         mask = 0
@@ -1068,7 +1188,9 @@ def describe(song, payload):
         arr = plain_order(plan, max(voice_length(v) for v in song["parts"]))
         kind = (f"{len(arr[0])} {song['drums']['bars']}-bar patterns, running order "
                 + " ".join("ABCDEFGH"[x] for x in arr[2])) if arr else f"{song['drums']['bars']}-bar pattern"
-        lines.append(f"drums: {kind}; {', '.join(used)}")
+        soft = sum(len(set(sx) & set(hx)) for ps, hs in zip(plan[4], plan[1]) for sx, hx in zip(ps, hs))
+        lines.append(f"drums: {kind}; {', '.join(used)}" + (f"; {soft} soft hits" if soft else "")
+                     + level_note(song["drums"]))
     bar = bar_steps(song)
     lines.append(f"{song_length(song) / bar:g} bars of {meter_name(song)} at {rnd(song['bpm'])} bpm; "
                  f"{len(payload)} bytes, {len(to_text(payload))} characters as text")
@@ -1097,16 +1219,18 @@ def dump(song):
             i += 1
     plan = drum_plan(song)
     if plan:
-        P, pats, masks, order = plan
+        P, pats, masks, order, softs = plan
         B = bar_steps(song)
         for j, h in enumerate(pats):
             out.append(("drums:" if len(pats) == 1 else f"drums, pattern {'ABCDEFGH'[j]}:") + ("" if masks[j] else " (silent)"))
             for k, steps in enumerate(h):
                 if masks[j] & (1 << k):
-                    row = "".join("x" if s in steps else "." for s in range(P))
+                    row = "".join(("o" if s in softs[j][k] else "x") if s in steps else "." for s in range(P))
                     out.append(f"    {KIT[k]:<10} " + "|".join(row[a:a + B] for a in range(0, P, B)))
         if len(pats) > 1 or len(order) > 1:
             out.append("    order: " + " ".join("ABCDEFGH"[x] for x in order))
+        if any(any(x) for x in softs):
+            out.append("    (x full hit, o soft hit)")
     return out
 
 

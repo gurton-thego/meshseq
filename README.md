@@ -19,7 +19,7 @@ That's the ringtone demo: 27 characters. Paste it into the preview box at **http
 - Up to 10 voices, each a single line (one note at a time) with its own General MIDI instrument and a 29-semitone range.
 - Up to 8 drum patterns of 1–4 bars on an 8-sound kit, with a running order (A A A B …) that loops.
 - Repeats are coded, so a long but repetitive piece stays small: 120 bars of a looping phrase fit in under 40 characters.
-- No velocity, no pitch bend, no polyphony within a voice. Decoding is exact: what was encoded is what plays, nothing is generated or guessed. Converting from MIDI is where it's lossy.
+- No per-note velocity (a voice or the drums can be turned down as a whole, and drum hits can be soft), no pitch bend, no polyphony within a voice. Decoding is exact: what was encoded is what plays, nothing is generated or guessed. Converting from MIDI is where it's lossy.
 
 The text is `sq1:` followed by the bytes in basE91. The default budget is 130 characters. The editor shows how much of a message a sequence uses, and lets you go far past it while composing.
 
@@ -33,7 +33,7 @@ The full format is in [SPEC.md](SPEC.md). In short:
 | **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
 | **minimal** | voice 1 as beeps | buzzer-only hardware |
 
-Every level should offer looping. Extensions (the drum arrangement and voices 3–10) are blocks a decoder can skip by their length, and skipping them still sounds right: older or smaller players fall back to voices 1–2 and the main pattern.
+Every level should offer looping. Extensions (the drum arrangement, voices 3–10, levels and soft drum hits) are blocks a decoder can skip by their length, and skipping them still sounds right: older or smaller players fall back to voices 1–2, the main pattern, full level and full hits. A sequence that doesn't use an extension pays nothing for it.
 
 **What full support takes:** basE91 decoding (about 30 lines) and parsing everything (about 150 lines) are small. The only real work is sound:
 - **If your app can host a web view,** run [`site/sq1-player.js`](site/sq1-player.js) in it, unchanged. It has no dependencies and is the reference sound.
