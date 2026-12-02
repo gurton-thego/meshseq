@@ -86,6 +86,11 @@ PAYLOAD (sq1, codec revision 4)
     hit soft (10 dB down). Bits on empty steps are ignored. Applied after
     every block is read: blocks may come in any order. A player without
     this extension plays every hit full.
+  Extension type 5, pickup: 1 byte, the grid steps before the first bar
+    line (1 to a bar minus 1), for a tune that starts partway into a bar.
+    Everything is stored from where the music starts, so playback ignores
+    it; editors and MIDI export use it to put the bar lines in place.
+    stored_of / musical_of convert between bar-aligned and stored songs.
   Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low tom,
        6 high tom, 7 crash. The toms are short, synthetic tones that also
        stand in for woodblocks, cowbells and similar.
@@ -120,6 +125,8 @@ LOSSY CONVERSION RULES (MIDI to sq1)
      common window becomes the loop. With up to 8, the most common windows
      become patterns and each window plays the nearest one (fewest hits
      different) in a running order.
+  7b. Music that starts partway into its first bar (after whole bars of
+     leading silence come off) gets a pickup (extension 5).
   8. Velocity: a drum hit under 0.6 x the file's loudest drum velocity
      comes in soft; each voice's average velocity (the drums': their full
      hits') against the loudest sets its level. Controllers, pitch bend
@@ -132,6 +139,7 @@ USAGE
   py meshseq.py decode "sq1:..." -o out.mid      (or hex, or a .bin file)
 """
 
+import copy
 import argparse
 import math
 import os
@@ -147,6 +155,7 @@ MAXVOICES = 10
 MAXEVENTS = 65535  # per voice, after repeats: far beyond any one message
 EXT_LEVELS = 3      # extension block type: part levels
 EXT_SOFT = 4        # extension block type: soft drum hits
+EXT_PICKUP = 5      # extension block type: pickup (steps before the first bar line)
 FULL_LEVEL = 15     # levels 0-15; each step below full is 2 dB quieter
 SOFT_GAIN = 10 ** (-10 / 20)  # soft drum hits play 10 dB below full
 
@@ -461,6 +470,87 @@ def song_length(song):
     return max([drum_length(song)] + [voice_length(p) for p in song["parts"]])
 
 
+def lead_of(song):
+    """Steps of the first bar before the music starts, for a song with a pickup (extension 5); 0 without one."""
+    q, bar = int(song.get("pickup") or 0), bar_steps(song)
+    return bar - q if 0 < q < bar else 0
+
+
+def stored_of(m):
+    """A pickup only says where the bar lines fall: the bytes start at the sequence's first step either way. Editors
+    (and MIDI import) work on a "musical" song that starts at the first bar line; this turns it into the song to
+    encode. Notes move back by the lead; drum patterns, written against the bars, are re-cut to start at the lead:
+    each running-order slot becomes the end of its pattern followed by the start of the next (the same as
+    storedOf in sq1-player.js, so both give the same bytes)."""
+    lead = lead_of(m)
+    if not lead:
+        return m
+    s = copy.deepcopy(m)
+    d, P = s["drums"], pat_steps(s)
+    for v in s["parts"]:
+        v["notes"] = [[n[0] - lead, n[1], n[2]] for n in v["notes"] if n[0] >= lead]
+        if v.get("end"):
+            v["end"] = max(0, v["end"] - lead)
+    pats = [d["hits"]] + list(d.get("extra") or [])
+    softs = [d.get("soft") or empty_hits()] + list(d.get("extraSoft") or [])
+    order = [x if x < len(pats) else 0 for x in d.get("order") or []] or [0]
+
+    def piece(src, a, b):
+        h = empty_hits()
+        for k in range(8):
+            h[k] += [st - lead for st in (src[a] if a < len(src) else empty_hits())[k] if lead <= st < P]
+            h[k] += [st + P - lead for st in (src[b] if b < len(src) else empty_hits())[k] if st < lead]
+        return h
+
+    keys, out_p, out_s, out_order = {}, [], [], []
+    for i, a in enumerate(order):
+        b = order[(i + 1) % len(order)]
+        if (a, b) not in keys:
+            keys[(a, b)] = len(out_p)
+            out_p.append(piece(pats, a, b))
+            out_s.append(piece(softs, a, b))
+        out_order.append(keys[(a, b)])
+    if len(out_p) > MAXPATS:
+        raise ValueError(f"with a pickup, this running order needs {len(out_p)} drum patterns, more than the {MAXPATS} a sequence can hold")
+    d["hits"], d["soft"], d["extra"], d["extraSoft"] = out_p[0], out_s[0], out_p[1:], out_s[1:]
+    d["order"] = out_order if d.get("order") else []
+    return s
+
+
+def musical_of(x):
+    """The other way: a decoded song with a pickup, notes moved forward by the lead and the drums read back in
+    bar-aligned windows."""
+    lead = lead_of(x)
+    if not lead:
+        return x
+    m = copy.deepcopy(x)
+    d, P, period = m["drums"], pat_steps(m), drum_length(x)
+    for v in m["parts"]:
+        v["notes"] = [[n[0] + lead, n[1], n[2]] for n in v["notes"]]
+        if v.get("end"):
+            v["end"] += lead
+    if period:
+        slots = period // P
+        win = [(empty_hits(), empty_hits()) for _ in range(slots)]
+        for st, k, soft in drum_events(x, period):
+            t = (st + lead) % period
+            w = win[t // P]
+            w[0][k].append(t % P)
+            if soft:
+                w[1][k].append(t % P)
+        keys, pats, order = {}, [], []
+        for h, sf in win:
+            key = repr([sorted(a) for a in h]) + repr([sorted(a) for a in sf])
+            if key not in keys:
+                keys[key] = len(pats)
+                pats.append(([sorted(a) for a in h], [sorted(a) for a in sf]))
+            order.append(keys[key])
+        d["hits"], d["soft"] = pats[0]
+        d["extra"], d["extraSoft"] = [p[0] for p in pats[1:]], [p[1] for p in pats[1:]]
+        d["order"] = order if slots > 1 else []
+    return m
+
+
 def drum_events(song, total):
     """Every drum hit in the first `total` steps, as (step, sound, soft): soft is 1 for a soft hit, else 0."""
     plan = drum_plan(song)
@@ -626,7 +716,9 @@ def encode_song(song):
         pats_w, softs_w = (arr[0], arr[3]) if arr else ([plan[1][0]], [plan[4][0]])
         for j, h in enumerate(pats_w):
             soft_data += soft_bytes(j, h, softs_w[j], plan[0])
-    if arr or extra or levels or soft_data:
+    pickup = int(song.get("pickup") or 0)
+    has_pickup = 0 < pickup < bar_steps(song)
+    if arr or extra or levels or soft_data or has_pickup:
         parts |= 16
     if song.get("loop"):
         parts |= 128
@@ -676,6 +768,8 @@ def encode_song(song):
         out += bytes([EXT_LEVELS] + varint(len(levels)) + levels)
     if soft_data:
         out += bytes([EXT_SOFT] + varint(len(soft_data))) + soft_data
+    if has_pickup:
+        out += bytes([EXT_PICKUP, 1, pickup])
     return bytes(out), truncated
 
 
@@ -832,6 +926,9 @@ def decode_song(b):
                     read_pattern(h)
                     pend_soft[j] = h
                 limit = len(b)
+            elif typ == EXT_PICKUP and n:
+                if 1 <= b[i] < bar_steps(song):  # steps before the first bar line; 0 or a whole bar or more means none
+                    song["pickup"] = b[i]
             i = end  # unknown blocks are skipped
         for k, L in pend_levels.items():
             if L >= FULL_LEVEL:
@@ -875,21 +972,23 @@ def _vlq(n):
 
 
 def write_midi(path, song, velocity=127):
-    """Voice n on channel n (voice 10 on channel 11), drums on channel 10."""
+    """Voice n on channel n (voice 10 on channel 11), drums on channel 10. `song` is as decoded; with a pickup,
+    everything starts that far into the first bar, so the bars line up in other software."""
     spq = song["spq"]
     division = spq * 120
     tick = division // spq
+    off = lead_of(song)
     total = song_length(song)
     events = []  # (tick, order, bytes)
     chan = lambda k: k if k < 9 else k + 1  # channel 10 is the drums
     for k, v in enumerate(song["parts"]):
         ch = chan(k)
         for s, l, p in v["notes"]:
-            events.append((s * tick, 1, bytes([0x90 | ch, p, velocity])))
-            events.append(((s + l) * tick, 0, bytes([0x80 | ch, p, 0])))
+            events.append(((off + s) * tick, 1, bytes([0x90 | ch, p, velocity])))
+            events.append(((off + s + l) * tick, 0, bytes([0x80 | ch, p, 0])))
     for s, k, soft in drum_events(song, total):  # soft hits: velocity 71, about 10 dB down on a GM synth
-        events.append((s * tick, 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
-        events.append(((s + 1) * tick, 0, bytes([0x89, KIT_GM[k], 0])))
+        events.append(((off + s) * tick, 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
+        events.append(((off + s + 1) * tick, 0, bytes([0x89, KIT_GM[k], 0])))
     events.sort(key=lambda e: (e[0], e[1]))
 
     trk = bytearray()
@@ -910,7 +1009,7 @@ def write_midi(path, song, velocity=127):
     for t, _, msg in events:
         trk += _vlq(t - last) + msg
         last = t
-    trk += _vlq(max(last, total * tick) - last) + b"\xFF\x2F\x00"
+    trk += _vlq(max(last, (off + total) * tick) - last) + b"\xFF\x2F\x00"
     with open(path, "wb") as f:
         f.write(b"MThd" + struct.pack(">IHHH", 6, 0, 1, division))
         f.write(b"MTrk" + struct.pack(">I", len(trk)) + trk)
@@ -1060,8 +1159,12 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
     loudest = max(vel.values(), default=0)
     hits = sorted((s, k, int(v < SOFT_CUT * loudest)) for (s, k), v in vel.items())
     starts = [n[0] for line, _ in lines for n in line] + [s for s, _, _ in hits]
-    # leading silence comes off in whole bars, so the music stays on the beat
+    # leading silence comes off in whole bars, so the music stays on the beat; music that then starts partway
+    # into the first bar has a pickup (the encoder stores it from where it starts)
     offset = (min(starts) // bar) * bar if starts else 0
+    first = min(starts) - offset if starts else 0
+    if 0 < first < bar:
+        song["pickup"] = bar - first
     for k, (line, src) in enumerate(lines):
         v = song["parts"][k]
         if instruments[k] is not None:
@@ -1094,6 +1197,10 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
         level = max(0, min(FULL_LEVEL, FULL_LEVEL + rnd(20 * math.log10(m / ref)))) if m > 0 else 0
         if level < FULL_LEVEL:
             part["level"] = level
+    try:
+        stored_of(song)
+    except ValueError:  # too many drum patterns with a pickup: keep the leading rest instead
+        song.pop("pickup", None)
     return song
 
 
@@ -1119,19 +1226,20 @@ def to_text(payload):
 
 
 def fit_text(song, limit):
-    """(song, payload, bars cut) - whole bars come off the end until the text fits."""
-    payload, _ = encode_song(song)
+    """(song, payload, bars cut) - whole bars come off the end until the text fits. The song is a musical one
+    (it starts at the first bar line, see stored_of)."""
+    payload, _ = encode_song(stored_of(song))
     if len(to_text(payload)) <= limit:
         return song, payload, 0
     bar = bar_steps(song)
     total_bars = -(-song_length(song) // bar)
     for bars in range(total_bars - 1, 0, -1):
         s2 = cut_to_bars(song, bars)
-        payload, _ = encode_song(s2)
+        payload, _ = encode_song(stored_of(s2))
         if len(to_text(payload)) <= limit:
             return s2, payload, total_bars - bars
     s2 = cut_to_bars(song, 1)
-    return s2, encode_song(s2)[0], total_bars - 1
+    return s2, encode_song(stored_of(s2))[0], total_bars - 1
 
 
 # ---------------------------------------------------------------------- CLI
@@ -1198,7 +1306,8 @@ def describe(song, payload):
                      + level_note(song["drums"]))
     bar = bar_steps(song)
     lines.append(f"{song_length(song) / bar:g} bars of {meter_name(song)} at {rnd(song['bpm'])} bpm"
-                 + (", looping" if song.get("loop") else "") + "; "
+                 + (", looping" if song.get("loop") else "")
+                 + (f", with a {song['pickup']}-step pickup" if lead_of(song) else "") + "; "
                  f"{len(payload)} bytes, {len(to_text(payload))} characters as text")
     return lines
 
@@ -1295,7 +1404,7 @@ def cmd_encode(args):
         if args.loop:
             song["loop"] = True
         if args.no_truncate:
-            payload, cut = encode_song(song)[0], 0
+            payload, cut = encode_song(stored_of(song))[0], 0
         else:
             song, payload, cut = fit_text(song, args.text_limit)
         dec = decode_song(payload)

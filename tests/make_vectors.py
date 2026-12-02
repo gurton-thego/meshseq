@@ -42,6 +42,8 @@ def expected(song, payload):
            "length_steps": L, "voices": voices, "drums": drums}
     if song.get("loop"):
         out["loop"] = True  # header bit 7; left out when the sequence plays once
+    if M.lead_of(song):
+        out["pickup"] = song["pickup"]  # extension 5: steps before the first bar line; left out without one
     return out
 
 
@@ -104,6 +106,25 @@ s = M.decode_song(M.b91decode("MoRuVqxj00tc8jXj[CIAnBB8A")); s["loop"] = True
 V.append(vec("loop flag", "the 7/8 case with header bit 7 set: it should repeat until stopped. Same length as the 7/8 case; "
              "a player that ignores the bit plays it once", build(s)))
 
+# extension 5: a pickup. "we wish you a merry christmas" opens on the last beat of a 3/4 bar: written against the bars
+# (the musical song) and stored from where it starts. The drums, a 1-bar waltz pattern, are rotated to match
+m = M.empty_song(); m["bar"] = 12; m["pickup"] = 4
+m["parts"][0]["notes"] = [[8, 4, 62], [12, 4, 67], [16, 2, 67], [18, 2, 69], [20, 2, 67], [22, 2, 66], [24, 4, 64], [28, 4, 64], [32, 4, 64]]
+m["drums"]["bars"] = 1; m["drums"]["hits"][0] = [0]; m["drums"]["hits"][2] = [4, 8]
+PICKUP = M.stored_of(m)
+V.append(vec("extension 5: pickup", "a 3/4 tune that starts on beat 3: a 4-step pickup before the first bar line. Everything (the notes, the "
+             "drums, which were written as kick on beat 1 and hats on 2 and 3) is stored from where the music starts, so the "
+             "first stored drum step is the hat on beat 3. Players play it the same with or without the extension; an editor "
+             "uses it to put the bar lines in the right place", build(PICKUP)))
+# a pickup with a drum running order: each slot is stored as the end of its pattern and the start of the next
+m2 = M.empty_song(); m2["pickup"] = 4
+m2["parts"][0]["notes"] = [[12, 4, 67], [16, 16, 72], [32, 8, 69], [40, 8, 71], [48, 16, 72]]
+m2["drums"]["bars"] = 1; m2["drums"]["hits"][0] = [0, 8]; m2["drums"]["hits"][2] = [0, 4, 8, 12]
+m2["drums"]["extra"] = [[[0], [4, 8, 12, 14], [], [], [], [], [], [15]]]; m2["drums"]["extraSoft"] = [M.empty_hits()]; m2["drums"]["order"] = [0, 0, 0, 1]
+V.append(vec("extensions 1 and 5 together", "a 4/4 tune with a 1-beat pickup over an AAAB running order written against the bars (B a fill). "
+             "Stored from the pickup, the slots become A-end+A-start, A-end+A-start, A-end+B-start and B-end+A-start: three patterns, "
+             "running order ABCD becoming A A B C", build(M.stored_of(m2))))
+
 # extension 3: levels. voice 2 at level 10 (-10 dB), voice 3 at level 5 (-20 dB), the drums at level 12 (-6 dB)
 s = M.empty_song(); s["parts"].append(M.empty_voice(2))
 s["parts"][0]["notes"] = [[i * 4, 4, [72, 76, 79, 76][i % 4]] for i in range(16)]
@@ -154,7 +175,7 @@ V.append(vec("extension blocks in another order", "the previous case with its bl
 # the demo page's demos, as they are today
 page = open(os.path.join(HERE, "..", "site", "index.html"), encoding="utf-8").read()
 import re
-for m in re.finditer(r'"([a-z ]+)": \(\) => decodeBytes\(parsePayload\(([\'"])(.+?)\2\)\)', page):
+for m in re.finditer(r'"([a-z ]+)": \(\) => decode(?:Bytes|Ed)\(parsePayload\(([\'"])(.+?)\2\)\)', page):
     V.append(vec(f"demo: {m.group(1)}", "one of the demo page's demos", m.group(3).replace("\\\"", "\"")))
 
 # strings a decoder must reject (the message wording is up to the decoder)
@@ -180,6 +201,9 @@ text = json.dumps(out, indent=1, ensure_ascii=False)
 # keep lists of numbers on one line, and each note or hit as one [a, b, c]: much easier to read
 text = re.sub(r"\[\s*(-?\d+(?:,\s*-?\d+)*)\s*\]", lambda m: "[" + ", ".join(x.strip() for x in m.group(1).split(",")) + "]", text)
 text = re.sub(r"\[\s*((?:\[[^\[\]]*\],?\s*)+)\]", lambda m: "[" + ", ".join(x.strip().rstrip(",") for x in re.findall(r"\[[^\[\]]*\],?", m.group(1))) + "]", text)
-with open(os.path.join(HERE, "..", "test-vectors.json"), "w", encoding="utf-8") as f:
-    f.write(text + "\n")
-print(len(V), "vectors written")
+# written only when run directly: check_vectors.py imports this file for expected(), and must check against the
+# vectors as committed, not regenerate them from the code under test first
+if __name__ == "__main__":
+    with open(os.path.join(HERE, "..", "test-vectors.json"), "w", encoding="utf-8") as f:
+        f.write(text + "\n")
+    print(len(V), "vectors written")

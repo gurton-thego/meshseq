@@ -424,6 +424,93 @@
    }
   },
   {
+   "name": "extension 5: pickup",
+   "note": "a 3/4 tune that starts on beat 3: a 4-step pickup before the first bar line. Everything (the notes, the drums, which were written as kick on beat 1 and hats on 2 and 3) is stored from where the music starts, so the first stored drum step is the hat on beat 3. Players play it the same with or without the extension; an editor uses it to put the bar lines in the right place",
+   "text": "sq1:*t0CVqm0*x+B;OMUmfbaYL5FRtnBQA",
+   "hex": "44501d0c3c51091b43415141392b2b2b0510000101050104",
+   "expect": {
+    "revision": 4,
+    "grid": 4,
+    "bpm": 120,
+    "bar_steps": 12,
+    "length_steps": 28,
+    "voices": [
+     {
+      "voice": 1,
+      "instrument": 81,
+      "lowest": 60,
+      "notes": [[0, 4, 62], [4, 4, 67], [8, 2, 67], [10, 2, 69], [12, 2, 67], [14, 2, 66], [16, 4, 64], [20, 4, 64], [24, 4, 64]]
+     }
+    ],
+    "drums": {
+     "bars": 1,
+     "pattern_steps": 12,
+     "patterns": [
+      {
+       "kick": [4],
+       "closed hat": [0, 8]
+      }
+     ],
+     "soft": [
+      {}
+     ],
+     "order": "A",
+     "hits": [[0, 2, 0], [4, 0, 0], [8, 2, 0], [12, 2, 0], [16, 0, 0], [20, 2, 0], [24, 2, 0]]
+    },
+    "pickup": 4
+   }
+  },
+  {
+   "name": "extensions 1 and 5 together",
+   "note": "a 4/4 tune with a 1-beat pickup over an AAAB running order written against the bars (B a fill). Stored from the pickup, the slots become A-end+A-start, A-end+A-start, A-end+B-start and B-end+A-start: three patterns, running order ABCD becoming A A B C",
+   "text": "sq1:*t?BM5\"Q0$u0O95FAwAYGOnn:CAAAGBtWX}4AAAYgAQAJt(F$A",
+   "hex": "4450153c5105436f55656f051010111101140207100000110100871010050010110800012040050104",
+   "expect": {
+    "revision": 4,
+    "grid": 4,
+    "bpm": 120,
+    "bar_steps": 16,
+    "length_steps": 64,
+    "voices": [
+     {
+      "voice": 1,
+      "instrument": 81,
+      "lowest": 60,
+      "notes": [[0, 4, 67], [4, 16, 72], [20, 8, 69], [28, 8, 71], [36, 16, 72]]
+     }
+    ],
+    "drums": {
+     "bars": 1,
+     "pattern_steps": 16,
+     "patterns": [
+      {
+       "kick": [4, 12],
+       "closed hat": [0, 4, 8, 12]
+      },
+      {
+       "kick": [4],
+       "snare": [8, 12],
+       "closed hat": [0]
+      },
+      {
+       "kick": [4, 12],
+       "snare": [0, 2],
+       "closed hat": [4, 8, 12],
+       "crash": [3]
+      }
+     ],
+     "soft": [
+      {},
+      {},
+      {}
+     ],
+     "order": "AABC",
+     "hits": [[0, 2, 0], [4, 0, 0], [4, 2, 0], [8, 2, 0], [12, 0, 0], [12, 2, 0], [16, 2, 0], [20, 0, 0], [20, 2, 0], [24, 2, 0], [28, 0, 0], [28, 2, 0], [32, 2, 0], [36, 0, 0], [40, 1, 0], [44, 1, 0], [48, 1, 0], [50, 1, 0], [51, 7, 0], [52, 0, 0], [52, 2, 0], [56, 2, 0], [60, 0, 0], [60, 2, 0]]
+    },
+    "pickup": 4
+   }
+  },
+  {
    "name": "extension 3: levels",
    "note": "voice 2 at level 10 (-10 dB), voice 3 at level 5 (-20 dB), drums at level 12 (-6 dB); voice 1 is at full level, so it isn't listed. A player without extension 3 plays everything at full level",
    "text": "sq1:*tECM5C!v*hQys]K9L3jr@^QRtuWTX:C,>j\"wQtW|~KC$ces",

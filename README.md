@@ -48,6 +48,7 @@ Using the reference player in a web page:
 const song = SQ1.decodeText('sq1:#fKAyc7W0pXd1Em&+"uJPY"');
 const ctx = new AudioContext();            // create or resume it from a tap or click
 const out = SQ1.output(ctx);
+await SQ1.fit(out, song);                  // turns a loud song down just enough that it won't distort
 let end = SQ1.play(ctx, song, out);        // one pass; returns when it ends
 // to loop: start the next pass exactly at `end`
 const timer = setInterval(() => { if (ctx.currentTime > end - 0.5) end = SQ1.play(ctx, song, out, end); }, 100);

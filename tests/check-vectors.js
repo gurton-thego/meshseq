@@ -34,6 +34,7 @@ function describe(song, rev) {
   }
   const out = { revision: rev, grid: song.spq, bpm: song.bpm, bar_steps: SQ1.barSteps(song), length_steps: L, voices, drums };
   if (song.loop) out.loop = true; // header bit 7
+  if (SQ1.leadOf(song)) out.pickup = song.pickup; // extension 5
   return out;
 }
 // the same JSON text for equal values, whatever order the keys were written in

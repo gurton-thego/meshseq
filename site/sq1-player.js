@@ -7,6 +7,9 @@
  *   const song = SQ1.decodeText("sq1:#fKAyc7W0pXd1Em&+\"uJPY\"");     // the ringtone demo
  *   const ctx = new AudioContext();                          // create or resume it from a tap/click
  *   const out = SQ1.output(ctx);                             // a soft clipper into the speakers
+ *   await SQ1.fit(out, song);                                // optional, recommended: turns a song down just enough
+ *                                                            //   that its loudest moment won't distort (renders it
+ *                                                            //   silently first; a fraction of a second)
  *   const end = SQ1.play(ctx, song, out);                    // starts one pass, returns its end time
  *   // play(ctx, song, out, when): call again at `end` with the same `out` to loop; SQ1.stop(out) stops.
  *   // Notes are fed to the audio engine about 1.5 s ahead, so long sequences play smoothly on phones.
@@ -47,7 +50,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 //   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
 //   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5;
 // part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
 const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
@@ -102,6 +105,68 @@ function drumEvents(song, total) {
     h.forEach((steps, k) => { for (const s of steps) if (s < p.P && t0 + s < total) out.push([t0 + s, k, softSets[j][k].has(s) ? 1 : 0]); });
   }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+// A pickup (extension 5) only says where the bar lines fall: the bytes, and what plays, start at the sequence's first
+// step either way. Editors show bars where they belong, so they work on a "musical" copy that starts at the first bar
+// line: storedOf turns that into the song to encode, musicalOf turns a decoded song back. Players don't need either.
+const leadOf = (song) => { const q = song.pickup | 0, bar = barSteps(song); return q > 0 && q < bar ? bar - q : 0; };
+// musical -> stored: notes move back by the lead (the part of the first bar before the music starts). drum patterns,
+// written against the bars, are re-cut to start at the lead: each slot of the running order becomes the end of its
+// pattern followed by the start of the next one (a plain looping pattern is simply rotated)
+function storedOf(m) {
+  const lead = leadOf(m);
+  if (!lead) return m;
+  const s = JSON.parse(JSON.stringify(m)), d = s.drums, P = patSteps(s);
+  for (const v of s.parts) {
+    v.notes = v.notes.filter((n) => n.s >= lead).map((n) => ({ ...n, s: n.s - lead }));
+    if (v.end) v.end = Math.max(0, v.end - lead);
+  }
+  const pats = [d.hits, ...(d.extra || [])], softs = [d.soft || emptyHits(), ...(d.extraSoft || [])];
+  const order = (d.order || []).length ? d.order.map((x) => (x < pats.length ? x : 0)) : [0];
+  const keys = new Map(), outP = [], outS = [], outOrder = [];
+  const piece = (src, a, b) => {
+    const h = emptyHits();
+    for (let k = 0; k < 8; k++) {
+      for (const st of (src[a] || emptyHits())[k]) if (st >= lead && st < P) h[k].push(st - lead);
+      for (const st of (src[b] || emptyHits())[k]) if (st < lead) h[k].push(st + P - lead);
+    }
+    return h;
+  };
+  order.forEach((a, i) => {
+    const b = order[(i + 1) % order.length], key = a + ":" + b;
+    if (!keys.has(key)) { keys.set(key, outP.length); outP.push(piece(pats, a, b)); outS.push(piece(softs, a, b)); }
+    outOrder.push(keys.get(key));
+  });
+  if (outP.length > MAXPATS) throw new Error(`with a pickup, this running order needs ${outP.length} drum patterns, more than the ${MAXPATS} a sequence can hold.`);
+  d.hits = outP[0]; d.soft = outS[0]; d.extra = outP.slice(1); d.extraSoft = outS.slice(1);
+  d.order = (d.order || []).length ? outOrder : [];
+  return s;
+}
+// stored -> musical: notes move forward by the lead, and the drums are read back in bar-aligned windows
+function musicalOf(x) {
+  const lead = leadOf(x);
+  if (!lead) return x;
+  const m = JSON.parse(JSON.stringify(x)), d = m.drums, P = patSteps(m), period = drumLength(x);
+  for (const v of m.parts) { v.notes = v.notes.map((n) => ({ ...n, s: n.s + lead })); if (v.end) v.end += lead; }
+  if (period) {
+    const slots = period / P, win = Array.from({ length: slots }, () => [emptyHits(), emptyHits()]);
+    for (const [st, k, soft] of drumEvents(x, period)) {
+      const t = (st + lead) % period, w = win[Math.floor(t / P)];
+      w[0][k].push(t % P); if (soft) w[1][k].push(t % P);
+    }
+    const keys = new Map(), pats = [], order = [];
+    for (const [h, sf] of win) {
+      h.forEach((a) => a.sort((p, q) => p - q)); sf.forEach((a) => a.sort((p, q) => p - q));
+      const key = JSON.stringify(h) + JSON.stringify(sf);
+      if (!keys.has(key)) { keys.set(key, pats.length); pats.push([h, sf]); }
+      order.push(keys.get(key));
+    }
+    d.hits = pats[0][0]; d.soft = pats[0][1];
+    d.extra = pats.slice(1).map((p) => p[0]); d.extraSoft = pats.slice(1).map((p) => p[1]);
+    d.order = slots > 1 ? order : [];
+  }
+  return m;
 }
 
 function splitSteps(n) {
@@ -206,7 +271,8 @@ function encodeSong(song) {
     const pats = arr ? arr.pats : [plan.pats[0]], softs = arr ? arr.softs : [plan.softs[0]];
     pats.forEach((h, j) => softData.push(...softBytes(j, h, softs[j], plan.P)));
   }
-  if (arr || extra || levels.length || softData.length) parts |= 16;
+  const pickup = song.pickup | 0, hasPickup = pickup > 0 && pickup < bar;
+  if (arr || extra || levels.length || softData.length || hasPickup) parts |= 16;
   if (song.loop) parts |= 128;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
@@ -233,6 +299,7 @@ function encodeSong(song) {
   }
   if (levels.length) out.push(EXT_LEVELS, ...varint(levels.length), ...levels);
   if (softData.length) out.push(EXT_SOFT, ...varint(softData.length), ...softData);
+  if (hasPickup) out.push(EXT_PICKUP, 1, pickup);
   return { bytes: Uint8Array.from(out), voices, truncated };
 }
 
@@ -331,6 +398,8 @@ function decodeBytes(b) {
         for (; i < end; i++) pendLevels[b[i] >> 4] = b[i] & 15;
       } else if (type === EXT_SOFT) {
         bounded(() => { while (i < end) { need(1); const j = b[i++], h = emptyHits(); readPattern(h); pendSoft[j] = h; } });
+      } else if (type === EXT_PICKUP && n) {
+        if (b[i] >= 1 && b[i] < barSteps(song)) song.pickup = b[i]; // steps before the first bar line; 0 or a whole bar or more means none
       }
       i = end; // unknown blocks (and anything after a known block's data) are skipped
     }
@@ -764,18 +833,40 @@ const DRUM_LEVEL = 0.5;
 // Output stage: a fixed soft-clip curve (not a compressor), untouched up to 80% of full scale and gently rounded
 // above that, sample by sample, so loud hits never turn the following notes down.
 const MASTER = 1.4;
+// out.trim turns the whole song down when it would otherwise reach the curve (see headroom / fit, below)
 function output(c, dest) {
-  const out = c.createGain(), pre = c.createGain(), shaper = c.createWaveShaper();
-  out.gain.value = MASTER; pre.gain.value = 0.5;
+  const out = c.createGain(), trim = c.createGain(), pre = c.createGain(), shaper = c.createWaveShaper();
+  out.gain.value = MASTER; pre.gain.value = 0.5; out.trim = trim;
   const n = 4096, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const y = (i / (n - 1)) * 4 - 2, a = Math.abs(y); // the shaper's -1..1 input stands for -2..2
     curve[i] = Math.sign(y) * (a <= 0.8 ? a : 0.8 + 0.12 * Math.tanh((a - 0.8) / 0.12)); // tops out at 0.92, leaving room for oversampling overshoot
   }
   shaper.curve = curve; shaper.oversample = "none"; // oversampling filters ring past the ceiling
-  out.connect(pre); pre.connect(shaper); shaper.connect(dest || c.destination);
+  out.connect(trim); trim.connect(pre); pre.connect(shaper); shaper.connect(dest || c.destination);
   return out;
 }
+// Headroom: how far to turn a song down so that its loudest moment stays below the soft clip, where it would start
+// to distort. Renders one pass silently (faster than real time), finds the highest sample, and returns one fixed gain
+// for the whole song: 1 when it already fits (a song is never turned up), less when it doesn't. Fixed, not a
+// compressor, so a loud moment never makes the notes after it duck.
+//   const out = SQ1.output(ctx); await SQ1.fit(out, song); SQ1.play(ctx, song, out);
+const CEILING = 0.8; // where the output curve starts to bend, in the output's own units
+async function peakOf(song, sampleRate = 16000) {
+  const OAC = typeof OfflineAudioContext !== "undefined" ? OfflineAudioContext : typeof webkitOfflineAudioContext !== "undefined" ? webkitOfflineAudioContext : null;
+  if (!OAC) return 0;
+  const secs = songLength(song) * 60 / song.bpm / song.spq + 2; // plus the last notes' release and the crash's tail
+  const oc = new OAC(1, Math.max(1, Math.ceil(secs * sampleRate)), sampleRate);
+  const o = oc.createGain(); o.gain.value = MASTER; o.connect(oc.destination);
+  play(oc, song, o, 0);
+  const data = (await oc.startRendering()).getChannelData(0);
+  let peak = 0; for (let i = 0; i < data.length; i++) { const a = Math.abs(data[i]); if (a > peak) peak = a; }
+  return peak;
+}
+// measured at 16 kHz for speed, which reads the peak a little low, and drum noise differs each time: hence the margin
+const HEAD_MARGIN = 1.12;
+async function headroom(song) { const peak = (await peakOf(song)) * HEAD_MARGIN; return peak > CEILING ? CEILING / peak : 1; }
+async function fit(out, song) { const g = await headroom(song); out.trim.gain.value = g; return g; }
 // Schedule one pass of a decoded song at time `when` (default: just after now) into `out` (default: output(c)).
 // Returns the time the pass ends; call again at that time, with the same `out`, to loop without a gap.
 // Notes go to the audio engine about 1.5 s ahead of time, not all at once: a long sequence scheduled in one go
@@ -834,7 +925,7 @@ function stop(out) {
   try { out.gain.setTargetAtTime(0, out.context.currentTime, 0.01); setTimeout(() => out.disconnect(), 200); } catch {}
 }
 
-const SQ1 = { PREFIX, cleanText, KIT, KIT_GM, DRUM_LEVEL, decodeText, encodeText, decodeBytes, encodeSong, songLength, drumEvents, barSteps, levelGain, FULL_LEVEL, SOFT_GAIN, emptySong, play, stop, output, INSTRUMENTS, voiceNote, drumHit, b91encode, b91decode };
+const SQ1 = { PREFIX, cleanText, KIT, KIT_GM, DRUM_LEVEL, decodeText, encodeText, decodeBytes, encodeSong, songLength, drumEvents, barSteps, levelGain, FULL_LEVEL, SOFT_GAIN, storedOf, musicalOf, leadOf, emptySong, play, stop, output, headroom, fit, peakOf, INSTRUMENTS, voiceNote, drumHit, b91encode, b91decode };
 if (typeof module !== "undefined" && module.exports) module.exports = SQ1;
 else root.SQ1 = SQ1;
 })(typeof globalThis !== "undefined" ? globalThis : this);
