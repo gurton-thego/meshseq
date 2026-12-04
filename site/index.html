@@ -28,28 +28,29 @@ img { max-width: 100%; }
 <style>
 /* Layout: one-column workbench. Wordmark, song settings, edit tools, the roll with play right under it, then send/open. */
 :root {
-  --bg: #f8eff8;
-  --panel: #fffafd;
-  --key-black: #f4e7f4;
+  --bg: #e6d9e8;
+  --panel: #efe5ee;
+  --key-black: #e3d4e5;
   --fg: #2b1736;
   --muted: #7a5e88;
-  --line: #e6d2ea;
-  --grid: #f2e4f3;
-  --grid-strong: #dcc0e1;
+  --line: #d2bad8;
+  --grid: #e0d0e2;
+  --grid-strong: #c8aace;
   --note: #d23c94;
   --note-ink: #fff6fb;
   --tie: #6c4dd6;
   --tie-ink: #ffffff;
-  --rest: #d4bfdb;
+  --rest: #c2a9ca;
   --rest-ink: #2b1736;
   --ok: #2e8c61;
   --warn: #cf4436;
+  --amber: #a85d00;
   --focus: #7b4fe0;
-  --soft: #f1dff4;
+  --soft: #dfc9e3;
   --note2: #6c4dd6;
   --note2-ink: #ffffff;
-  --key-w: #ead9f8;
-  --key-w-edge: #cdb2e6;
+  --key-w: #d9c4ea;
+  --key-w-edge: #b99ad5;
   --key-w-ink: #6a4a85;
   --key-b: #5b3a82;
   --key-b-ink: #f3e8ff;
@@ -62,7 +63,7 @@ img { max-width: 100%; }
     --bg: #170f1f; --panel: #21172b; --key-black: #1b1224; --fg: #f4e9f8; --muted: #b39cc3;
     --line: #3a2a48; --grid: #2a1e36; --grid-strong: #4b3760;
     --note: #ff7ccb; --note-ink: #2c0a20; --tie: #b7a0ff; --tie-ink: #1a1038;
-    --rest: #4f3c60; --rest-ink: #f4e9f8; --eq: #d2bfe0; --ok: #79dcae; --warn: #ff8b7b; --focus: #c6a6ff; --soft: #2e2040; --note2: #b7a0ff; --note2-ink: #1a1038;
+    --rest: #4f3c60; --rest-ink: #f4e9f8; --eq: #d2bfe0; --ok: #79dcae; --warn: #ff8b7b; --amber: #ffb547; --focus: #c6a6ff; --soft: #2e2040; --note2: #b7a0ff; --note2-ink: #1a1038;
     --key-w: #b99be6; --key-w-edge: #8a6cbd; --key-w-ink: #26163a; --key-b: #2e1d40; --key-b-ink: #d9c4e6;
     color-scheme: dark;
   }
@@ -71,7 +72,7 @@ img { max-width: 100%; }
   --bg: #170f1f; --panel: #21172b; --key-black: #1b1224; --fg: #f4e9f8; --muted: #b39cc3;
   --line: #3a2a48; --grid: #2a1e36; --grid-strong: #4b3760;
   --note: #ff7ccb; --note-ink: #2c0a20; --tie: #b7a0ff; --tie-ink: #1a1038;
-  --rest: #4f3c60; --rest-ink: #f4e9f8; --eq: #d2bfe0; --ok: #79dcae; --warn: #ff8b7b; --focus: #c6a6ff; --soft: #2e2040; --note2: #b7a0ff; --note2-ink: #1a1038;
+  --rest: #4f3c60; --rest-ink: #f4e9f8; --eq: #d2bfe0; --ok: #79dcae; --warn: #ff8b7b; --amber: #ffb547; --focus: #c6a6ff; --soft: #2e2040; --note2: #b7a0ff; --note2-ink: #1a1038;
     --key-w: #b99be6; --key-w-edge: #8a6cbd; --key-w-ink: #26163a; --key-b: #2e1d40; --key-b-ink: #d9c4e6;
   color-scheme: dark;
 }
@@ -98,10 +99,16 @@ header p { margin: 0; color: var(--muted); flex-basis: 100%; }
 .wip span { display: inline-block; font-size: 13px; font-weight: 600; color: var(--tie); border: 1.5px dashed var(--tie); border-radius: 12px; padding: 3px 12px; }
 .theme { margin-left: auto; }
 .wordmark { display: inline-flex; align-items: center; gap: 12px; }
-/* blob sprite: 3 frames of 22px, shown at 2x. frame 1 resting, frames 2 and 3 alternate on the beat while playing */
-.blob { display: block; width: 44px; height: 44px; flex: none; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEIAAAAWCAYAAAB0S0oJAAAACXBIWXMAAAsTAAALEwEAmpwYAAABX0lEQVRYhdWXTRKDIAyFk06vVQ/hXdy4r5vepYfwYumiiY0oEH6s8macEVo+wiMRRSKCUk0dLJBxBiwZr4TjXBSWaR6J95YD0xd3I18lQg5qw+G5khUweJlHuPcE6AJS3eTcl5pxmnYzYup+V0B64dVMqF0O1nmCGTHOPzP0QE65VWoBrMqkOe0aIYt2M4Lbe7uP2rQW5c0IvSgxRi12c0rUeJjF2kdyvUb4atV3PP6rto+S6dSw7HamEZsSi7STuRx7lLtrREZKmgK+MhfdN8upA+qHNOr79WWFsuLq3NV7RA4UAIDHeN/+WuAuRuRCQ/CWuEhExVAtnXYWLv/fDXDV3w/p3NR48fmgalAHDmdyrQZLn/mjqzX5zPL1m41IcbhER2VTTGYjUh2+mmIGX640zjI2ywhfmchv/QD4fuV9MIXmLOH6DBYuPh8EAHWOI4HKfUvcO0C9HXSCbYr7AdkZ1+Ua4c9+AAAAAElFTkSuQmCC) 0 0 / 132px 44px no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
-.playing .blob { animation: blob var(--beat, 0.5s) steps(1) infinite; }
-@keyframes blob { 0% { background-position: -44px 0; } 50% { background-position: -88px 0; } 100% { background-position: -88px 0; } }
+/* blob sprite: 4 frames of 22px in two rows (the top row faces right, the bottom left), shown at 2x. frames 1 and 2
+   sleep (resting shows frame 1; a mouse over it plays both), frames 3 and 4 sing, alternating on the beat while playing */
+.blob { --row: 0px; display: block; width: 44px; height: 44px; flex: none; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAAAsCAYAAADhJn/jAAAACXBIWXMAAAsTAAALEwEAmpwYAAAC70lEQVRoge2aQbLCIAyGwxuvpYfwLm661413cfGO4CXecXgLoaYpgRCgFtt/xhlb6weGkFJ+jbUWSnU7wQgZnmCKgYRZi0uZWm6IAwBmeM5P/mjg+OXh7lVTBgq5kUCM3NtJS59yaLuee5DSUEcw0JL3mmyYsUhWqbhrUTCDb6f3KyL8w0VBSHAnWeWmW7PghqZzC040g4fnOxgY5KYenWK4XCQ7RbnuGHO7zlyvYIDJjx5Fg4BkcNA4Kbi4BHUZbDaDcRB8YFAQZ/VSerOQcEtvQvTmljpuyWUDzNUWblkjrWmtuGuVaBUhySJNIFpxAZUT18aspKmoac6MGwywYgqJOrxFrqFPcrcT2PMlj/q4v1ixbNsqd7IO1kABANx3LDflt8wdA6yFxuA715WIUigWnibfyHXXj/LX4/Pny5trrkdbrbO0E5/kSgORy83R456x2dObuGDVDmJK4gDnZESOWnGXUir7xQFulRFLZVqrMpDS15aIpZQaMFWAuWntPztfwDzu+RsqrbiURdss4XLyXHM9WgCos+zxUP9+57oMrjWCpLM79x7Yi8DqwS3OcXhrtyPp++RRuSO3eMaMObwarsSRlgjf5KJuccibkygyC4q4vSjkKovcYqHzDJDpFmdwZ1pqkHLaGTPYb3YA4xZT701iciKxbjE1QjO5q9ekBkPYLTaApjK6HoanaDQ5t9hCeLtQyu1C4yqCu7sz/4vA10XF1eASLnW24TWA7LF0pRJyzElcsrm4RIhd3ZzsasXtRbNH5Y4c5GyHN5dbw5Hm9iKia0carIyHhc1xJ09yvgZp3NRYp7fMxasIFRTgtVPFPTFtnftTCo3Bdy5A1e1KgPc0qdHZFDdmYNLzn+rv17rKJdwaA+e/s1tGAYWCpx3USYBrjRxVK26ojbU50JMA1xy5JbhLqHTgvqZErHXADt6Hog4ulnJNuBi3hjhuaTvm7/e1ZKvVaf+nN1RrN80116PFN54qjmpg2bNZ7j/4wGoU1mkxyAAAAABJRU5ErkJggg==) 0 var(--row) / 176px 88px no-repeat; image-rendering: pixelated; image-rendering: crisp-edges; }
+.blob.flip { --row: -44px; }
+.blob:hover { animation: blobSleep 1.6s steps(1) infinite; }
+.playing .blob, .playing .blob:hover { animation: blob var(--beat, 0.5s) steps(1) infinite; }
+@keyframes blobSleep { 0% { background-position: 0 var(--row); } 50% { background-position: -44px var(--row); } 100% { background-position: -44px var(--row); } }
+@keyframes blob { 0% { background-position: -88px var(--row); } 50% { background-position: -132px var(--row); } 100% { background-position: -132px var(--row); } }
+.listen-head .blob { margin-left: auto; }
+.listen-head .blob + .close { margin-left: 4px; }
 
 .label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; }
@@ -123,6 +130,7 @@ button.primary { background: var(--note); color: var(--note-ink); border-color: 
 button.primary:hover { background: var(--note); filter: brightness(1.06); }
 .transport-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .transport-btn .tglyph { width: 12px; height: 12px; fill: currentColor; flex: none; }
+.transport-btn .ico.hp { width: 16px; height: 16px; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--soft); border-radius: 999px; padding: 4px; }
 .seg button { border: 0; min-height: 30px; padding: 4px 12px; background: transparent; font-size: 13px; }
 .seg button:hover { background: var(--panel); }
@@ -168,6 +176,12 @@ button.primary:hover { background: var(--note); filter: brightness(1.06); }
 .roll .strip-label { z-index: 4; }
 .roll .lane-label, .roll .lanewrap { position: sticky; bottom: 0; z-index: 3; background: var(--panel); }
 .roll .lane-label { z-index: 4; }
+/* the byte lane sits between the notes and the drums, as a sunken strip of its own: square-cornered blocks of hex,
+   so it reads as data about the voice above rather than more notes */
+.rolllow .lane-label, .rolllow .lanewrap { position: relative; bottom: auto; background: var(--bg); border-top: 0;
+  box-shadow: inset 0 1.5px 0 var(--line), inset 0 -1.5px 0 var(--line); }
+.rolllow .lane-label { position: sticky; left: 0; z-index: 4; gap: 5px; }
+.lane-label .dot { width: 7px; height: 7px; margin: 0; flex: none; }
 #strip { position: absolute; top: 0; left: 0; touch-action: none; cursor: text; }
 .selbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: -8px; }
 .selbar .info { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
@@ -178,7 +192,17 @@ button.primary:hover { background: var(--note); filter: brightness(1.06); }
 .panel.recipient .hint { flex: 1 1 260px; }
 .panel.recipient .glyphs { display: inline-flex; gap: 3px; color: var(--muted); }
 .panel.recipient .glyphs svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.panel.result #mainOut { font-size: 16px; border-color: color-mix(in srgb, var(--note) 45%, var(--line)); }
+.panel.result #mainOut, .panel.result #altOut { font-size: 16px; border-color: color-mix(in srgb, var(--note) 45%, var(--line)); }
+.outtabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1.5px solid var(--line); }
+.outtabs button { border: 1.5px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; background: none; color: var(--muted);
+  min-height: 36px; padding: 6px 14px; margin-bottom: -1.5px; display: inline-flex; align-items: center; gap: 8px; }
+.outtabs button:hover { background: var(--soft); color: var(--fg); border-color: transparent; }
+.outtabs button[aria-selected="true"] { background: var(--panel); color: var(--fg); border-color: var(--line); }
+.outtabs .fit { width: 8px; height: 8px; border-radius: 50%; background: var(--rest); flex: none; }
+.outtabs .fit.ok { background: var(--ok); } .outtabs .fit.dg { background: var(--amber); } .outtabs .fit.over { background: var(--warn); }
+.outpane { display: flex; flex-direction: column; gap: 8px; }
+.outpane .msg { margin: 0; }
+#dgNote .linkish { color: inherit; font-size: inherit; }
 /* clear all sits by the demo picker: the editor opens with a demo in it, so starting fresh should be easy to find */
 button.accent { border-color: var(--note); color: var(--note); }
 button.accent:hover { background: var(--note); color: var(--note-ink); }
@@ -306,9 +330,15 @@ details[open] > summary { margin-bottom: 8px; }
 .region { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .region select { min-height: 32px; padding: 2px 8px; border-radius: 10px; }
 #drumGrid { display: block; touch-action: manipulation; cursor: pointer; }
-.import-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+/* the import options as a little form: a label down the left, then grid, voices and drums each on their own row */
+.import-picks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: center; }
+.import-picks[hidden] { display: none; }
+.imp-label { margin: 0; text-align: right; align-self: start; padding-top: 8px; } /* level with the first menu of a stacked row */
+.imp-cell { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .import-picks select { max-width: 100%; }
-@media (prefers-reduced-motion: reduce) { .playing .blob { animation: none; background-position: -44px 0; } .kb button { transition: none; } }
+/* each voice's menu carries its colour on its left edge, as the track rows and voice chips do */
+#voicePicks select { border-left: 5px solid var(--vc, var(--line)); padding-left: 9px; }
+@media (prefers-reduced-motion: reduce) { .playing .blob, .blob:hover { animation: none; } .playing .blob { background-position: -88px var(--row); } .kb button { transition: none; } }
 
 /* ================================================================ workstation layout
    a DAW-like desk: the transport (the whole sequence) across the top, then one panel with the tracks on the left
@@ -349,6 +379,24 @@ details[open] > summary { margin-bottom: 8px; }
 .arrived .listen-ico { display: none; }
 /* on a desktop the preview's other controls come up once something's pasted, leaving the box room for its hint */
 #app:not(.pocket):not(.arrived) .listen:has(#listenIn:placeholder-shown) .listen-row > :is(.check, #listenOpen, #listenClear) { display: none; }
+/* paste: for the string most visitors arrive with in their clipboard. only while the box is empty */
+.listen:not(:has(#listenIn:placeholder-shown)) #listenPaste, .arrived #listenPaste { display: none; }
+#listenPaste { flex: none; }
+.pocket:not(.arrived) #listenPaste { width: 40px; padding: 0; }
+.pocket:not(.arrived) #listenPaste .t { display: none; }
+/* on load the preview glows green for a few seconds, so the first thing a visitor sees is where to paste */
+@keyframes listenHello {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  12%, 42% { border-color: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 40%, transparent), 0 0 24px 3px color-mix(in srgb, var(--ok) 50%, transparent); }
+  27% { border-color: var(--ok); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 25%, transparent), 0 0 10px 0 color-mix(in srgb, var(--ok) 25%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes listenHelloCalm {
+  0%, 30% { border-color: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 35%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.listen.hello { animation: listenHello 4.2s ease-out 0.3s both; }
+@media (prefers-reduced-motion: reduce) { .listen.hello { animation: listenHelloCalm 3.5s ease-out both; } }
 .listen-more { display: none; }
 /* on a phone, unless it's floating after a link: one row, with the rest behind the chevron */
 .pocket:not(.arrived) .listen { border-radius: 999px; padding: 5px 5px 5px 14px; border-style: dashed; background: transparent; }
@@ -400,6 +448,18 @@ button.big .tglyph { width: 14px; height: 14px; }
 .importbar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .importbar:not(:has(#importPicks:not([hidden]))):not(:has(#importMsg:not(:empty))) { display: none; }
 .importbar #importMsg { margin: 0; }
+.importbar { flex-direction: column; align-items: stretch; gap: 6px; }
+.importbar, .import-body, .import-picks { min-width: 0; max-width: 100%; }
+.importbar select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.import-body { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.import-head { display: flex; align-items: center; gap: 8px; }
+.import-head[hidden] { display: none; }
+.import-name { font-size: 13px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.importbar .fold { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-height: 28px; padding: 0; flex: none; }
+.importbar .fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+#importClose { margin-left: auto; }
+.importbar.folded .import-body { display: none; }
+.importbar.folded #importFold svg { transform: rotate(-90deg); }
 
 /* the workstation panel */
 .ws { background: var(--panel); border: 1.5px solid var(--line); border-radius: 18px; overflow: clip; }
@@ -438,6 +498,13 @@ button.big .tglyph { width: 14px; height: 14px; }
 .seg.small button { min-height: 22px; padding: 1px 8px; font-size: 12px; }
 .addtrack { border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; text-align: left; padding: 8px 12px; color: var(--muted); background: none; font-size: 13px; }
 .addtrack:hover { color: var(--fg); }
+.rhythmrow { display: flex; gap: 4px; min-width: 0; }
+.rhythmrow select { flex: 1 1 0; min-width: 0; min-height: 30px; font-size: 12.5px; padding: 2px 6px; border-radius: 9px; }
+.rhythmrow #rhythm { flex-grow: 1.6; }
+.addrow { display: flex; border-bottom: 1.5px solid var(--line); }
+.addrow .addtrack { border-bottom: 0; flex: 1 1 auto; min-width: 0; }
+.addrow .addtrack.tidy { flex: none; border-left: 1.5px solid var(--line); }
+.addrow .addtrack:disabled { opacity: 0.45; }
 .ws-main { min-width: 0; display: flex; flex-direction: column; }
 .ws .roll { border: 0; border-radius: 0; }
 .ws .status { padding: 6px 12px; border-top: 1.5px solid var(--line); flex: none; }
@@ -530,6 +597,13 @@ button.big { padding: 0 18px; }
 .pk-count { margin-left: auto; display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--muted); }
 .pk-count b { font: 500 22px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ok); }
 .pk-count.over b { color: var(--warn); }
+/* too long for a text message, but it fits a channel datagram: amber, between fits (green) and over (red) */
+.pk-count.dg b, .count.dg b { color: var(--amber); }
+.count.dg .count-bar i { background: var(--amber); }
+#dgNote { color: var(--amber); }
+/* a datagram carries the sender's name, so the room left for the song depends on it */
+.meshname { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.meshname input { font: 500 13px var(--f-mono); color: var(--fg); background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 4px 9px; min-height: 30px; width: 15em; max-width: 100%; }
 .pk-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; }
 .pk-tabs button { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 4px 0; border: 0; border-radius: 9px; background: transparent;
   font: 500 11.5px var(--f-mono); color: var(--eq); }
@@ -547,6 +621,18 @@ button.big { padding: 0 18px; }
 .pk-send .ico { width: 17px; height: 17px; }
 .pk-send.done { background: var(--ok); border-color: var(--ok); color: #06261a; }
 .pk-row .pk-count { margin-left: auto; }
+/* the bottom bar holds play, position, undo · redo, characters left and copy: tight on a small phone, so each part
+   takes only what it needs and copy shows just its icon (it turns green when it's copied) */
+.pocket .pk-row { gap: 8px; }
+.pk-row .tseg { gap: 8px; flex-wrap: nowrap; }
+.pk-row #posLcd { min-width: 5ch; width: auto; padding-left: 8px; padding-right: 8px; justify-content: center; } /* room for "12.4", so the keys beside it hold still while it counts */
+.pk-row #undoRow { gap: 4px; flex-wrap: nowrap; flex: none; }
+.pk-row #undoRow button { min-height: 42px; width: 38px; border-radius: 11px; }
+.pk-row .pk-count { flex: 0 1 auto; min-width: 0; }
+.pk-row .pk-send { width: 44px; padding: 0; justify-content: center; }
+.pk-row .pk-send .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 359px) { .pk-row .lcdbox { display: none; } } /* the smallest phones lose the position readout */
+.pocket #undoSep { display: none; }
 /* the song tab: the sequence settings as full-width rows, then the encoded text */
 .pocket[data-tab="song"] .transport { display: flex; flex-direction: column; align-items: stretch; }
 .pocket[data-tab="song"] .transport .tseg { padding: 11px 12px; border-right: 0; border-bottom: 1.5px solid var(--line); flex-wrap: wrap; gap: 8px; margin: 0; }
@@ -557,7 +643,8 @@ button.big { padding: 0 18px; }
 .pocket[data-tab="song"] .led.metro::after { content: "metronome"; }
 .pocket[data-tab="song"] .count { width: 100%; }
 .pocket[data-tab="song"] #example { flex: 1 1 auto; width: auto !important; min-height: 38px; }
-.pocket[data-tab="song"] :is(.file-btn, #clearAll) { min-height: 38px; width: 42px; }
+.pocket[data-tab="song"] :is(.file-btn, #clearAll) { min-height: 38px; }
+.pocket[data-tab="song"] :is(.file-btn, #clearAll.icon-only) { width: 42px; }
 .pocket .top .theme { margin: 0; }
 /* the tracks tab: bigger keys for thumbs */
 .pocket[data-tab="tracks"] .trk-btns button { min-height: 34px; min-width: 38px; }
@@ -606,14 +693,21 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 .drawer .kb-wrap > .lengths { order: 1; max-width: 230px; }
 .drawer .kb-wrap > .kb-actions { order: 2; width: auto; grid-template-columns: repeat(3, auto); }
 .drawer :is(#kpSelect, #kpCopy, #kpPaste) { display: none; }
-/* scrollbars in the theme's colours */
-* { scrollbar-width: thin; scrollbar-color: var(--grid-strong) transparent; }
-html { scrollbar-color: var(--grid-strong) var(--bg); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--grid-strong); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+/* scrollbars in the theme's colours, full width on a desktop so a long timeline's handle is easy to find. firefox takes
+   the standard properties; chromium and safari the -webkit- ones, which also give the handle a minimum length (chromium
+   ignores the -webkit- styling once the standard properties are set, hence the @supports) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: color-mix(in srgb, var(--muted) 80%, transparent) var(--soft); }
+  html { scrollbar-color: color-mix(in srgb, var(--muted) 80%, transparent) var(--bg); }
+  @media (pointer: coarse) { * { scrollbar-width: thin; } }
+}
+::-webkit-scrollbar { width: 13px; height: 13px; }
+::-webkit-scrollbar-track { background: color-mix(in srgb, var(--soft) 75%, transparent); }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 75%, transparent); border-radius: 8px; border: 3px solid transparent;
+  background-clip: padding-box; min-width: 44px; min-height: 44px; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 ::-webkit-scrollbar-corner { background: transparent; }
+@media (pointer: coarse) { ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-track { background: transparent; } }
 /* narrower screens stack: tracks above the timeline (the phone layout gets its own pass) */
 @media (max-width: 900px) {
   .ws-body { grid-template-columns: minmax(0, 1fr); }
@@ -625,9 +719,7 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
   #spq.lcd { width: 84px; }
 }
 </style>
-</head>
-<body>
-
+</head><body>
 <div class="wrap" id="app">
   <header class="top">
     <span class="wordmark"><h1><span class="logo" role="img" aria-label="meshseq"></span></h1><span class="blob" aria-hidden="true"></span></span>
@@ -637,11 +729,11 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
     </div>
     <div class="listen-dock" id="listenDock">
       <section class="listen" id="listenBox" aria-labelledby="listenTitle">
-        <div class="listen-head"><span class="label" id="listenTitle">preview</span><span class="listen-from" id="listenFrom">someone sent you a sequence</span><button id="listenDismiss" class="close" type="button" aria-label="close">×</button></div>
+        <div class="listen-head"><span class="label" id="listenTitle">preview</span><span class="listen-from" id="listenFrom">someone sent you a sequence</span><span class="blob flip" aria-hidden="true"></span><button id="listenDismiss" class="close" type="button" aria-label="close">×</button></div>
         <div class="listen-row">
-          <svg class="listen-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="2"/><rect x="16.5" y="14" width="4.5" height="7" rx="2"/></svg>
-          <input id="listenIn" type="text" spellcheck="false" autocomplete="off" aria-labelledby="listenTitle" placeholder="paste an sq1: text or link">
-          <button id="listenPlay" class="primary transport-btn" type="button"><svg class="tglyph" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4L10.2 6z"/></svg><span>listen</span></button>
+                    <input id="listenIn" type="text" spellcheck="false" autocomplete="off" aria-labelledby="listenTitle" placeholder="paste an sq1: text or link">
+          <button id="listenPaste" type="button" data-icon="paste" title="paste the sq1: text from the clipboard and listen">paste</button>
+          <button id="listenPlay" class="primary transport-btn" type="button"><svg class="ico hp" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="2"/><rect x="16.5" y="14" width="4.5" height="7" rx="2"/></svg><svg class="tglyph stopg" viewBox="0 0 12 12" aria-hidden="true" hidden><path d="M2.5 2.5h7v7h-7z"/></svg><span>listen</span></button>
           <label class="check"><input id="listenLoop" type="checkbox"> loop</label>
           <button id="listenOpen" type="button">open in editor</button>
           <button id="listenClear" type="button">clear</button>
@@ -679,6 +771,7 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
     </div>
     <div class="tseg">
       <label class="led metro" title="metronome"><input id="metro" type="checkbox" aria-label="metronome"><i class="lamp"></i><svg class="ico" data-glyph="metro"></svg></label>
+      <label class="led" title="while playing, the timeline scrolls to keep the playhead in view"><input id="follow" type="checkbox"><i class="lamp"></i><svg class="ico" data-glyph="follow"></svg>follow</label>
       <label class="led"><input id="loop" type="checkbox"><i class="lamp"></i><svg class="ico" data-glyph="loop"></svg>loop</label>
       <span class="region" title="the bars that loop"><select id="fromBar" aria-label="first bar of the loop"></select>–<select id="toBar" aria-label="last bar of the loop"></select></span>
     </div>
@@ -704,23 +797,34 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
         <option value="rave cave">rave cave</option>
       </select>
       <label data-icon="import" class="btn file-btn icon-only">import .mid<input id="midiFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"></label>
-      <button data-icon="blank" id="clearAll" class="accent icon-only" type="button">clear all</button>
+      <button data-icon="trash" id="clearAll" class="accent icon-only" type="button">clear all</button>
     </div>
   </section>
   <div class="importbar" id="importBar">
+    <div class="import-head" id="importHead" hidden>
+      <button id="importFold" class="fold" type="button" aria-expanded="true" aria-controls="importBody" title="fold the import options away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <span class="import-name" id="importName"></span>
+      <button id="importClose" class="fold" type="button" aria-label="done with this file: close the import options" title="done with this file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="import-body" id="importBody">
         <div class="import-picks" id="importPicks" hidden>
-          <span class="import-picks" id="voicePicks"></span>
-          <select id="drumImport" aria-label="drums from the file">
-            <option value="2a">drums: arrangement of 2-bar patterns</option>
-            <option value="1a">drums: arrangement of 1-bar patterns</option>
-            <option value="4a">drums: arrangement of 4-bar patterns</option>
-            <option value="2">drums: one looping 2-bar pattern</option>
-            <option value="1">drums: one looping 1-bar pattern</option>
-            <option value="4">drums: one looping 4-bar pattern</option>
-            <option value="0">drums: none</option>
-          </select>
+          <span class="label imp-label">grid</span>
+          <div class="imp-cell"><select id="gridImport" aria-label="grid for the imported notes"></select></div>
+          <span class="label imp-label">voices</span>
+          <div class="imp-cell" id="voicePicks"></div>
+          <span class="label imp-label">drums</span>
+          <div class="imp-cell"><select id="drumImport" aria-label="drums from the file">
+            <option value="2a">arrangement of 2-bar patterns</option>
+            <option value="1a">arrangement of 1-bar patterns</option>
+            <option value="4a">arrangement of 4-bar patterns</option>
+            <option value="2">one looping 2-bar pattern</option>
+            <option value="1">one looping 1-bar pattern</option>
+            <option value="4">one looping 4-bar pattern</option>
+            <option value="0">none</option>
+          </select></div>
         </div>
     <p class="msg" id="importMsg"></p>
+    </div>
   </div>
 
   <!-- the workstation: tracks on the left, the timeline (notes, then drums) on the right -->
@@ -739,7 +843,7 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
       <span class="label inline" id="selLabel">selection</span>
       <div class="seg" id="selScope" role="group" aria-label="what a selection covers">
         <button data-icon="note" type="button" data-scope="voice">this voice</button>
-        <button data-icon="notes" type="button" data-scope="all">all tracks</button>
+        <button data-icon="globe" type="button" data-scope="all">all tracks</button>
       </div>
       <div class="row tight" id="selButtons">
         <button data-icon="copy" id="selCopy" class="icon-only" type="button">copy</button>
@@ -747,13 +851,16 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
         <button data-icon="paste" id="selPaste" class="icon-only" type="button">paste</button>
         <button data-icon="trash" id="selDelete" class="icon-only" type="button">delete</button>
         <button data-icon="dup" id="selDup" type="button" title="insert a copy of the selection right after it, pushing later notes along">duplicate</button>
+        <button data-icon="trimStart" id="trimStart" class="icon-only" type="button" title="trim the start: remove everything before the cursor, in every track">trim start</button>
+        <button data-icon="crop" id="trimCrop" class="icon-only" type="button" title="crop: keep only the selection, in every track">crop to selection</button>
+        <button data-icon="trimEnd" id="trimEnd" class="icon-only" type="button" title="trim the end: remove everything after the cursor (or the selection), in every track">trim end</button>
         <button id="selLeft" class="nudge" type="button" aria-label="move the selected notes earlier by a grid step (shift: a bar; alt+left)">◀</button>
         <button id="selRight" class="nudge" type="button" aria-label="move the selected notes later by a grid step (shift: a bar; alt+right)">▶</button>
         <button id="selUp" class="nudge" type="button" aria-label="move the selected notes up a semitone (shift: an octave)">▲</button>
         <button id="selDown" class="nudge" type="button" aria-label="move the selected notes down a semitone (shift: an octave)">▼</button>
       </div>
-      <span class="sep" aria-hidden="true"></span>
-      <div class="row tight">
+      <span class="sep" id="undoSep" aria-hidden="true"></span>
+      <div class="row tight" id="undoRow">
         <button data-icon="undo" id="undo" class="icon-only" type="button">undo</button>
         <button data-icon="redo" id="redo" class="icon-only" type="button">redo</button>
       </div>
@@ -762,13 +869,20 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
     <div class="ws-body">
       <aside class="tracks" id="mix" aria-label="tracks: click one to edit it; solo and mute are for listening, level is saved in the sequence">
         <div class="voices" id="voiceRows"></div>
-        <button data-icon="plus" id="addVoice" class="addtrack" type="button">voice</button>
+        <div class="addrow">
+          <button data-icon="plus" id="addVoice" class="addtrack" type="button">voice</button>
+          <button data-icon="broom" id="tidyVoices" class="addtrack tidy" type="button" title="remove the voices that have no notes; the rest move up to fill the gaps" hidden>clean up</button>
+        </div>
         <div class="track drumtrack" data-key="d">
           <div class="trk-top">
             <span class="ch" data-key="d"><i class="dot"></i><span class="tname">drums</span></span>
             <span class="trk-btns"><button type="button" data-s data-key="d" aria-label="solo drums">S</button><button type="button" data-m data-key="d" aria-label="mute drums">M</button><select data-lv data-key="d" aria-label="drums level, dB below full"></select></span>
           </div>
           <div class="trk-tools">
+            <div class="rhythmrow" id="rhythmRow" hidden>
+              <select id="rhythm" aria-label="rhythm: a ready-made beat for the whole song, or the drums' selection"><option value="">rhythm…</option></select>
+              <select id="rhythmFill" title="fill-in: every 4 or 8 bars, the beat's second bar is swapped for a fill" aria-label="fill-in: every 4 or 8 bars, the beat's second bar is swapped for a fill"><option value="0">no fill</option><option value="4" title="a fill-in every 4 bars">fill 4</option><option value="8" title="a fill-in every 8 bars">fill 8</option></select>
+            </div>
             <p class="trk-note" id="drumNote">paint hits on the timeline. the patterns are worked out for you.</p>
             <div class="row tight"><button data-icon="erase" id="clearDrums" type="button">clear drums</button></div>
           </div>
@@ -790,12 +904,12 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
         <div class="drawer" id="drawer" hidden aria-label="keys: play notes in at the cursor"></div>
         <div class="roll rolllow" id="rollLow">
           <div class="roll-inner" id="rollLowInner">
+            <div class="lane-label sticky" id="laneLabel"><i class="dot" id="laneDot"></i>bytes</div>
+            <div class="lanewrap" id="laneWrap"><canvas id="lane" aria-label="encoded bytes, lined up with the music"></canvas></div>
             <div class="order-label sticky">drums</div>
             <div class="orderwrap" id="orderWrap"><div id="drumHead" hidden></div><canvas id="order" aria-label="the drum patterns as worked out, one letter per slot; drag across it to select a stretch of the drums"></canvas></div>
             <canvas id="kit" class="sticky" aria-label="drum sounds, click one to hear it"></canvas>
             <div class="drumwrap" id="drumWrap"><canvas id="drumTL" aria-label="drums: click a step for a full hit, again for a soft one, again to clear"></canvas></div>
-            <div class="lane-label sticky">bytes</div>
-            <div class="lanewrap" id="laneWrap"><canvas id="lane" aria-label="encoded bytes, lined up with the music"></canvas></div>
           </div>
         </div>
       <section class="kp" id="keypadView" hidden aria-label="keypad composer">
@@ -832,16 +946,25 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
 
   <section class="panel result" aria-labelledby="ioTitle">
     <div class="panel-head">
-      <h2 id="ioTitle">encoded text</h2>
+      <h2 id="ioTitle">encoded sequence</h2>
       <div class="row"><button id="copyMain" class="primary" type="button">copy</button><button id="copyLink" type="button">copy link</button><button id="decode" type="button">decode</button><button id="exportMid" type="button">export .mid</button></div>
     </div>
-    <textarea id="mainOut" rows="3" spellcheck="false" autocomplete="off" aria-labelledby="ioTitle"></textarea>
-    <p class="msg" id="loadMsg">paste this into any meshcore channel, direct message or room. to listen to someone else's sequence, paste their sq1: text here and press decode.</p>
-    <details class="inner">
-      <summary id="altTitle">binary hex view</summary>
-      <div class="row" style="justify-content: space-between; margin-bottom: 6px"><span class="muted" id="hexInfo"></span><button id="copyAlt" type="button">copy</button></div>
-      <textarea id="altOut" rows="3" readonly aria-labelledby="altTitle"></textarea>
-    </details>
+    <!-- the two ways a sequence travels, side by side: the same bytes as sq1: text, or raw in a channel datagram -->
+    <div class="outtabs" role="tablist" aria-label="how it's sent">
+      <button type="button" role="tab" id="tabText" aria-controls="paneText"><i class="fit" id="fitText"></i>text message</button>
+      <button type="button" role="tab" id="tabDg" aria-controls="paneDg"><i class="fit" id="fitDg"></i>channel datagram</button>
+    </div>
+    <div class="outpane" id="paneText" role="tabpanel" aria-labelledby="tabText">
+      <textarea id="mainOut" rows="3" spellcheck="false" autocomplete="off" aria-labelledby="tabText"></textarea>
+      <p class="msg" id="loadMsg">paste this into any meshcore channel, direct message or room. to listen to someone else's sequence, paste their sq1: text here and press decode.</p>
+      <p class="msg" id="dgNote" hidden></p>
+    </div>
+    <div class="outpane" id="paneDg" role="tabpanel" aria-labelledby="tabDg" hidden>
+      <textarea id="altOut" rows="3" readonly aria-labelledby="tabDg"></textarea>
+      <p class="msg muted" id="hexInfo"></p>
+      <p class="msg muted">the same bytes, sent raw with the sender's name, on channels, by clients that send sq1 as datagrams. clients that don't play sq1 never show it.</p>
+      <label class="meshname"><span>your mesh name</span><input id="meshName" type="text" maxlength="32" spellcheck="false" autocomplete="off" placeholder="12 characters assumed"></label>
+    </div>
   </section>
 
   <div class="helpbox">
@@ -871,10 +994,10 @@ html { scrollbar-color: var(--grid-strong) var(--bg); }
         <tr><td>each voice</td><td><code>3–4</code> + events</td><td>lowest note of its 29-semitone range, general midi instrument, number of event bytes (1 byte under 128, else 2), then the events</td></tr>
         <tr><td>event</td><td><code>1</code></td><td>pitch in the high 5 bits: 0 rest, 1–29 a note in the range, 31 tie (keeps the previous note going). length in the low 3 bits: 1, 2, 3, 4, 6, 8, 12 or 16 grid steps</td></tr>
         <tr><td>repeat</td><td><code>2–3</code></td><td>pitch code 30: replay earlier events. 2 bytes for 2–17 events from up to 64 back, 3 bytes for up to 513 events from up to 512 back, so a long, repetitive sequence stays small. the encoder finds these on its own</td></tr>
-        <tr><td>drums</td><td><code>1</code> + bitmaps</td><td>which of the 8 kit sounds are used, then one step bitmap per sound (2 bytes per bar on a 16th-note grid). kit: kick, snare, closed hat, open hat, clap, low tom, high tom, crash</td></tr>
+        <tr><td>drums</td><td><code>1</code> + bitmaps</td><td>which of the 8 kit sounds are used, then one step bitmap per sound (2 bytes per bar on a 16th-note grid). kit: kick, snare, closed hat, open hat, clap, low block, high block, crash</td></tr>
         <tr><td>extensions</td><td>blocks</td><td>optional extras: each block is a type, a length and its data, and a player skips any type it doesn't know. type 1 is a drum arrangement: up to 7 more patterns, then a running order (pattern and run length in one byte per run) that loops. a player without it loops the main pattern. type 2 is more voices: a byte marking which of voices 3–10 are present, then each one laid out like voices 1 and 2. a player without it plays voices 1 and 2. type 3 is levels: one byte per voice (or the drums) turned down, 2 to 30 dB in 2 dB steps. a player without it plays everything at full level. type 4 is soft drum hits: per pattern, a bitmap of which hits play 10 dB softer. a player without it plays them full. type 5 is a pickup: one byte saying how many steps come before the first bar line, for a tune that starts partway into a bar. everything is stored from where the music starts, so it only tells editors where the bars fall. blocks can come in any order, and an extension costs nothing when it isn't used</td></tr>
       </table>
-      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, but no meshcore data type has been assigned to meshseq yet.</p>
+      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, after the sender's name and a subtype byte (the envelope mco advanced uses for its formats); while it's being tested it travels as meshcore's development data type, 0xffff.</p>
       <p>instrument numbers are requests, not promises: a player may use real samples, a simple synth or plain beeps, but pitches, timing and drum hits must play as written. building a client or bot? <a href="sq1-player.js" target="_blank" rel="noopener">sq1-player.js</a> is a small reference decoder and synth with no dependencies.</p>
     </div>
   </details>
@@ -887,6 +1010,10 @@ const $ = (id) => document.getElementById(id);
 // line icons for the equipment: 24-unit strokes, drawn in the text colour
 const GLYPHS = {
   metro: '<path d="M9 3h6l4.5 18h-15z"/><path d="M12 16l5.5-9"/><path d="M7 15h10"/>',
+  trimStart: '<path d="M14 4h-3v16h3"/><path d="M3 9l5 6M8 9l-5 6"/><path d="M17 12h4"/>',
+  trimEnd: '<path d="M10 4h3v16h-3"/><path d="M16 9l5 6M21 9l-5 6"/><path d="M3 12h4"/>',
+  crop: '<path d="M8 4H5v16h3"/><path d="M16 4h3v16h-3"/><path d="M9 12h6"/>',
+  follow: '<path d="M3 12h11"/><path d="M10 8l4 4-4 4"/><path d="M19 4v16"/>',
   loop: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   roll: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h5M11 13h6M6 17h4"/>',
@@ -911,6 +1038,7 @@ const GLYPHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   erase: '<path d="M20 20H9l-5-5L14 5l7 7-7 8"/><path d="M9.5 9.5l6 6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  broom: '<path d="M21.5 2.5L14.5 9.5"/><path d="M12.4 7.4L16.6 11.6"/><path d="M11.2 9.7L2.1 14.8L9.2 21.9L14.3 12.8"/><path d="M4.6 17.3L7.8 14.8"/><path d="M6.7 19.4L9.2 16.2"/>',
 };
 const glyph = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[name]}</svg>`;
 for (const sv of document.querySelectorAll("svg[data-glyph]")) { sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("aria-hidden", "true"); sv.innerHTML = GLYPHS[sv.dataset.glyph]; }
@@ -972,8 +1100,8 @@ const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
 // what a new voice 3-10 starts as: a lowest note and an instrument, so each added voice sounds different
 const EXTRA_VOICES = [[60, 4], [48, 89], [60, 11], [60, 73], [48, 48], [60, 56], [28, 33], [48, 24]];
-const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low tom", "high tom", "crash"];
-const KIT_GM = [36, 38, 42, 46, 39, 45, 50, 49];
+const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low block", "high block", "crash"];
+const KIT_GM = [36, 38, 42, 46, 39, 77, 76, 49];
 const lastNoteEnd = (notes) => notes.reduce((m, n) => Math.max(m, n.s + n.l), 0);
 const barSteps = (song) => song.bar || 4 * song.spq;
 const patSteps = (song) => song.drums.bars * barSteps(song);
@@ -1569,7 +1697,7 @@ function fitPickup(x) {
   if (first < lead) { const bar = barSteps(x); if (first > 0) x.pickup = bar - first; else delete x.pickup; }
   return x;
 }
-function validSong(x) { return x && Array.isArray(x.parts) && x.parts.length >= 2 && x.drums && Array.isArray(x.drums.hits) && x.spq >= 1 && x.spq <= 15; }
+function validSong(x) { return x && Array.isArray(x.parts) && x.parts.length >= 1 && x.drums && Array.isArray(x.drums.hits) && x.spq >= 1 && x.spq <= 15; }
 let song = validSong(load("meshseq-song")) ? load("meshseq-song") : EXAMPLE();
 normSong(song);
 // opened from a share link: the shared sequence waits in the preview box, and the editor always starts empty. what was
@@ -2001,6 +2129,65 @@ function syncRegion() {
   fill($("toBar"), [[0, "end"], ...Array.from({ length: n - region.from + 1 }, (_, i) => [region.from + i, name(region.from + i - 1)])], region.to);
 }
 // insert a copy of the selection right after it, pushing later notes along (this voice or all voices)
+// trims follow the selection's scope, like the other selection tools. with all tracks they cut the whole song: keep
+// [a, b) of every voice and the drums, and drop the rest; what's left keeps its place in the bar (the song moves back
+// by whole bars, and if it now starts partway into a bar, that part bar becomes a pickup). with one voice, or the
+// drums, they clear that track outside [a, b) and move nothing. a note running over a cut is shortened to it
+const trimsWhole = () => selTarget === "notes" && prefs.selScope === "all";
+function trimSong(a, b, what) {
+  const before = textLength(song);
+  let shift = 0;
+  if (!trimsWhole()) {
+    const which = selVoices(), drums = selDrums();
+    const ok = change(() => {
+      for (const k of which) {
+        const v = song.parts[k];
+        v.notes = v.notes.filter((n) => n.s < b && n.s + n.l > a)
+          .map((n) => { const s0 = Math.max(n.s, a), e = Math.min(n.s + n.l, b); return { ...n, s: s0, l: e - s0 }; });
+        if (v.end != null && v.end > b) v.end = b;
+      }
+      if (drums) { const f = drumFlat(song); flatClear(f, b, MAX_STEPS + 1); flatClear(f, 0, a); if (!writeFlat(f)) throw new Error(TOO_MANY_PATTERNS); }
+    });
+    if (!ok) return;
+    const saved = before - textLength(song);
+    say(`${what} in ${whoSel()}${saved > 0 ? `: ${saved} character${saved === 1 ? "" : "s"} fewer` : ""}. undo brings it back.`);
+    return 0;
+  }
+  const ok = change(() => {
+    const bar = barSteps(song), f = drumFlat(song);
+    for (const v of song.parts) {
+      v.notes = v.notes.filter((n) => n.s < b && n.s + n.l > a)
+        .map((n) => { const s = Math.max(n.s, a), e = Math.min(n.s + n.l, b); return { ...n, s, l: e - s }; });
+      if (v.end != null) { if (v.end > b) v.end = b; if (v.end <= a) delete v.end; }
+    }
+    flatClear(f, b, MAX_STEPS + 1); flatClear(f, 0, a);
+    const r = a % bar; shift = a - r;
+    if (shift) {
+      for (const v of song.parts) { v.notes = v.notes.map((n) => ({ ...n, s: n.s - shift })); if (v.end != null) v.end -= shift; }
+      flatShift(f, 0, -shift);
+    }
+    if (a > 0) keepLead(r);
+    if (!writeFlat(f)) throw new Error(TOO_MANY_PATTERNS);
+  });
+  if (!ok) return;
+  const saved = before - textLength(song);
+  say(`${what}${saved > 0 ? `: ${saved} character${saved === 1 ? "" : "s"} fewer` : ""}. undo brings it back.`);
+  return shift;
+}
+$("trimStart").addEventListener("click", () => {
+  const [a] = selRange(), at = posName(a);
+  const shift = trimSong(a, MAX_STEPS + 1, trimsWhole() ? `trimmed everything before ${at}; the song now starts there` : `cleared everything before ${at}`);
+  if (shift != null) { sel.anchor = sel.head = a - shift; selMoved(); }
+});
+$("trimEnd").addEventListener("click", () => {
+  const [a, b] = selRange(), c = b > a ? b : a;
+  if (trimSong(0, c, `${trimsWhole() ? "trimmed" : "cleared"} everything after ${posName(c)}`) != null) selChanged();
+});
+$("trimCrop").addEventListener("click", () => {
+  const [a, b] = selRange(); if (b <= a) return;
+  const shift = trimSong(a, b, trimsWhole() ? `cropped the song to ${posName(a)}–${posName(b)}` : `kept only ${posName(a)}–${posName(b)}`);
+  if (shift != null) { sel.anchor = a - shift; sel.head = b - shift; selMoved(); }
+});
 function duplicateSel() {
   const r = needSel(); if (!r) return;
   const [a, b] = r, len = b - a, which = selVoices();
@@ -2023,7 +2210,7 @@ function duplicateSel() {
   sel.anchor = b; sel.head = b + len; // the copy is selected, ready to duplicate again or move
   const after = textLength(song);
   $("status").textContent = `duplicated ${posName(a)}–${posName(b)} in ${whoSel()}: ${after - before >= 0 ? "+" : ""}${after - before} characters.`;
-  selMoved();
+  selChanged();
 }
 function syncControls() {
   $("tempo").value = state.bpm; $("songLoop").checked = !!song.loop;
@@ -2113,10 +2300,21 @@ function syncVoices() {
     c.style.setProperty("--vc", voiceColor(k)); c.style.setProperty("--vi", voiceInk(k)); c.title = `voice ${k + 1}: ${GM[song.parts[k].voice]}`;
   }
   $("addVoice").disabled = n >= MAXVOICES;
-  $("delVoice").hidden = song.active < 2;
+  $("delVoice").hidden = song.active < 1;
+  $("tidyVoices").hidden = !tidyable().length;
   setLabel($("delVoice"), "remove");
 }
 
+// the most a meshcore channel datagram carries that every tool will send: the firmware takes 165 (MAX_GROUP_DATA_LENGTH:
+// a 184-byte payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163
+const DATAGRAM_MAX = 163;
+// the datagram also carries the sender's name (MCO Advanced's envelope: its length, the name, a subtype byte), so the
+// room for the song depends on who sends it. the editor counts the name given below the hex view, or 12 characters
+const NAME_GUESS = 12;
+function datagramRoom() {
+  const n = new TextEncoder().encode(prefs.meshName || "").length || (prefs.meshName ? 0 : NAME_GUESS);
+  return DATAGRAM_MAX - (n < 128 ? 1 : 2) - n - 1;
+}
 function render() {
   const notes = viewNotes();
   const vs = viewSong();
@@ -2129,23 +2327,36 @@ function render() {
   const end = Math.max(lastEnd, state.end || 0);
   const steps = clamp(Math.ceil((Math.max(songLength(vs), end) + bar * 2) / bar) * bar, bar * 4, MAX_STEPS);
 
-  // what's left: "105 of 130 characters left", or "12 characters over the 130 limit"
-  const used = textLen, unit = "characters";
-  const over = used > limit;
-  $("count").className = "count " + (over ? "over" : "ok");
-  $("countNum").textContent = over ? used - limit : limit - used;
-  $("countOf").textContent = "of";
-  $("countUnit").textContent = over ? `${unit} over` : `${unit} left`;
-  $("countBar").style.width = `${Math.min(100, (used / limit) * 100).toFixed(1)}%`;
-  $("pkCount").className = "pk-count " + (over ? "over" : "ok"); $("pkCountNum").textContent = $("countNum").textContent;
-  $("pkCountUnit").textContent = over ? "over" : "left";
+  // what's left: "105 of 130 characters left", or "12 characters over the 130 limit". a sequence too long for a text
+  // message that still fits a channel datagram (the raw bytes, for clients that send sq1 that way) counts bytes instead
+  const room = datagramRoom(), who = prefs.meshName ? `sent by "${prefs.meshName}"` : `with a ${NAME_GUESS}-character sender name`;
+  const used = textLen, over = used > limit, dg = over && total <= room, state3 = dg ? "dg" : over ? "over" : "ok";
+  $("count").className = "count " + state3;
+  $("countNum").textContent = dg ? room - total : over ? used - limit : limit - used;
+  $("countOf").textContent = dg ? "over text limit" : "of";
+  $("countUnit").textContent = dg ? `of ${room} datagram bytes left` : over ? "characters over" : "characters left";
+  $("countBar").style.width = `${Math.min(100, (dg ? total / room : used / limit) * 100).toFixed(1)}%`;
+  $("count").title = dg ? `${used - limit} characters too long for a text message, but its ${total} bytes fit a channel datagram ${who} (room for ${room}): for clients that send sq1 that way`
+    : over ? `too long for a text message, and at ${total} bytes too long for a channel datagram ${who} (${room}) as well`
+    : `fits a text message; as a channel datagram ${who} it's ${total} of ${room} bytes`;
+  $("pkCount").className = "pk-count " + state3; $("pkCountNum").textContent = $("countNum").textContent;
+  $("pkCountUnit").textContent = dg ? "dg" : over ? "over" : "left";
+  $("pkCount").title = $("count").title;
+  $("dgNote").hidden = !dg;
+  if (dg) $("dgNote").innerHTML = `this is ${used - limit} characters too long for a text message, but fits a <button type="button" class="linkish" data-go="dg">channel datagram</button>: ${total} of ${room} bytes. to send it as text, trim it to ${limit} characters.`;
+  // each tab's lamp: green fits, red doesn't; the text tab goes amber when only the datagram fits
+  $("fitText").className = "fit " + (over ? (dg ? "dg" : "over") : "ok");
+  $("fitDg").className = "fit " + (total <= room ? "ok" : "over");
+  $("tabText").title = over ? `${used - limit} characters over the ${limit}-character limit` : `${used} of ${limit} characters`;
+  $("tabDg").title = total <= room ? `${total} of ${room} bytes ${who}` : `${total - room} bytes over a datagram ${who}`;
 
   // outputs
   if (!drag) {
     const text = toText(enc.bytes), hex = toHex(enc.bytes).replace(/(..)/g, "$1 ").trim();
     if (!ioDirty) $("mainOut").value = text;
     $("altOut").value = hex;
-    $("hexInfo").textContent = `${total} bytes, for a channel datagram`;
+    const room = datagramRoom();
+    $("hexInfo").textContent = total <= room ? `${total} of ${room} bytes ${who}.` : `${total} bytes: ${total - room} more than a channel datagram holds ${who} (${room}).`;
   }
 
   // the keyboard view swaps the piano roll for the ringtone-style editor; the drums stay on their timeline
@@ -2261,9 +2472,9 @@ function flatPut(f, src, at) {
 }
 const flatCount = (f) => f.hits.reduce((t, h) => t + h.length, 0);
 const barNo = (i) => i + (leadOf(song) ? 0 : 1); // with a pickup, the first (part) bar is bar 0, as in sheet music
-function posName(st) {
+function posName(st, beatOnly = false) {
   const bar = barSteps(song), beat = beatSteps(song), inBar = st % bar, sub = inBar % beat;
-  return `${barNo(Math.floor(st / bar))}.${Math.floor(inBar / beat) + 1}${sub ? "." + (sub + 1) : ""}`;
+  return `${barNo(Math.floor(st / bar))}.${Math.floor(inBar / beat) + 1}${sub && !beatOnly ? "." + (sub + 1) : ""}`;
 }
 function drawStrip(steps) {
   const W = steps * CW, bar = barSteps(song), beat = beatSteps(song);
@@ -2324,7 +2535,14 @@ function syncSelBar() {
   vb.setAttribute("aria-pressed", String(drums || prefs.selScope === "voice"));
   for (const id of ["selUp", "selDown"]) if (selTarget === "drums") $(id).disabled = true;
   $("selInfo").textContent = b > a ? `${posName(a)} to ${posName(b)} · ${b - a} steps · ${who}` : `cursor at ${posName(a)}`;
-  for (const id of ["selCopy", "selCut", "selDelete", "selDup"]) $(id).disabled = b <= a;
+  for (const id of ["selCopy", "selCut", "selDelete", "selDup", "trimCrop"]) $(id).disabled = b <= a;
+  const total = songLength(song);
+  $("trimStart").disabled = a <= leadOf(song) || a >= total;
+  const scope = trimsWhole() ? "in every track" : `in ${selTarget === "drums" ? "the drums" : `voice ${song.active + 1}`}`;
+  $("trimStart").title = `trim the start: remove everything before the cursor, ${scope}${trimsWhole() ? "" : " (nothing moves)"}`;
+  $("trimCrop").title = `crop: keep only the selection, ${scope}${trimsWhole() ? "" : " (nothing moves)"}`;
+  $("trimEnd").title = `trim the end: remove everything after the cursor (or the selection), ${scope}`;
+  $("trimEnd").disabled = !total || (b > a ? b : a) >= total || (b > a ? b : a) <= leadOf(song);
   $("selPaste").disabled = !clip;
   if (!playing || playing.src) $("posLcd").textContent = posName(Math.max(sel.head, leadOf(song)));
 }
@@ -2334,6 +2552,8 @@ function showSel() { // keep the moving end of the selection on screen
   else if (x > low.scrollLeft + w) setScrollX(x - w + 30);
 }
 function selMoved() { showSel(); drawRoll(); syncSelBar(); }
+// a selection changed in place (nudged, duplicated, pasted, select all): the view stays where the user put it
+function selChanged() { drawRoll(); syncSelBar(); }
 const stripStep = (e) => {
   const c = $("strip"), r = c.getBoundingClientRect();
   return clamp(Math.round((e.clientX - r.left + (parseFloat(c.style.left) || 0)) / CW), 0, MAX_STEPS);
@@ -2431,7 +2651,7 @@ function pasteSel() {
   sel.anchor = sel.head = a + len; // paste again to continue right after
   const d = textLength(song) - before;
   say(`pasted ${len} steps at ${posName(a)} in ${!clip.voices.length || drumsOnly ? "the drums" : clip.all ? "all tracks" : `voice ${song.active + 1}`}: ${d >= 0 ? "+" : ""}${d} characters. paste again to add another copy right after.`);
-  showSel(); drawRoll(); syncSelBar();
+  selChanged();
 }
 $("selCopy").addEventListener("click", () => copySel(false));
 $("selCut").addEventListener("click", cutSel);
@@ -2538,20 +2758,21 @@ function drawGrid(steps, notes, seqEnd) {
 function drawLane(steps, venc) {
   const W = steps * CW, me = song.active, col = voiceColor(me), ink = voiceInk(me);
   const { g } = placeCanvas($("lane"), $("laneWrap"), W, LANE_H);
-  g.fillStyle = tok("--panel"); g.fillRect(0, 0, W, LANE_H);
+  g.fillStyle = tok("--bg"); g.fillRect(0, 0, W, LANE_H);
+  $("laneDot").style.background = col; $("laneLabel").title = `the bytes that encode voice ${me + 1}`;
   g.font = `500 10px ${tok("--f-mono")}`; g.textBaseline = "middle"; g.textAlign = "center";
-  const hh = LANE_H - 12, lead = leadOf(song); // the bytes start where the music does, at the marker
+  const hh = LANE_H - 16, lead = leadOf(song); // the bytes start where the music does, at the marker
   for (const t of venc.toks) {
     const x = (t.start + lead) * CW + 1, w = t.steps * CW - 2, label = t.bytes.map((b) => b.toString(16).padStart(2, "0")).join(" ");
     if (t.kind === "repeat") {
-      roundRect(g, x + 0.75, 6.75, w - 1.5, hh - 1.5, hh / 2); g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
+      roundRect(g, x + 0.75, 8.75, w - 1.5, hh - 1.5, 2.5); g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
       if (w >= 60) { g.fillStyle = col; g.fillText(`↺ ${t.count} · ${label}`, x + w / 2, LANE_H / 2 + 0.5); }
       else if (w >= 16) { g.fillStyle = col; g.fillText("↺", x + w / 2, LANE_H / 2 + 0.5); }
       continue;
     }
     g.fillStyle = t.kind === "rest" ? tok("--rest") : col;
     g.globalAlpha = t.kind === "tie" ? 0.55 : 1;
-    roundRect(g, x, 6, w, hh, hh / 2); g.fill();
+    roundRect(g, x, 8, w, hh, 2.5); g.fill();
     g.globalAlpha = 1;
     if (w >= 16) { g.fillStyle = t.kind === "rest" ? tok("--rest-ink") : ink; g.fillText(label, x + w / 2, LANE_H / 2 + 0.5); }
   }
@@ -2560,17 +2781,277 @@ function drawLane(steps, venc) {
 document.querySelector(".lane-label").style.height = LANE_H + "px";
 
 // ---------------------------------------------------------------- drum grid
-const KIT_SHORT = ["kick", "snare", "c. hat", "o. hat", "clap", "lo tom", "hi tom", "crash"];
+const KIT_SHORT = ["kick", "snare", "c. hat", "o. hat", "clap", "lo blk", "hi blk", "crash"];
 let drumPaint = null, drumEdit = 0, orderNow = -1;
 const DROW_H = narrow() ? 24 : 18, DRUM_H = 8 * DROW_H, ORDER_H = 22; // the drum rows and the pattern strip above them
 const LETTERS = "ABCDEFGH";
 // the pattern a slot plays; -1 past the end of the drums (silence)
 const slotPat = (i) => { const o = song.drums.order; return i < o.length ? o[i] : -1; };
+// ---------------------------------------------------------------- rhythms
+// ready-made beats, like an old home organ's rhythm buttons: two bars that repeat, and a fill bar that can stand in
+// for the second bar every 4 or 8 bars. written as text, one row per drum and one character per grid step:
+// x a hit, o a soft hit, . nothing. a space or | between bars is just for reading. the header line is
+// name · time · grid, the grid one of 1/16, 1/8, 1/8t (eighth-note triplets) or 1/16t
+const RHYTHM_TEXT = `
+rock · 4/4 · 1/16
+kick   x.......x.x..... x.......x.x.....
+snare  ....x.......x... ....x.......x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.......x.......
+snare  ....x...........
+c.hat  x.x.x.x.........
+hi.blk ........x.x.....
+lo.blk ............x.x.
+
+16 beat · 4/4 · 1/16
+kick   x.....x...x..... x.....x...x...x.
+snare  ....x.......x... ....x.......x...
+c.hat  xoxoxoxoxoxoxoxo xoxoxoxoxoxoxoxo
+fill
+kick   x.....x.........
+snare  ....x.....o.xoxx
+c.hat  xoxoxoxoxo......
+
+disco · 4/4 · 1/16
+kick   x...x...x...x... x...x...x...x...
+clap   ....x.......x... ....x.......x...
+c.hat  x...x...x...x... x...x...x...x...
+o.hat  ..x...x...x...x. ..x...x...x...x.
+fill
+kick   x...x...x...x...
+clap   ....x.......x.xx
+c.hat  x...x...x...x...
+o.hat  ..x...x...x.....
+
+funk · 4/4 · 1/16
+kick   x..x..x...x..x.. x..x..x...x.....
+snare  ....x..o.o..x..o ....x..o.o..x.o.
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x..x..x.........
+snare  ....x..o.oxxo.xx
+c.hat  x.x.x.x.x.......
+
+ballad · 4/4 · 1/16
+kick   x.........x..... x.........x.....
+hi.blk ........x....... ........x.......
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.........x.....
+hi.blk ........x.......
+snare  ............o.xx
+c.hat  x.x.x.x.x.x.....
+
+country · 4/4 · 1/16
+kick   x.......x....... x.......x.......
+snare  ....x.......x... ....x.......x...
+c.hat  x.xxx.xxx.xxx.xx x.xxx.xxx.xxx.xx
+fill
+kick   x.......x.......
+snare  ....x...o.o.xoxx
+c.hat  x.xxx.xx........
+
+march · 4/4 · 1/16
+kick   x.......x....... x.......x.......
+snare  x..ox.x.x..ox.x. x..ox.x.x..oxxxx
+fill
+kick   x.......x.......
+snare  x.oox.oox.ooxxxx
+
+reggae · 4/4 · 1/16
+kick   ........x....... ........x.......
+hi.blk ........x....... ........x.......
+c.hat  ..x...x...x...x. ..x...x...x...x.
+fill
+kick   ........x.......
+hi.blk ........x.......
+snare  ............x.xx
+c.hat  ..x...x...x.....
+
+bossa nova · 4/4 · 1/16
+kick   x..xx..xx..xx..x x..xx..xx..xx..x
+hi.blk x..x..x...x..x.. ..x..x..x..x....
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+
+samba · 4/4 · 1/16
+kick   x..xx..xx..xx..x x..xx..xx..xx..x
+c.hat  xoxoxoxoxoxoxoxo xoxoxoxoxoxoxoxo
+hi.blk x.x..x.x..x.x... x.x..x.x..x.x...
+lo.blk ....x.......x... ....x.......x...
+fill
+kick   x..xx..xx..xx..x
+snare  ........x.x.xxxx
+c.hat  xoxoxoxo........
+
+rhumba · 4/4 · 1/16
+kick   x..x....x..x.... x..x....x..x....
+hi.blk x..x..x......... ....x...x.......
+lo.blk ......x.......x. ......x.......x.
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+
+beguine · 4/4 · 1/16
+kick   x.....x.x....... x.....x.x.......
+hi.blk ..x.....x.x.x... ..x.....x.x.x...
+lo.blk ....x.......x... ....x.......x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+
+cha-cha · 4/4 · 1/16
+kick   x.......x....... x.......x.......
+hi.blk x...x...x...x... x...x...x...x...
+lo.blk ............x.x. ............x.x.
+c.hat  ..x...x...x...x. ..x...x...x...x.
+
+tango · 4/4 · 1/16
+kick   x...x...x...x... x...x...x..xx...
+snare  ............x... ...........xx...
+lo.blk x..xx.x.x..xx.x. x..xx.x.x..xx.x.
+
+shuffle · 4/4 · 1/8t
+kick   x.....x..... x.....x.....
+snare  ...x.....x.. ...x.....x..
+c.hat  x.xx.xx.xx.x x.xx.xx.xx.x
+fill
+kick   x.....x.....
+snare  ...x.....xxx
+c.hat  x.xx.xx.....
+
+swing · 4/4 · 1/8t
+kick   o..o..o..o.. o..o..o..o..
+snare  ...o.....o.. ...o.....o..
+c.hat  x..x.xx..x.x x..x.xx..x.x
+fill
+kick   o..o..o..o..
+snare  ...o..o.ox.x
+c.hat  x..x.xx.....
+
+slow rock · 4/4 · 1/8t
+kick   x.....x..x.. x.....x..x..
+snare  ...x.....x.. ...x.....x..
+c.hat  xooxooxooxoo xooxooxooxoo
+fill
+kick   x.....x.....
+snare  ...x.....xxx
+c.hat  xooxooxoo...
+
+waltz · 3/4 · 1/16
+kick   x........... x...........
+snare  ....o...o... ....o...o...
+c.hat  ....x...x... ....x...x...
+fill
+kick   x...........
+snare  ....o...x.xx
+
+jazz waltz · 3/4 · 1/8t
+kick   o........ o........
+snare  ...o..... ......o..
+c.hat  x..x.xx.. x..x.xx..
+
+6/8 ballad · 6/8 · 1/16
+kick   x........... x.....x.....
+snare  ......x..... ......x.....
+c.hat  x.x.x.x.x.x. x.x.x.x.x.x.
+fill
+kick   x...........
+snare  ......x.xxxx
+c.hat  x.x.x.......
+
+polka · 2/4 · 1/16
+kick   x....... x.......
+snare  ....x... ....x...
+c.hat  ..x...x. ..x...x.
+`;
+const RHYTHM_KEYS = ["kick", "snare", "c.hat", "o.hat", "clap", "lo.blk", "hi.blk", "crash"];
+const RHYTHM_GRIDS = { "1/16": 4, "1/8": 2, "1/8t": 3, "1/16t": 6, "1/32": 8 };
+function parseRhythms(t) {
+  const out = [];
+  for (const block of t.trim().split(/\n\s*\n/)) {
+    try {
+      const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+      const [name, meter, grid] = lines[0].split("·").map((x) => x.trim());
+      const [n, d] = meter.split("/").map(Number), spq = RHYTHM_GRIDS[grid], bar = n * 4 * spq / d;
+      if (!spq || !Number.isInteger(bar)) throw new Error(`can't read "${lines[0]}"`);
+      const r = { name, meter, grid, spq, bar, main: { hits: emptyHits(), soft: emptyHits() }, fill: null };
+      let into = r.main, len = 2 * bar;
+      for (const l of lines.slice(1)) {
+        if (l === "fill") { into = r.fill = { hits: emptyHits(), soft: emptyHits() }; len = bar; continue; }
+        const [key, ...rest] = l.split(/\s+/), k = RHYTHM_KEYS.indexOf(key), cells = rest.join("").replace(/\|/g, "");
+        if (k < 0) throw new Error(`no drum called "${key}"`);
+        if (cells.length !== len) throw new Error(`the ${key} row has ${cells.length} steps; it needs ${len}`);
+        [...cells].forEach((c, st) => { if (c === "x" || c === "o") { into.hits[k].push(st); if (c === "o") into.soft[k].push(st); } });
+      }
+      out.push(r);
+    } catch (err) { console.warn(`rhythm skipped: ${err.message}\n${block}`); }
+  }
+  return out;
+}
+// the rhythm menu stays hidden until the patterns are finished; true shows it
+const RHYTHMS_ON = false;
+const RHYTHMS = parseRhythms(RHYTHM_TEXT);
+const GRID_NAMES = { 2: "1/8", 3: "1/8 triplet", 4: "1/16", 6: "1/16 triplet", 8: "1/32", 12: "1/32 triplet" };
+// a song with no notes yet takes the rhythm's grid and time; one with notes keeps its own, so the rhythm has to fit it
+function rhythmFit(r) {
+  if (!song.parts.some((v) => v.notes.length)) return { ok: true, retime: song.spq !== r.spq || barSteps(song) !== r.bar };
+  if (song.spq % r.spq) return { ok: false, why: `needs a ${r.spq % 3 ? "straight" : "triplet"} grid` };
+  if (barSteps(song) !== r.bar * song.spq / r.spq) return { ok: false, why: `needs ${r.meter}` };
+  return { ok: true };
+}
+function applyRhythm(r, every) {
+  const fit = rhythmFit(r);
+  if (!fit.ok) { say(`${r.name} ${fit.why}: the song is in ${meterName(song)} on a ${GRID_NAMES[song.spq] || song.spq} grid.`); return; }
+  const [sa, sb] = selRange(), inSel = selDrums() && sb > sa;
+  let span = "";
+  const wasPlaying = playing && !playing.src; // browsing rhythms while it plays: start it again with the new beat
+  stop();
+  const ok = change(() => {
+    if (fit.retime) { state.spq = r.spq; song.bar = r.bar === 4 * r.spq ? 0 : r.bar; delete song.pickup; }
+    const f = song.spq / r.spq, bar = barSteps(song), lead = leadOf(song), flat = drumFlat(song);
+    let a = sa, b = sb;
+    if (!inSel) {
+      const total = songLength(song), whole = lead + Math.ceil(Math.max(0, total - lead) / bar) * bar;
+      a = 0; b = song.parts.some((v) => v.notes.length) ? Math.max(whole, lead + bar) : Math.max(whole, lead + Math.max(4, every) * bar);
+    }
+    flatClear(flat, a, b);
+    const add = (h, st) => { if (!h.includes(st)) h.push(st); };
+    for (let st = a; st < b; st++) {
+      const m = st - lead, bi = Math.floor(m / bar), inBar = ((m % bar) + bar) % bar;
+      const useFill = r.fill && every && bi >= 0 && (bi + 1) % every === 0;
+      const pos = useFill ? inBar : (((bi % 2) + 2) % 2) * bar + inBar;
+      if (pos % f) continue;
+      const src = useFill ? r.fill : r.main, p = pos / f;
+      for (let k = 0; k < 8; k++) if (src.hits[k].includes(p)) { add(flat.hits[k], st); if (src.soft[k].includes(p)) add(flat.soft[k], st); }
+    }
+    flat.hits.forEach((h) => h.sort((x, y) => x - y)); flat.soft.forEach((h) => h.sort((x, y) => x - y));
+    if (!writeFlat(flat)) throw new Error(TOO_MANY_PATTERNS);
+    span = inSel ? `the selection (${posName(a)} to ${posName(b)})` : `${Math.round((b - lead) / bar)} bars`;
+  });
+  if (fit.retime) buildLengths();
+  if (ok && wasPlaying) play();
+  if (ok) say(`${r.name}${r.fill && every ? `, fill every ${every} bars` : ""}, over ${span}${fit.retime ? ` (now ${meterName(song)} on a ${GRID_NAMES[song.spq]} grid)` : ""}. undo brings back what was there.`);
+}
+function buildRhythms() {
+  const sel = $("rhythm"), groups = new Map();
+  for (const [i, r] of RHYTHMS.entries()) {
+    const g = `${r.meter}${r.spq % 3 ? "" : " · triplet feel"}`;
+    if (!groups.has(g)) { const og = document.createElement("optgroup"); og.label = g; groups.set(g, og); sel.append(og); }
+    const o = document.createElement("option"); o.value = i; o.textContent = r.name; groups.get(g).append(o);
+  }
+}
+// greys out the rhythms that don't fit the song, and the fill menu for a rhythm without one
+function syncRhythms() {
+  for (const o of $("rhythm").querySelectorAll("option[value]:not([value=''])")) {
+    const r = RHYTHMS[+o.value], fit = rhythmFit(r);
+    o.disabled = !fit.ok; o.textContent = fit.ok ? r.name : `${r.name} (${fit.why})`;
+  }
+  const r = RHYTHMS[$("rhythm").value];
+  $("rhythmFill").disabled = !!r && !r.fill;
+}
 // what the drums cost, for the drums track: how the editor cut them
 function syncArrangement() {
+  syncRhythms();
   const o = song.drums.order, n = new Set(o).size, b = song.drums.bars;
   $("drumNote").textContent = !flatEnd(drumFlat(song)) ? "paint hits on the timeline. the patterns are worked out for you."
-    : `${n} pattern${n > 1 ? "s" : ""} of ${b} bar${b > 1 ? "s" : ""}, ${o.length} slot${o.length > 1 ? "s" : ""}. a slot that repeats an earlier one costs next to nothing.`;
+    : `${n} pattern${n > 1 ? "s" : ""} of ${b} bar${b > 1 ? "s" : ""}, ${o.length} slot${o.length > 1 ? "s" : ""}.`;
 }
 // the drum sound names, beside the drum rows; click one to hear it
 function drawKit() {
@@ -2627,7 +3108,11 @@ function drawDrumTL(steps) {
   g.globalAlpha = 1;
   const [a, b] = selRange();
   if (selTarget === "drums" && b > a) { g.fillStyle = tok("--focus"); g.globalAlpha = 0.16; g.fillRect(a * CW, 0, (b - a) * CW, DRUM_H); g.globalAlpha = 1; }
-  $("drumHead").style.height = ORDER_H + DRUM_H + "px"; // from the top of the letters down through the drum rows
+  // the drums' play head runs from the top of the bytes lane (or the letters, where the lane is hidden, as in the phone's
+  // drums tab) down through the drum rows
+  const head = $("drumHead"), lane = $("laneWrap"), onLane = lane.getClientRects().length > 0, home = onLane ? lane : $("orderWrap");
+  if (head.parentNode !== home) home.prepend(head);
+  head.style.height = (onLane ? LANE_H : 0) + ORDER_H + DRUM_H + "px";
 }
 function drumCell(e) {
   const r = $("drumWrap").getBoundingClientRect(), st = Math.floor((e.clientX - r.left) / CW), k = Math.floor((e.clientY - r.top) / DROW_H);
@@ -3151,7 +3636,7 @@ function masterOut(c) {
   // a fixed soft-clip curve, not a compressor: untouched up to 80% of full scale, gently rounded above that.
   // it works sample by sample with no attack or release, so a loud hit never turns the following notes down
   const out = c.createGain(), trim = c.createGain(), pre = c.createGain(), shaper = c.createWaveShaper();
-  out.gain.value = MASTER; pre.gain.value = 0.5; out.trim = trim; // trim: the song's headroom (see measureHead)
+  out.gain.value = MASTER; pre.gain.value = 0.5; out.trim = trim; // trim: the song's headroom (see headJob)
   const n = 4096, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const y = (i / (n - 1)) * 4 - 2, a = Math.abs(y); // the shaper's -1..1 input stands for -2..2
@@ -3168,47 +3653,71 @@ function masterOut(c) {
 // time, and one fixed gain comes out of it: never a boost, and never a compressor's ducking after a loud moment
 // rendered at 16 kHz for speed, which reads the peak a little low (the very top of the sound isn't there), and the
 // drums' noise is random each time: the margin covers both
-const CEILING = 0.8, HEAD_MARGIN = 1.12, headCache = new Map();
+const CEILING = 0.8, HEAD_MARGIN = 1.12;
 const headKey = (x) => toText(encodeSong(x).bytes);
-async function measureHead(x) {
+const headGain = (peak) => { peak *= HEAD_MARGIN; return peak > CEILING ? CEILING / peak : 1; };
+// a song is measured in slices of HEAD_WIN seconds, each rendered on its own with HEAD_PRE seconds of lead-in for the
+// notes still ringing into it: a long piece in one render builds a huge audio graph and takes minutes. playback starts
+// once the first slice is in, at the loudest level found so far, and glides down if a later slice is louder
+const HEAD_WIN = 8, HEAD_PRE = 2, headJobs = new Map();
+function headJob(x) {
   const key = headKey(x);
-  if (headCache.has(key)) return headCache.get(key);
+  let j = headJobs.get(key);
+  if (j) { headJobs.delete(key); headJobs.set(key, j); return j; } // most recently used last
+  j = { key, peak: 0, slices: 0, done: false, stop: false, waiters: [] };
+  headJobs.set(key, j);
+  for (const [k, old] of headJobs) { if (headJobs.size <= 30) break; if (old !== j) { old.stop = true; headJobs.delete(k); } }
+  runHead(j, x);
+  return j;
+}
+// resolve once the first slice is measured (or the whole song, with `all`)
+const headReady = (j, all = false) => (all ? j.done : j.slices || j.done) ? Promise.resolve(j) : new Promise((r) => j.waiters.push({ all, r }));
+async function runHead(j, x) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OAC) return 1;
-  const sr = 16000, stepSec = 60 / x.bpm / x.spq, total = songLength(x);
-  const oc = new OAC(1, Math.max(1, Math.ceil((total * stepSec + 2) * sr)), sr); // plus the last notes' release
-  const o = oc.createGain(); o.gain.value = MASTER; o.connect(oc.destination);
-  // the same mix as a pass plays it (schedulePass), with everyone audible and no metronome
-  const sounding = x.parts.filter((v) => v.notes.length).length, vbus = oc.createGain();
-  vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(o);
-  x.parts.forEach((v, k) => {
-    const vg = oc.createGain(); vg.gain.value = levelGain(v.level); vg.connect(vbus);
-    for (const n of v.notes) voiceNote(oc, vg, v.voice, n.p, n.s * stepSec, n.l * stepSec, 1, voicePhase(k));
-  });
-  const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(o);
-  const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
-  for (const [st, k, soft] of drumEvents(x, total)) drumHit(oc, soft ? softBus : dbus, k, st * stepSec);
-  let peak = 0;
-  try { const d = (await oc.startRendering()).getChannelData(0); for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; } }
-  catch { return 1; }
-  peak *= HEAD_MARGIN;
-  const g = peak > CEILING ? CEILING / peak : 1;
-  headCache.set(key, g); if (headCache.size > 40) headCache.delete(headCache.keys().next().value);
-  return g;
+  const sr = 16000, stepSec = 60 / x.bpm / x.spq, total = songLength(x), end = total * stepSec + 2; // plus the last release
+  const sounding = x.parts.filter((v) => v.notes.length).length;
+  const notes = x.parts.flatMap((v, k) => v.notes.map((n) => [n.s * stepSec, n.l * stepSec, k, n.p]));
+  const hits = drumEvents(x, total).map(([st, k, soft]) => [st * stepSec, k, soft]);
+  for (let w0 = 0, w1; OAC && w0 < end && !j.stop; w0 = w1) {
+    w1 = Math.min(end, w0 + (w0 ? HEAD_WIN : 3)); // a short first slice: playback waits for it
+    const r0 = Math.max(0, w0 - HEAD_PRE);
+    const oc = new OAC(1, Math.max(1, Math.ceil((w1 - r0) * sr)), sr);
+    const o = oc.createGain(); o.gain.value = MASTER; o.connect(oc.destination);
+    // the same mix as a pass plays it (schedulePass), with everyone audible and no metronome
+    const vbus = oc.createGain(); vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(o);
+    const vgs = x.parts.map((v) => { const g = oc.createGain(); g.gain.value = levelGain(v.level); g.connect(vbus); return g; });
+    for (const [t, d, k, p] of notes) if (t >= r0 && t < w1) voiceNote(oc, vgs[k], x.parts[k].voice, p, t - r0, d, 1, voicePhase(k));
+    const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(o);
+    const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
+    for (const [t, k, soft] of hits) if (t >= r0 && t < w1) drumHit(oc, soft ? softBus : dbus, k, t - r0);
+    try {
+      const d = (await oc.startRendering()).getChannelData(0);
+      for (let i = Math.floor((w0 - r0) * sr); i < d.length; i++) { const a = Math.abs(d[i]); if (a > j.peak) j.peak = a; }
+    } catch { /* a slice that won't render counts as quiet */ }
+    j.slices++;
+    if (playing && playing.headKey === j.key) playing.out.trim.gain.setTargetAtTime(headGain(j.peak), audio.currentTime, 0.05);
+    j.waiters = j.waiters.filter((w) => w.all || (w.r(j), false));
+  }
+  j.done = true;
+  for (const w of j.waiters) w.r(j);
+  j.waiters = [];
 }
 // measure the editor's song a moment after editing stops, so play can start at once; a song playing glides to it
-let headTimer = 0;
+let headTimer = 0, editorJob = null;
 function queueHead() {
   clearTimeout(headTimer);
   headTimer = setTimeout(() => {
     let x; try { x = decodeBytes(encodeEd(song).bytes); } catch { return; }
     if (!songLength(x)) return;
-    measureHead(x).then((g) => { if (playing && !playing.src) playing.out.trim.gain.setTargetAtTime(g, audio.currentTime, 0.08); });
+    const j = headJob(x);
+    if (editorJob && editorJob !== j && !(playing && playing.headKey === editorJob.key)) { editorJob.stop = true; headJobs.delete(editorJob.key); }
+    editorJob = j;
+    if (playing && !playing.src) { playing.headKey = j.key; headReady(j).then(() => { if (playing && playing.headKey === j.key) playing.out.trim.gain.setTargetAtTime(headGain(j.peak), audio.currentTime, 0.08); }); }
   }, 400);
 }
 // drums sit under the voices: their transients peak far higher than a sustained note
 const DRUM_LEVEL = 0.5;
-// drum kit, synthesized: kick, snare, closed hat, open hat, clap, low tom, high tom, crash
+// drum kit, synthesized: kick, snare, closed hat, open hat, clap, low block, high block, crash
 let noiseBuf = null;
 function noiseSrc(c) {
   if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
@@ -3246,7 +3755,7 @@ function drumHit(c, out, k, t) {
     for (const dt of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.06, t + dt + 0.009); }
     g.gain.setValueAtTime(0.4, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     n.connect(f); f.connect(g); g.connect(out); run(n, 0.21);
-  } else if (k === 5 || k === 6) { // toms: short synthetic blips, a fifth apart, that double as woodblock or cowbell
+  } else if (k === 5 || k === 6) { // blocks: short synthetic blips, a fifth apart, for woodblock, rim, clave or cowbell parts (GM 77 and 76 in a .mid)
     const fr = k === 5 ? 392 : 587, o = c.createOscillator(), f = filt(c, "bandpass", fr * 1.5, 1.4);
     o.type = "square"; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
     o.connect(f); f.connect(envGain(c, out, t, 0.55, 0.07)); run(o, 0.08);
@@ -3340,8 +3849,11 @@ function schedulePass(start, from = 0) {
   const dec = playing.src || decodeEd(encodeEd(song).bytes), lead = playing.src ? 0 : leadOf(dec);
   const run = playing, lights = !playing.src; // the mixer shows the editor's channels, not the preview box's
   if (!songLength(dec)) return null;
-  // with loop on, play just the bar range; otherwise from the cursor to the end
-  const total = songLength(dec), [a0, b] = !playing.src && $("loop").checked ? regionSteps(dec) : [from < total ? from : 0, total];
+  // with loop on, play just the bar range; otherwise from the cursor to the end. either way the first pass starts at
+  // the cursor when it's inside what plays (loop on, it used to always start at the range's first bar), and each
+  // repeat after it starts at the top of the range
+  const total = songLength(dec), looping = !playing.src && $("loop").checked;
+  const [r0, b] = looping ? regionSteps(dec) : [0, total], a0 = from > r0 && from < b ? from : r0;
   const a = Math.max(a0, lead);
   const c = audio, g = c.createGain(); g.connect(playing.out);
   // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
@@ -3400,6 +3912,8 @@ function schedule() {
 // the play and listen buttons: a triangle and their word, or a square and "stop" while playing
 function setTransport(btn, word) {
   btn.querySelector("span").textContent = word;
+  const hp = btn.querySelector(".hp"); // listen: headphones, swapped for a square while it plays
+  if (hp) { hp.toggleAttribute("hidden", word === "stop"); btn.querySelector(".stopg").toggleAttribute("hidden", word !== "stop"); return; } // svg: the attribute, not .hidden
   btn.querySelector("path").setAttribute("d", word === "stop" ? "M2.5 2.5h7v7h-7z" : "M3 1.8v8.4L10.2 6z");
 }
 function play() {
@@ -3409,23 +3923,25 @@ function play() {
   catch (err) { $("status").textContent = `can't play this sequence: ${err.message}`; return; }
   if (!songLength(dec)) { $("status").textContent = "add some notes or drum hits first."; return; }
   const c = ctx(); // inside the click, so iOS lets audio start
-  const key = headKey(dec);
-  if (!headCache.has(key)) { // not measured yet (just edited): a fraction of a second, then play
+  const j = headJob(dec);
+  if (!j.slices && !j.done) { // not measured at all yet (just edited): the first slice, a fraction of a second, then play
     const ticket = playWait = {};
-    measureHead(dec).then(() => { if (playWait === ticket && !playing) { playWait = null; play(); } });
+    headReady(j).then(() => { if (playWait === ticket && !playing) { playWait = null; play(); } });
     return;
   }
   playWait = null;
-  const out = masterOut(c); out.trim.gain.value = headCache.get(key);
-  playing = { out, passes: [] };
+  const out = masterOut(c); out.trim.gain.value = headGain(j.peak);
+  playing = { out, passes: [], headKey: j.key };
   // start at the cursor: the selection's start in the piano roll, or the selected note in the keyboard view.
   // drums follow the song's own timeline, so they pick up whatever pattern plays at that point
   let from = 0;
   if (kpView()) { const t = tokensOf(state.notes, state.end)[kpSel]; if (t) from = t.s; }
   else from = selRange()[0];
-  if (from >= songLength(dec)) from = 0;
+  const past = from > 0 && from >= songLength(dec);
+  if (past) from = 0;
   const first = schedulePass(c.currentTime + 0.06, from);
-  if (first && first.offset && !$("loop").checked) $("status").textContent = `playing from ${posName(first.offset)}. home moves the cursor back to the start.`;
+  if (past) say("the cursor is past the end of the song, so it plays from the start.");
+  else if (first && first.offset) say(`playing from ${posName(first.offset)}${$("loop").checked ? ", then looping the bar range" : ""}. home moves the cursor back to the start.`);
   schedule();
   playing.timer = setInterval(schedule, 50);
   $("app").style.setProperty("--beat", `${(120 / dec.bpm).toFixed(3)}s`); // two frames per two beats: one per beat
@@ -3459,10 +3975,11 @@ function tick() {
   const pos = pass.offset + Math.min(pass.total - 0.001, Math.max(0, (now - pass.start) / pass.stepSec));
   const slot = Math.floor(pos / pass.P), x = pos * CW;
   if (slot !== orderNow) { orderNow = slot; drawOrder(lastRoll.steps); }
-  const p = posName(Math.floor(pos)); if ($("posLcd").textContent !== p) $("posLcd").textContent = p;
+  // while playing, the readout counts bar.beat only, so it doesn't flicker through the steps in between
+  const p = posName(Math.floor(pos), true); if ($("posLcd").textContent !== p) $("posLcd").textContent = p;
   $("drumHead").hidden = false; $("drumHead").style.transform = `translateX(${x}px)`;
   const low = xPane(), vis0 = low.scrollLeft, vis1 = low.scrollLeft + Math.min(low.clientWidth, $("roll").clientWidth || 1e9) - KEYS_W - 40;
-  if (x < vis0 || x > vis1) setScrollX(Math.max(0, x - 40));
+  if (prefs.follow !== false && (x < vis0 || x > vis1)) setScrollX(Math.max(0, x - 40));
   if (kpView()) {
     let playingP = null;
     for (const b of $("tokens").children) {
@@ -3522,9 +4039,10 @@ $("listenPlay").addEventListener("click", () => {
   if (x.loop) $("listenLoop").checked = true; // the sequence asks to repeat
   stop();
   const c = ctx();
-  if (!headCache.has(headKey(x))) { const ticket = listenWait = {}; measureHead(x).then(() => { if (listenWait === ticket && !playing) { listenWait = null; $("listenPlay").click(); } }); return; }
-  const out = masterOut(c); out.trim.gain.value = headCache.get(headKey(x));
-  playing = { out, passes: [], src: x };
+  const j = headJob(x);
+  if (!j.slices && !j.done) { const ticket = listenWait = {}; headReady(j).then(() => { if (listenWait === ticket && !playing) { listenWait = null; $("listenPlay").click(); } }); return; }
+  const out = masterOut(c); out.trim.gain.value = headGain(j.peak);
+  playing = { out, passes: [], src: x, headKey: j.key };
   schedulePass(c.currentTime + 0.06);
   schedule();
   playing.timer = setInterval(schedule, 50);
@@ -3542,7 +4060,7 @@ $("listenOpen").addEventListener("click", () => {
   change(() => { song = normSong(musicalOf(x)); });
   buildLengths(); kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
   setScrollX(0);
-  msg.className = "msg good"; msg.textContent = "opened in the editor below. undo brings back what was there.";
+  msg.className = "msg good"; msg.textContent = "opened in the editor below.";
   arrive(false);
 });
 // empty the preview box: the text, its message, a loop it ticked, and a sequence still playing from it
@@ -3554,7 +4072,7 @@ $("listenClear").addEventListener("click", () => {
 });
 $("listenIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("listenPlay").click(); } });
 // a sequence that asks to repeat ticks the preview's loop box as soon as it's pasted (it can still be unticked)
-$("listenIn").addEventListener("input", () => { try { const x = listenSong(); $("listenLoop").checked = !!x.loop; measureHead(x); } catch {} });
+$("listenIn").addEventListener("input", () => { try { const x = listenSong(); $("listenLoop").checked = !!x.loop; headJob(x); } catch {} });
 $("copyLink").addEventListener("click", (e) => {
   const link = shareLink(encodeEd(song).bytes);
   const btn = e.currentTarget, label = btn.textContent;
@@ -3572,7 +4090,7 @@ function fromHash() {
   $("listenIn").value = t;
   try {
     const x = decodeBytes(parsePayload(t));
-    $("listenLoop").checked = !!x.loop; measureHead(x);
+    $("listenLoop").checked = !!x.loop; headJob(x);
     $("listenMsg").className = "msg good";
     $("listenMsg").textContent = `${describeSong(x)}. press listen to hear it.`;
   } catch (err) { $("listenMsg").className = "msg err"; $("listenMsg").textContent = `this link's sequence didn't decode: ${err.message}`; }
@@ -3585,6 +4103,28 @@ function arrive(on) {
   if (on) setTimeout(() => $("listenPlay").focus({ preventScroll: true }), 0);
 }
 $("listenDismiss").addEventListener("click", () => arrive(false));
+// paste: the clipboard's sq1: text into the box, then play it. a browser may ask first, or not allow it (claude.ai
+// doesn't): then the box takes the focus for a paste by hand
+if (!(navigator.clipboard && navigator.clipboard.readText)) $("listenPaste").hidden = true;
+$("listenPaste").addEventListener("click", async () => {
+  try {
+    const t = (await navigator.clipboard.readText()).trim();
+    if (!t) throw new Error("empty");
+    $("listenIn").value = t; $("listenIn").dispatchEvent(new Event("input"));
+    $("listenPlay").click();
+  } catch {
+    $("listenIn").focus();
+    const m = $("listenMsg"); m.className = "msg";
+    m.textContent = "this browser didn't hand over the clipboard: paste into the box (ctrl+v, or press and hold on a phone), then listen.";
+  }
+});
+// on load, unless a link already floated the preview: a few seconds of green glow
+function sayHello() {
+  if ($("app").classList.contains("arrived")) return;
+  const box = $("listenBox"); box.classList.add("hello");
+  const off = () => box.classList.remove("hello");
+  box.addEventListener("animationend", off, { once: true }); box.addEventListener("focusin", off, { once: true });
+}
 // on a phone the preview is one row (the text box and listen); the chevron opens loop, open in editor and clear
 $("listenMore").addEventListener("click", () => {
   const open = $("listenBox").classList.toggle("open"); $("listenMore").setAttribute("aria-expanded", String(open));
@@ -3679,7 +4219,6 @@ function moveSelTime(d) {
   });
   const bar = barSteps(song), amount = Math.abs(d) === bar ? "a bar" : `${Math.abs(d)} step${Math.abs(d) > 1 ? "s" : ""}`;
   say(`moved ${count} ${selTarget === "drums" ? "hit" : "item"}${count === 1 ? "" : "s"} in ${whoSel()} ${amount} ${d < 0 ? "earlier" : "later"}.`);
-  showSel();
 }
 function moveSel(k) {
   const r = needSel(); if (!r) return;
@@ -3699,6 +4238,10 @@ function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); son
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
 $("clear").addEventListener("click", () => { stop(); change(() => { state.notes = []; delete state.end; }); $("status").textContent = `cleared voice ${song.active + 1}. undo brings the notes back.`; });
+buildRhythms();
+$("rhythmRow").hidden = !RHYTHMS_ON;
+$("rhythm").addEventListener("change", () => { const r = RHYTHMS[$("rhythm").value]; if (r) applyRhythm(r, r.fill ? +$("rhythmFill").value : 0); syncRhythms(); });
+$("rhythmFill").addEventListener("change", () => { const r = RHYTHMS[$("rhythm").value]; if (r) applyRhythm(r, +$("rhythmFill").value); });
 $("clearDrums").addEventListener("click", () => {
   if (!flatEnd(drumFlat(song))) { say("there are no drums to clear."); return; }
   change(() => { song.drums = deriveDrums(song, { hits: emptyHits(), soft: emptyHits() }); });
@@ -3717,6 +4260,8 @@ $("meter").addEventListener("change", () => {
 $("fromBar").addEventListener("change", () => { region.from = +$("fromBar").value; if (region.to && region.to < region.from) region.to = region.from; render(); });
 $("toBar").addEventListener("change", () => { region.to = +$("toBar").value; render(); });
 $("loop").addEventListener("change", () => render());
+$("follow").checked = prefs.follow !== false;
+$("follow").addEventListener("change", () => { prefs.follow = $("follow").checked; save("meshseq-prefs", prefs); });
 $("selDup").addEventListener("click", duplicateSel);
 $("addVoice").addEventListener("click", () => {
   if (song.parts.length >= MAXVOICES) return;
@@ -3725,12 +4270,30 @@ $("addVoice").addEventListener("click", () => {
   say(`added voice ${song.active + 1} (${GM[state.voice]}). voices 3 and up are an extension: players that don't know it play voices 1 and 2 and the drums, so keep the essentials there.`);
 });
 $("delVoice").addEventListener("click", () => {
-  const k = song.active; if (k < 2) return;
+  const k = song.active; if (k < 1) return;
   stop();
   change(() => { song.parts.splice(k, 1); song.active = Math.min(k, song.parts.length - 1); });
   mix.mute.clear(); mix.solo.clear();
   kpSel = -1; kpAnchor = null; kbOct = null;
-  say(`removed voice ${k + 1}; later voices moved up a number. undo brings it back.`);
+  const moved = k < song.parts.length;
+  say(`removed voice ${k + 1}${moved ? `; later voices moved up a number${k === 1 ? ", so voice 3 is now voice 2, which every player plays" : ""}` : ""}. undo brings it back.`);
+});
+// housekeeping: drop the voices that hold no notes (an import cut down to a clip often leaves some), and let the rest
+// move up, so notes left in voice 2 alone end up in voice 1. one voice always stays
+function tidyable() {
+  const empty = song.parts.map((v, k) => v.notes.length ? -1 : k).filter((k) => k >= 0);
+  return empty.length === song.parts.length ? empty.slice(1) : empty;
+}
+$("tidyVoices").addEventListener("click", () => {
+  const drop = new Set(tidyable()), gone = [...drop].map((k) => k + 1);
+  if (!gone.length) return;
+  stop();
+  const keep = song.parts[song.active];
+  change(() => { song.parts = song.parts.filter((v, k) => !drop.has(k)); song.active = Math.max(0, song.parts.indexOf(keep)); });
+  mix.mute.clear(); mix.solo.clear();
+  kpSel = -1; kpAnchor = null; kbOct = null;
+  const list = gone.length === 1 ? `voice ${gone[0]}` : `voices ${gone.slice(0, -1).join(", ")} and ${gone[gone.length - 1]}`;
+  say(`removed ${list}: ${gone.length === 1 ? "it had" : "they had"} no notes. the rest moved up to fill the gaps; undo brings ${gone.length === 1 ? "it" : "them"} back.`);
 });
 let clearArm = 0;
 function disarmClear() { clearTimeout(clearArm); clearArm = 0; setLabel($("clearAll"), "clear all"); $("clearAll").classList.remove("danger"); $("clearAll").classList.add("icon-only"); }
@@ -3770,8 +4333,26 @@ async function copyFrom(id, btn, strip) {
   catch { ta.focus(); ta.select(); btn.textContent = "selected, press ctrl+c"; }
   setTimeout(() => (btn.textContent = label), 1600);
 }
-$("copyMain").addEventListener("click", (e) => copyFrom("mainOut", e.currentTarget, false));
-$("copyAlt").addEventListener("click", (e) => copyFrom("altOut", e.currentTarget, true));
+// copy takes whichever tab is showing: the sq1: text, or the datagram's bytes as hex
+$("copyMain").addEventListener("click", (e) => prefs.outTab === "dg" ? copyFrom("altOut", e.currentTarget, true) : copyFrom("mainOut", e.currentTarget, false));
+function showOutTab(tab) {
+  prefs.outTab = tab; save("meshseq-prefs", prefs);
+  const dg = tab === "dg";
+  $("tabText").setAttribute("aria-selected", String(!dg)); $("tabDg").setAttribute("aria-selected", String(dg));
+  $("tabText").tabIndex = dg ? -1 : 0; $("tabDg").tabIndex = dg ? 0 : -1;
+  $("paneText").hidden = dg; $("paneDg").hidden = !dg;
+  $("decode").hidden = dg; // decode reads the text box
+  $("copyMain").title = dg ? "copy the datagram's bytes as hex" : "copy the sq1: text";
+}
+$("tabText").addEventListener("click", () => showOutTab("text"));
+$("tabDg").addEventListener("click", () => showOutTab("dg"));
+$("dgNote").addEventListener("click", (e) => { if (e.target.closest("[data-go]")) { showOutTab("dg"); $("tabDg").focus(); } });
+for (const t of [$("tabText"), $("tabDg")]) t.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); const go = t.id === "tabText" ? "dg" : "text"; showOutTab(go); $(go === "dg" ? "tabDg" : "tabText").focus(); }
+});
+showOutTab(prefs.outTab === "dg" ? "dg" : "text");
+$("meshName").value = prefs.meshName || "";
+$("meshName").addEventListener("input", () => { prefs.meshName = $("meshName").value.trim(); save("meshseq-prefs", prefs); render(); });
 $("mainOut").addEventListener("input", () => {
   ioDirty = true;
   const msg = $("loadMsg"); msg.className = "msg"; msg.textContent = "press decode to open this sequence in the editor.";
@@ -3969,18 +4550,24 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
   // music that starts partway into its first bar has a pickup (the same rule as meshseq.py)
   const first = starts.length ? Math.min(...starts) - offset : 0;
   if (first > 0 && first < bar) x.pickup = bar - first;
+  // the editor holds MAX_STEPS steps: a longer piece is cut at the last whole bar that fits (cutting mid-bar leaves the
+  // drums no way to fit; on a triplet grid MAX_STEPS isn't a whole number of bars)
+  const limit = Math.floor(MAX_STEPS / bar) * bar;
+  const rawEnd = Math.max(0, ...lines.flatMap((l) => l.line.map((n) => n[1] - offset)), ...hits.map((h) => h[0] - offset + 1));
+  report.cutBars = rawEnd > limit ? Math.ceil((rawEnd - limit) / bar) : 0;
+  report.hits = hits.length;
   lines.forEach(({ line, src }, k) => {
     if (!line.length) return;
     const v = x.parts[k]; v.base = chooseBase(line.map((n) => n[2]));
     let folded = 0;
     v.notes = line.map(([st, e, p]) => { const q = fold(p, v.base); if (q !== p) folded++; return { s: st - offset, l: e - st, p: q }; })
-      .filter((n) => n.s < MAX_STEPS).map((n) => ({ ...n, l: Math.min(n.l, MAX_STEPS - n.s) }));
+      .filter((n) => n.s < limit).map((n) => ({ ...n, l: Math.min(n.l, limit - n.s) }));
     report.voices[k] = { kept: line.length, src, folded };
   });
   if (hits.length) {
     x.drums.bars = bars;
-    const P = patSteps(x), shifted = hits.map(([st, k, f]) => [st - offset, k, f]).filter(([st]) => st < MAX_STEPS);
-    const total = Math.min(MAX_STEPS, Math.max(songLength(x), ...shifted.map((h) => h[0] + 1)));
+    const P = patSteps(x), shifted = hits.map(([st, k, f]) => [st - offset, k, f]).filter(([st]) => st < limit);
+    const total = Math.min(limit, Math.max(songLength(x), ...shifted.map((h) => h[0] + 1)));
     const a = arrangeDrums(shifted, P, total, clamp(patterns, 1, MAXPATS));
     x.drums.hits = a.main; x.drums.soft = a.mainSoft; x.drums.extra = a.extra; x.drums.extraSoft = a.extraSoft; x.drums.order = a.order;
     report.drums = { windows: a.windows, matched: a.exact, patterns: 1 + a.extra.length };
@@ -4004,19 +4591,69 @@ function pickFor(value) {
   const [t, c] = value.split(":").map(Number);
   return (n) => n.track === t && n.ch === c;
 }
-function applyImport() {
-  const msg = $("importMsg"), midi = imported.midi;
-  const pick = $("drumImport").value, bars = parseInt(pick, 10), arrange = pick.endsWith("a");
+// the grids an import can use, coarsest first. each is tried with the same picks: how many notes and drum hits it
+// keeps (two that land on one step become one) and how long the text comes out
+const IMPORT_GRIDS = [[2, "1/8"], [3, "1/8 triplets"], [4, "1/16"], [6, "1/16 triplets"], [8, "1/32"], [12, "1/32 triplets"]];
+function importTrial(spq) {
+  const midi = imported.midi, pick = $("drumImport").value, bars = parseInt(pick, 10), arrange = pick.endsWith("a");
   const values = [...$("voicePicks").children].map((sel) => sel.value);
-  // instruments: the track's own program change if it has one, else what this voice had before (voices 1 and 2) or its default
   const instruments = values.map((v, k) => midi.programs[v] !== undefined ? midi.programs[v] : k < 2 ? song.parts[k].voice : null);
-  const { song: x, report } = songFromMidi(midi, song.spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1);
+  const { song: x, report } = songFromMidi(midi, spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1);
+  literalize(x);
+  const notes = report.voices.reduce((t, r) => t + (r ? r.kept : 0), 0);
+  const hits = report.drums ? report.hits : 0; // every hit at this grid (two on one step are one), before any cut
+  let chars = Infinity; try { chars = toText(encodeEd(x).bytes).length; } catch {}
+  // notes that land more than a 32nd of a beat from where the file has them: straight rhythms on a triplet grid (and
+  // the reverse) get pulled out of time without colliding. played-in wobble stays well under it
+  const step = midi.division / spq, tol = midi.division / 32, picked = values.map(pickFor);
+  const moved = midi.notes.filter((n) => (n.ch === 9 ? bars > 0 : picked.some((f) => f && f(n))) && Math.abs(n.start - Math.round(n.start / step) * step) > tol).length;
+  return { spq, x, report, notes, hits, chars, bars, moved, cut: report.cutBars };
+}
+// try every grid; label the menu with what each keeps and costs. on a new file, pick the coarsest that keeps everything
+function gridTrials(choose) {
+  const trials = IMPORT_GRIDS.map(([spq]) => importTrial(spq));
+  const best = Math.max(...trials.map((t) => t.notes)), bestHits = Math.max(...trials.map((t) => t.hits));
+  for (const t of trials) { t.lost = (best - t.notes) + (bestHits - t.hits); t.fits = !t.lost && !t.moved; }
+  const box = $("gridImport"), keep = box.value; box.textContent = "";
+  trials.forEach((t, i) => {
+    const o = document.createElement("option"); o.value = t.spq;
+    const lostNotes = best - t.notes, lostHits = bestHits - t.hits;
+    const what = [t.cut ? `too long: the last ${t.cut} bar${t.cut > 1 ? "s" : ""} don't fit` : "",
+      t.lost ? [lostNotes ? `${lostNotes} note${lostNotes > 1 ? "s" : ""}` : "", lostHits ? `${lostHits} drum hit${lostHits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" and ") + " merged" : "",
+      t.moved ? `${t.moved} shifted` : ""].filter(Boolean).join(", ");
+    o.textContent = `${IMPORT_GRIDS[i][1]}: ${what || "every note fits"} · ${t.chars} characters`;
+    box.appendChild(o);
+  });
+  if (choose) { // the coarsest that keeps everything; else, of those that hold the whole piece, the one that loses least
+    const whole = trials.filter((t) => !t.cut), pool = whole.length ? whole : trials;
+    const fit = pool.find((t) => t.fits) || pool.reduce((a, t) => t.lost + t.moved < a.lost + a.moved ? t : a);
+    box.value = fit.spq;
+  }
+  else box.value = keep;
+  return trials;
+}
+function applyImport(choose = false) {
+  const trials = gridTrials(choose), t = trials.find((x) => x.spq === +$("gridImport").value);
+  applyTrial(t, trials);
+  for (const sel of [$("gridImport"), $("drumImport"), ...$("voicePicks").children]) fitSelect(sel); // as wide as the choice showing
+}
+function applyTrial(t, trials) {
+  const msg = $("importMsg"), { x, report, bars } = t;
   if (!songLength(x)) { msg.className = "msg err"; msg.textContent = "nothing to import from those picks. try another track."; return; }
   stop();
-  change(() => { song = literalize(x); song.active = 0; });
+  if (!change(() => { song = x; song.active = 0; })) { // refused (the reason is in the status line): say so here
+    msg.className = "msg err";
+    msg.textContent = `couldn't import ${imported.name} on this grid: ${$("status").textContent} try another grid or fewer drum patterns.`;
+    return;
+  }
   kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
   setScrollX(0);
   const bits = report.voices.map((r, k) => r ? `voice ${k + 1}: ${r.kept} notes from ${r.src}${r.folded ? ` (${r.folded} moved by an octave)` : ""}` : null).filter(Boolean);
+  const gname = IMPORT_GRIDS.find((g) => g[0] === t.spq)[1], good = trials.find((u) => u.fits);
+  const issues = [t.lost ? `${t.lost} note${t.lost > 1 ? "s" : ""} or hits landed on a step with another and were merged` : "", t.moved ? `${t.moved} moved noticeably to fit it` : ""].filter(Boolean);
+  bits.unshift(issues.length ? `grid ${gname}: ${issues.join(", and ")}${good ? ` (grid ${IMPORT_GRIDS.find((g) => g[0] === good.spq)[1]} keeps everything in place)` : ""}`
+    : `grid ${gname}, which keeps every note in place`);
+  if (t.cut) bits.push(`the editor holds ${Math.floor(MAX_STEPS / barSteps(x))} bars on this grid, so the last ${t.cut} bar${t.cut > 1 ? "s were" : " was"} left off`);
   if (report.meter) bits.push(report.meter.fits ? `time signature ${report.meter.name}` : `time signature ${report.meter.name} doesn't fit this grid, so bars are 4 beats`);
   if (leadOf(x)) bits.push(`it starts partway into its first bar, so the start marker is set: ${barSteps(x) - leadOf(x)}-step pickup`);
   if (report.drums) bits.push(report.drums.patterns > 1
@@ -4025,6 +4662,7 @@ function applyImport() {
   if (imported.dropped) bits.push(`${imported.dropped} more track${imported.dropped > 1 ? "s" : ""} didn't fit in 10 voices`);
   msg.className = "msg good";
   msg.textContent = `imported ${imported.name}. ${bits.join("; ")}.`;
+  $("importName").textContent = `${imported.name} · grid ${gname} · ${t.chars} characters`;
 }
 $("midiFile").addEventListener("change", (e) => {
   const file = e.target.files[0]; if (!file) return;
@@ -4035,20 +4673,30 @@ $("midiFile").addEventListener("change", (e) => {
       const midi = parseMidi(reader.result), rows = midiRows(midi), auto = autoVoices(rows);
       imported = { midi, name: file.name, dropped: Math.max(0, rows.length - MAXVOICES) };
       // one picker per voice: enough for every track (up to 10), and never fewer than two
+      // name each part by what's in it: its track's name (when the file has several), its instrument, and only when
+      // two would read the same, its channel
+      const named = new Set(rows.map((r) => r.track)).size > 1;
+      const base = rows.map((r) => {
+        const inst = midi.programs[r.key] !== undefined && GM[midi.programs[r.key]], tn = named && midi.names[r.track];
+        const same = tn && inst && tn.toLowerCase().replace(/[^a-z0-9]/g, "") === inst.toLowerCase().replace(/[^a-z0-9]/g, ""); // "Tenor Sax" is the instrument
+        return [!same && tn, inst].filter(Boolean).join(" · ") || `channel ${r.ch + 1}`;
+      });
+      const rowNames = new Map(rows.map((r, i) => [r.key, base.filter((b) => b === base[i]).length > 1 && !base[i].startsWith("channel") ? `${base[i]} (channel ${r.ch + 1})` : base[i]]));
       const box = $("voicePicks"); box.textContent = "";
       const n = clamp(rows.length, 2, MAXVOICES);
       for (let k = 0; k < n; k++) {
         const sel = document.createElement("select"); sel.setAttribute("aria-label", `where voice ${k + 1} comes from`);
-        const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = `voice ${k + 1}: ${text}`; sel.appendChild(o); };
+        const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = `${k + 1}  ${text}`; sel.appendChild(o); };
+        sel.style.setProperty("--vc", voiceColor(k));
         opt("none", "none"); opt("all", "all tracks except drums");
-        for (const r of rows) opt(r.key, `track ${r.track}${midi.names[r.track] ? " · " + midi.names[r.track] : ""} · ch ${r.ch + 1} · ${r.count} notes`);
+        for (const r of rows) opt(r.key, `${rowNames.get(r.key)} · ${r.count} notes`);
         sel.value = auto[k] || "none";
         sel.addEventListener("change", () => { if (imported) applyImport(); });
         box.appendChild(sel);
       }
       $("drumImport").value = midi.notes.some((n) => n.ch === 9) ? "2a" : "0";
-      $("importPicks").hidden = false;
-      applyImport();
+      $("importPicks").hidden = false; $("importHead").hidden = false; foldImport(false);
+      applyImport(true); // a new file: the grid that keeps everything
     } catch (err) { msg.className = "msg err"; msg.textContent = err.message; }
     e.target.value = "";
   };
@@ -4056,9 +4704,18 @@ $("midiFile").addEventListener("change", (e) => {
   reader.readAsArrayBuffer(file);
 });
 $("drumImport").addEventListener("change", () => { if (imported) applyImport(); });
+$("gridImport").addEventListener("change", () => { if (imported) applyImport(); });
+// the import options fold away (the file stays, ready to re-pick) or close (done with the file)
+function foldImport(on) {
+  $("importBar").classList.toggle("folded", on);
+  $("importFold").setAttribute("aria-expanded", String(!on));
+  $("importFold").title = on ? "show the import options" : "fold the import options away";
+}
+$("importFold").addEventListener("click", () => foldImport(!$("importBar").classList.contains("folded")));
+$("importClose").addEventListener("click", () => { resetImport(); say("closed the import options. the imported song stays; undo still works."); });
 // forget an imported file: its pickers and report go, so they can't re-import over a new song
 function resetImport() {
-  imported = null; $("voicePicks").textContent = ""; $("importPicks").hidden = true;
+  imported = null; $("voicePicks").textContent = ""; $("importPicks").hidden = true; $("importHead").hidden = true; foldImport(false);
   $("importMsg").textContent = ""; $("importMsg").className = "msg";
 }
 
@@ -4068,6 +4725,21 @@ let pointerPick = false;
 document.addEventListener("pointerdown", () => { pointerPick = true; }, true);
 document.addEventListener("keydown", () => { pointerPick = false; }, true);
 document.addEventListener("change", (e) => { if ((e.target.tagName === "SELECT" || e.target.type === "checkbox") && pointerPick) e.target.blur(); });
+// space plays and stops from anywhere on the page, the way it does in a DAW: a focused button, menu, checkbox or
+// disclosure doesn't get it, nor a number box (a space means nothing there). only places you type text keep it
+const NOT_TEXT = ["checkbox", "radio", "range", "number", "button", "submit", "reset", "file", "color", "image"];
+function typesText(t) {
+  const tag = (t.tagName || "").toLowerCase();
+  return tag === "textarea" || t.isContentEditable || (tag === "input" && !NOT_TEXT.includes(t.type));
+}
+const plainSpace = (e) => e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey && !typesText(e.target);
+document.addEventListener("keydown", (e) => {
+  if (!plainSpace(e)) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!e.repeat) playing && !playing.src ? stop() : play();
+}, true);
+// a button clicks on space's release, so that's held back too
+document.addEventListener("keyup", (e) => { if (plainSpace(e)) e.preventDefault(); }, true);
 document.addEventListener("keydown", (e) => {
   const tag = (e.target.tagName || "").toLowerCase();
   if (["input", "textarea", "select"].includes(tag)) return;
@@ -4130,17 +4802,16 @@ document.addEventListener("keydown", (e) => {
       if (!e.shiftKey) sel.anchor = sel.head;
       selMoved(); return;
     }
-    if (key === "Escape") { sel.anchor = sel.head; selMoved(); return; }
+    if (key === "Escape") { sel.anchor = sel.head; selChanged(); return; }
     if ((key === "Delete" || key === "Backspace") && !mod) { e.preventDefault(); deleteSel(); return; }
     if (e.altKey && !mod && (key === "ArrowUp" || key === "ArrowDown")) { e.preventDefault(); moveSel((key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 12 : 1)); return; }
     if (mod && !e.shiftKey && !e.altKey && String(window.getSelection() || "") === "") {
       if (key === "c") { e.preventDefault(); copySel(false); return; }
       if (key === "x") { e.preventDefault(); cutSel(); return; }
       if (key === "v") { e.preventDefault(); pasteSel(); return; }
-      if (key === "a") { e.preventDefault(); sel.anchor = 0; sel.head = songLength(song); selMoved(); return; }
+      if (key === "a") { e.preventDefault(); sel.anchor = 0; sel.head = songLength(song); selChanged(); return; }
     }
   }
-  if (e.code === "Space" && tag !== "button") { e.preventDefault(); playing && !playing.src ? stop() : play(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
 });
@@ -4165,6 +4836,9 @@ function applyPocket() {
   app.classList.toggle("pocket", on); app.dataset.tab = prefs.tab;
   if (on && playSeg.parentNode !== $("pkRow")) $("pkRow").prepend(playSeg);
   if (!on && playSeg.parentNode !== tr) tr.prepend(playSeg);
+  // undo and redo sit in the bottom bar on a phone, so every tab can take a slip back
+  if (on && $("undoRow").parentNode !== $("pkRow")) playSeg.after($("undoRow"));
+  if (!on && $("undoRow").parentNode !== $("undoSep").parentNode) $("undoSep").after($("undoRow"));
   // light / dark lives in the song tab on a phone
   if (on && $("themeSeg").parentNode !== $("pkTheme")) $("pkTheme").appendChild($("themeSeg"));
   if (!on && $("themeSeg").parentNode !== document.querySelector(".top")) document.querySelector(".top").appendChild($("themeSeg"));
@@ -4207,7 +4881,8 @@ buildControls();
 buildKeyboard();
 render();
 fromHash();
+sayHello(); // after fromHash: a link floats the preview instead
 })();
 </script>
-</body>
-</html>
+
+</body></html>

@@ -34,7 +34,31 @@ Rough sizes, for anyone deciding:
 ## Text form
 `sq1:` + basE91(payload), standard basE91 alphabet (`A-Z a-z 0-9 !#$%&()*+,./:;<=>?@[]^_`{|}~"`).
 Before decoding, text is cleaned of what phone keyboards and chat apps do to it: curly double quotes (“ ” „ ‟ ″) become `"`, the ellipsis character (…) becomes `...`, and whitespace and invisible characters (zero-width spaces, word joiners, byte-order marks) are removed. None of those are in the basE91 alphabet, so this never changes a valid string. `SQ1.cleanText` and meshseq.py's `clean_text` do it.
-Default budget: 130 characters including the prefix (about 100 payload bytes). The same bytes can go raw in a channel datagram (no MeshCore data-type ID assigned yet). The format itself has no practical length limit; the budget is a property of the message, not of the codec.
+Default budget: 130 characters including the prefix (about 100 payload bytes). The format itself has no practical length limit; the budget is a property of the message, not of the codec.
+
+## Datagram form
+The same payload bytes, unchanged, inside a MeshCore channel datagram (`PAYLOAD_TYPE_GRP_DATA`; companion command `CMD_SEND_CHANNEL_DATA`, received as `RESP_CODE_CHANNEL_DATA_RECV`). It's encrypted with the channel key like channel text, and a client that doesn't play sq1 never shows a string of basE91.
+
+sq1 uses the envelope MCO Advanced defined for its channel formats (MCOimg, MCOtxt, MCMP), so the sender's name travels with the song and clients that already read that envelope need only a new subtype:
+
+| Field | Size | Meaning |
+|---|---:|---|
+| `senderNameLength` | varuint | UTF-8 byte length of `senderName` (base-128, low group first, bit 7 = more; 1 byte for names under 128 bytes) |
+| `senderName` | that many bytes | the sender's channel display name, what a text message carries as its `Name: ` prefix; may be empty |
+| `subtypeVersion` | 1 byte | `0x44`: subtype 4 (sq1), revision 4 (the codec revision, which byte 0 of the body repeats) |
+| `body` | the rest | the sq1 payload, byte for byte as the text form carries it before basE91 |
+
+- **Data type, while testing:** `0xFFFF`, MeshCore's development value. sq1 has asked MCO Advanced for subtype 4 under their namespace `0x0120`; until that's settled, test datagrams use this exact envelope under `0xFFFF`, so moving is a change of data type only. A player should accept both. If sq1 takes a namespace of its own instead, the envelope stays.
+- **Revision:** a decoder keys on the subtype and revision byte. A future sq1 revision that older decoders must not read would take a new revision nibble (and its own first byte, as in the text form).
+- **Size:** `application_data` (envelope and all) up to 163 bytes. The firmware takes 165 (`MAX_GROUP_DATA_LENGTH`: a 184-byte packet payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163, so 163 is what every tool can send. The song's own budget depends on the name: 163 − 1 − name bytes − 1, so 158 bytes for "jay" and 149 for a 12-character name. That's about half again as much as fits a 130-character text message.
+- **Who checks the size:** only the sending app knows the name for certain, so it has the last word: a song that doesn't fit with the sender's name goes as `sq1:` text if that fits, or isn't sent. The editor estimates with a name length it's told, or 12 characters.
+- **Channels only.** Direct messages and room servers take the text form.
+- **Receivers** follow MCO Advanced's rules for its envelope: an envelope whose subtype or revision a client doesn't know is kept and shown as a placeholder line, not dropped.
+
+### Which form to send
+Both carry the same bytes, so any player plays either. Send a datagram on a channel where that suits, and text everywhere else: in direct messages and rooms, for clients that don't play sq1 (their users can paste the text into the demo page), and for links. A client that plays sq1 should do both: play sq1 datagrams, and recognise `sq1:` text in channel and direct messages. A sequence over 130 characters that fits a datagram can only go as one; the editor marks it "datagram bytes left" in amber, and meshseq.py's `--datagram` fits a MIDI import to that size. `tools/meshseq-datagram.py` sends and listens for sq1 datagrams through a companion radio, for testing.
+
+Example: the 7/8 test string below, sent by "jay": data type `ff ff`, then `03 6a 61 79` (name), `44` (subtype 4, revision 4), then its 20 payload bytes `44 6e 0d 0e 3c …`.
 
 ## Header (3 bytes, plus 1 for a custom bar)
 | byte | meaning |
@@ -83,8 +107,8 @@ Example: a 4-bar phrase of 14 notes looped 30 times (120 bars, 420 notes) plus a
 - Then for each sound in the mask (lowest first): ceil(P/8) bytes, P = drum bars × steps per bar. Step s = bit s%8 of byte s/8. On a 16th grid in 4/4 that's 2 bytes per sound per bar: a 4-bar pattern with 5 sounds is 41 bytes.
 - Without an arrangement the pattern loops for the length of the sequence.
 
-Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low tom, 6 high tom, 7 crash.
-The toms are short, synthetic tones a fifth apart (about 392 and 587 Hz) that also stand in for woodblocks, cowbells and similar. MIDI export uses GM notes 36, 38, 42, 46, 39, 45, 50, 49 on channel 10.
+Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low block, 6 high block, 7 crash.
+The blocks are short, synthetic tones a fifth apart (about 392 and 587 Hz), for woodblock, rim, clave and cowbell parts. MIDI export uses GM notes 36, 38, 42, 46, 39, 77, 76, 49 on channel 10: the blocks go out as the GM low and high wood block, so other synths play something close. On import, toms, hand percussion, cowbell and claves fold onto the two blocks (low ones to 5, high ones to 6). Up to 0.7.0 these slots were called low and high tom and exported as GM 45 and 50; the bytes are unchanged.
 
 ## Extension blocks (if bit 4 is set)
 From the end of the drums (or of the voices, if there are no drums) to the end of the payload, a sequence of blocks:
@@ -187,7 +211,7 @@ Only the `sq1:` text travels over the mesh. No player needs a soundfont to be co
 - Distinctness was checked offline: each instrument rendered at C4, compared on band spectrum and envelope; the closest pair (soprano vs tenor sax) is still clearly apart, and none are silent.
 - `INSTRUMENT_LEVEL` evens out loudness: a gain per instrument, first measured on a single note, then checked with a perceptual loudness measure (K-weighting, as in LUFS) on a phrase of short and long notes, and adjusted by ear in a listening pass over all 128. 127 of 128 sit within 3 dB of the median; the sweep pad is deliberately quieter. Plucked sounds sit about 1.5 dB under the median, since they sound a little louder than they measure.
 - Mix: voices at their level (scaled by √(2 / n) when n > 2 voices have notes, so a many-voice arrangement sits level with a one- or two-voice tune), drums on their own bus at 0.5 times their level (soft hits through a further 10 dB down), master gain 1.4, then a fixed soft-clip curve (linear to 0.8 of full scale, tanh-rounded to a 0.92 ceiling, no oversampling). No compressor: compressors duck the notes after a loud hit and soften attacks.
-- Headroom: before a song plays, the composer renders it silently (16 kHz, faster than real time), finds its highest sample before the curve, counts it 12% higher (the low sample rate reads peaks a little low, and drum noise differs each time), and turns the whole song down by one fixed gain so that peak sits at 0.8, where the curve starts to bend. It's never a boost: a song that already fits plays as it is. Fast runs on ringing instruments are what overload: each note keeps ringing as the next starts, so a 32nd-note vibraphone run peaks near 2.0 though a single note peaks near 0.5. Measured at 44.1 kHz with headroom, the four demos and that run spend 0% of their samples in the curve's bend (traveler 1.5% and the run 10% without it). `SQ1.fit(out, song)` does the same for players built on sq1-player.js.
+- Headroom: before a song plays, the composer renders it silently (16 kHz, faster than real time, in slices: 3 s, then 8 s at a time, each with 2 s of lead-in for notes still ringing, so a long piece never becomes one huge render; playback starts after the first slice and glides down if a later one is louder), finds its highest sample before the curve, counts it 12% higher (the low sample rate reads peaks a little low, and drum noise differs each time), and turns the whole song down by one fixed gain so that peak sits at 0.8, where the curve starts to bend. It's never a boost: a song that already fits plays as it is. Fast runs on ringing instruments are what overload: each note keeps ringing as the next starts, so a 32nd-note vibraphone run peaks near 2.0 though a single note peaks near 0.5. Measured at 44.1 kHz with headroom, the four demos and that run spend 0% of their samples in the curve's bend (traveler 1.5% and the run 10% without it). `SQ1.fit(out, song)` does the same for players built on sq1-player.js.
 - Each voice starts its oscillators at its own point in the waveform: voices 1–10 at 0, ½, ¼, ¾, ⅛, ⅝, ⅜, ⅞, 1/16 and 9/16 of a period (the oscillators start that much early, silent until the note begins). Without it, two voices playing the same note at the same moment on the same instrument are identical sample for sample and double the peak, so sharp attacks (pianos, harp) hit the soft clip and click. Any two of voices 1–4 are at least a quarter period apart.
 - Quick brightness envelopes on an unresonant filter are a fade from a bright filter to the dark one, not a moving filter: Firefox updates a filter's frequency in steps every few milliseconds, and a fast sweep ticks on each step. Slow or resonant sweeps still move the filter.
 - Players that loop should let a finished pass's notes finish their release (the composer keeps each pass connected for 3 s after it ends) instead of cutting them off at the loop point.
@@ -271,12 +295,12 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 - Ranges: shift (or the select button) picks several; copy, cut, paste, delete, shorter and longer act on the whole range. The copy is shared with the piano roll.
 
 **Output**
-- The encoded text panel is outlined in the accent colour: copy (the main action), copy link (`#sq1.` + base64url), decode (paste a string to load it), export .mid (what the text plays; inside claude.ai it comes as a .zip), and a hex view of the bytes.
+- The encoded sequence panel is outlined in the accent colour, with the two forms as tabs, each with a lamp for whether it fits: **text message** (the `sq1:` text; decode loads a pasted string) and **channel datagram** (the bytes as hex, how many fit with your mesh name, entered there or assumed 12 characters). Copy (the main action) takes the tab showing; copy link (`#sq1.` + base64url) and export .mid (what it plays; inside claude.ai it comes as a .zip) work from either.
 - MIDI import: see below. After import the drums are cut again like any other.
 
 ## MIDI → sq1 (lossy, done by the encoder)
 1. One voice per track, up to 10: voice 1 is the busiest track in the upper half by middle pitch, voice 2 the lowest track (the bass), then the rest in file order. Each voice takes its track's first program change, if any. Any voice can be repointed to another track, to "all tracks except drums", or to none. The composer does this by default; meshseq.py does with `--split` (its default stays voice 1 = everything except drums, voice 2 = none, which keeps strings short). Drums come from channel 10.
-2. Starts and ends snap to the grid (halves round up).
+2. Starts and ends snap to the grid (halves round up). The composer tries each grid (1/8, 1/8 triplets, 1/16, 1/16 triplets, 1/32, 1/32 triplets) with the same picks and starts on the coarsest that keeps everything in place (preferring grids on which the whole piece fits in the composer's 4096 steps; a longer piece is cut at the last whole bar that fits): no two notes or hits merged by landing on one step, and none moved by more than a 32nd of a beat (played-in timing stays well inside that). Its grid menu lists, for each, what would merge or shift and how many characters it comes to; the editor's grid follows the choice. meshseq.py does the same with `--grid auto` (its default) and prints what coarser grids would merge or shift; a number forces a grid. For the same file and picks both choose the same grid.
 3. Skyline per voice: highest note at each onset; a lower note starting under a sustained higher note is dropped.
 4. Gaps shorter than 2 steps join the previous note.
 5. The first time signature (meta FF 58) sets the bar when nn × 4 × grid / 2^dd is a whole number from 1 to 255; otherwise bars are 4 beats. Leading silence shared by all parts is removed in whole bars, so the music stays on the beat. If the music then starts partway into the first bar, that's a pickup (type 5), unless a busy drum running order would need more than 8 patterns with it; then the silence stays as rests.
@@ -285,6 +309,7 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
    - One pattern: the most common non-empty window loops.
    - Arrangement (up to 8 patterns): the most common non-empty window is pattern A, then the next most common windows (empty ones included, for breaks) up to 8 in all; ties go to the window heard first. Each window plays the nearest pattern (fewest hits different; ties to the lower letter).
    - The composer imports an arrangement by default; meshseq.py does with `--patterns 8` (default 1, which keeps strings short).
+   - Then both write the drums out the way they play and cut them again, as the composer's drums are (see Editor, Drums): the patterns and running order that give the shortest text, playing exactly the same. With the same picks and settings the composer and meshseq.py give the same bytes. When meshseq.py cuts bars to fit the limit, it cuts the drums as written and re-cuts them the same way.
 8. Velocity becomes soft hits and levels, the same way in the composer and meshseq.py:
    - Drums: a hit (the loudest, where two land on one step) under 0.6 × the file's loudest drum velocity comes in soft.
    - Levels: each voice's average velocity, and the drums' average over their full hits (soft hits are already quieter), against the loudest of those averages: level = 15 + round(20 × log10(average / loudest)), from 0 to 15 (velocity read as a square law, as in the export). A file with even velocities gets no levels.
@@ -311,4 +336,4 @@ Each decodes as described in the composer, sq1-player.js and meshseq.py. "steps"
 | types 1 and 5 | `sq1:*t?BM5"Q0$u0O95FAwAYGOnn:CAAAGBtWX}4AAAYgAQAJt(F$A` | 41 bytes, 64 steps, 5 notes, 24 hits, pickup 4, stored order AABC (an AAAB order written against the bars, cut at the pickup) |
 | types 1, 3 and 4 | `sq1:*t?BM5s_^~B"uLi"AeH"RtmBY4AeE"jL}}bLJt,7AA` | 34 bytes, 64 steps, order AAAB, B's snare roll starting soft (4 soft hits of 39), drums at level 13 |
 
-Byte by byte, the arrangement case: `44 50 1d 0c` header (revision 4, 16th grid, 120 bpm, voice 1 + drums + bar byte + extensions, 1-bar patterns; bar 12 steps), `3d 51 0c` + 12 event bytes (voice 1), `05 01 00 10 01` (main pattern: kick, closed hat), then the extension `01 10` (type 1, 16 bytes): `02` (two extra patterns), `60 15 00 40 05` (B: low and high tom), `00` (C: silent), order `02 20 02 20 02 20 02 20 40` (A×3 B, four times, then C).
+Byte by byte, the arrangement case: `44 50 1d 0c` header (revision 4, 16th grid, 120 bpm, voice 1 + drums + bar byte + extensions, 1-bar patterns; bar 12 steps), `3d 51 0c` + 12 event bytes (voice 1), `05 01 00 10 01` (main pattern: kick, closed hat), then the extension `01 10` (type 1, 16 bytes): `02` (two extra patterns), `60 15 00 40 05` (B: low and high block), `00` (C: silent), order `02 20 02 20 02 20 02 20 40` (A×3 B, four times, then C).

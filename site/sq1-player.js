@@ -56,8 +56,8 @@ const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
 // what a new voice 3-10 starts as: a lowest note and an instrument, so each added voice sounds different
 const EXTRA_VOICES = [[60, 4], [48, 89], [60, 11], [60, 73], [48, 48], [60, 56], [28, 33], [48, 24]];
-const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low tom", "high tom", "crash"];
-const KIT_GM = [36, 38, 42, 46, 39, 45, 50, 49];
+const KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low block", "high block", "crash"];
+const KIT_GM = [36, 38, 42, 46, 39, 77, 76, 49];
 const lastNoteEnd = (notes) => notes.reduce((m, n) => Math.max(m, n.s + n.l), 0);
 const barSteps = (song) => song.bar || 4 * song.spq;
 const patSteps = (song) => song.drums.bars * barSteps(song);
@@ -818,7 +818,7 @@ function drumHit(c, out, k, t) {
     for (const dt of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.06, t + dt + 0.009); }
     g.gain.setValueAtTime(0.4, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     n.connect(f); f.connect(g); g.connect(out); run(n, 0.21);
-  } else if (k === 5 || k === 6) { // toms: short synthetic blips, a fifth apart, that double as woodblock or cowbell
+  } else if (k === 5 || k === 6) { // blocks: short synthetic blips, a fifth apart, for woodblock, rim, clave or cowbell parts (GM 77 and 76 in a .mid)
     const fr = k === 5 ? 392 : 587, o = c.createOscillator(), f = filt(c, "bandpass", fr * 1.5, 1.4);
     o.type = "square"; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
     o.connect(f); f.connect(envGain(c, out, t, 0.55, 0.07)); run(o, 0.08);

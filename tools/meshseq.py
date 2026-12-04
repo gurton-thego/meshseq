@@ -13,9 +13,12 @@ Standard library only (Python 3.8+).
 SENDING
   As text (default): "sq1:" followed by the payload in basE91. Works in any
   MeshCore client: channels, direct messages, room servers.
-  As a channel datagram: the raw payload bytes in a group data packet.
-  Needs a client that can send and play them; no MeshCore data-type ID has
-  been assigned to meshseq yet.
+  As a channel datagram: the payload bytes in a MeshCore group data packet,
+  inside the MCO Advanced envelope: sender name length (varuint), sender
+  name, 0x44 (subtype 4 = sq1, revision 4), payload; 163 bytes in all.
+  Clients that don't play sq1 never show basE91. Data type 0xFFFF (the
+  development value) while testing; subtype 4 under 0x0120 is requested.
+  --datagram fits that size for a sender name (--name, else 12 characters).
 
 PAYLOAD (sq1, codec revision 4)
   Core: header, voices, drums. Extensions: optional blocks after the drums
@@ -91,9 +94,11 @@ PAYLOAD (sq1, codec revision 4)
     Everything is stored from where the music starts, so playback ignores
     it; editors and MIDI export use it to put the bar lines in place.
     stored_of / musical_of convert between bar-aligned and stored songs.
-  Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low tom,
-       6 high tom, 7 crash. The toms are short, synthetic tones that also
-       stand in for woodblocks, cowbells and similar.
+  Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low block,
+       6 high block, 7 crash. The blocks are short, synthetic tones a fifth
+       apart, for woodblock, rim, clave or cowbell parts; MIDI export writes
+       them as GM 77 and 76 (low and high wood block). Toms on import land
+       on them too.
   Velocity isn't stored per note: notes play at 127 times their voice's
   level, drum hits full or soft, times the drums' level.
   Length of the sequence: its longest part, either a voice (including
@@ -179,8 +184,8 @@ SHORT_REP = 17
 MAXDIST = 512      # long repeat: 3 bytes, 2-513 events from 1-512 back
 MAXREP = 513
 MAXBYTES = 16383   # a voice's byte count is 1 byte under 128, else 2
-KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low tom", "high tom", "crash"]
-KIT_GM = [36, 38, 42, 46, 39, 45, 50, 49]
+KIT = ["kick", "snare", "closed hat", "open hat", "clap", "low block", "high block", "crash"]
+KIT_GM = [36, 38, 42, 46, 39, 77, 76, 49]
 # General MIDI drum notes -> kit sound. Unlisted notes are dropped.
 GM_TO_KIT = {
     35: 0, 36: 0,                                  # kicks
@@ -193,6 +198,50 @@ GM_TO_KIT = {
     49: 7, 52: 7, 55: 7, 57: 7,                    # crashes, china, splash
 }
 DEFAULT_TEXT_LIMIT = 130  # characters in a channel message, prefix included
+DATAGRAM_MAX = 163  # bytes in a MeshCore channel datagram that every tool sends (firmware 165, meshcore_py 163)
+DATAGRAM_TYPE = 0xFFFF  # the development value, while testing
+DATAGRAM_TYPE_MCOA = 0x0120  # MCO Advanced's namespace; sq1 has asked for subtype 4 under it
+SQ1_SUBTYPE = 0x44  # subtype 4 (sq1), revision 4
+DEFAULT_NAME_BYTES = 12  # the sender name length the size estimate assumes when it isn't given
+
+
+def _varuint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def datagram_budget(name_bytes=DEFAULT_NAME_BYTES):
+    """Bytes left for the sq1 payload in a datagram, once the envelope holds a name of that many UTF-8 bytes."""
+    return DATAGRAM_MAX - len(_varuint(name_bytes)) - name_bytes - 1
+
+
+def wrap_datagram(payload, name=""):
+    """The datagram's application data: the MCO Advanced envelope around an sq1 payload."""
+    n = name.encode("utf-8")
+    return _varuint(len(n)) + n + bytes([SQ1_SUBTYPE]) + bytes(payload)
+
+
+def unwrap_datagram(data):
+    """(sender name, sq1 payload) from a datagram's application data, or None if it isn't an sq1 envelope."""
+    data = bytes(data)
+    i, n, shift = 0, 0, 0
+    while True:
+        if i >= len(data) or i == 5:
+            return None
+        b = data[i]
+        i += 1
+        n |= (b & 0x7F) << shift
+        shift += 7
+        if not b & 0x80:
+            break
+    if i + n >= len(data) or data[i + n] != SQ1_SUBTYPE:
+        return None
+    return data[i:i + n].decode("utf-8", "replace"), data[i + n + 1:]
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -468,6 +517,85 @@ def drum_length(song):
 def song_length(song):
     """As long as the longest part: a voice (with any trailing rest) or one pass of the drum running order."""
     return max([drum_length(song)] + [voice_length(p) for p in song["parts"]])
+
+
+# ---- the drums as written: every hit at its own step, nothing repeating. The web composer edits drums this way and
+# works out the patterns and running order from them, whichever way gives the shortest text; an import does the same
+# here, so the composer and meshseq.py give the same bytes for the same file and picks.
+MAX_STEPS = 4096  # the composer's limit on a composition's length, in grid steps
+
+
+def drum_flat(song, total=None):
+    """Every drum hit as written, over `total` steps (default: one pass of the running order): {"hits", "soft"},
+    one list of steps per kit sound."""
+    hits, soft = empty_hits(), empty_hits()
+    for st, k, sf in drum_events(song, drum_length(song) if total is None else total):
+        hits[k].append(st)
+        if sf:
+            soft[k].append(st)
+    return {"hits": hits, "soft": soft}
+
+
+def flat_end(f):
+    return max((st + 1 for h in f["hits"] for st in h), default=0)
+
+
+def derive_drums(song, f):
+    """The drums `f` (see drum_flat) cut into equal slots of 1 to 4 bars, one pattern per different slot, the slots
+    in order: they play exactly as written, with silent slots for as long as the voices go on. Of the cuts that don't
+    make the sequence longer and need at most MAXPATS patterns, the one with the shortest payload wins (the shorter
+    slot on a tie). None when no cut fits."""
+    d0 = song["drums"]
+
+    def make(bars, pats, order):
+        d = {"bars": bars, "hits": pats[0][0], "soft": pats[0][1], "extra": [p[0] for p in pats[1:]],
+             "extraSoft": [p[1] for p in pats[1:]], "order": order}
+        if d0.get("level") is not None:
+            d["level"] = d0["level"]
+        return d
+
+    end = flat_end(f)
+    if not end:
+        return make(d0.get("bars") or 2, [(empty_hits(), empty_hits())], [])
+    bar = bar_steps(song)
+    v_end = max([0] + [voice_length(v) for v in song["parts"]])
+    total = max(v_end, end)
+    longest = max(v_end, -(-total // bar) * bar)
+    hs, ss = [set(h) for h in f["hits"]], [set(h) for h in f["soft"]]
+    best = None
+    for bars in range(1, 5):
+        P = bars * bar
+        n = -(-total // P)
+        if n * P > MAX_STEPS or max(v_end, n * P) > longest:
+            continue
+        keys, pats, order = {}, [], []
+        for i in range(n):
+            hits = [[st for st in range(P) if i * P + st in hs[k]] for k in range(8)]
+            soft = [[st for st in hits[k] if i * P + st in ss[k]] for k in range(8)]
+            key = (tuple(map(tuple, hits)), tuple(map(tuple, soft)))
+            if key not in keys:
+                keys[key] = len(pats)
+                pats.append((hits, soft))
+            order.append(keys[key])
+        if len(pats) > MAXPATS:
+            continue
+        d = make(bars, pats, order)
+        try:
+            size = len(encode_song(stored_of({**song, "drums": d}))[0])
+        except ValueError:
+            continue
+        if best is None or size < best[0]:
+            best = (size, d)
+    return best[1] if best else None
+
+
+def literalize(song):
+    """The drums written out the way they play (a looping pattern or running order, for the whole sequence), then
+    cut again by derive_drums. Plays the same; often shorter."""
+    d = derive_drums(song, drum_flat(song, song_length(song)))
+    if d:
+        song["drums"] = d
+    return song
 
 
 def lead_of(song):
@@ -1165,6 +1293,12 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
     first = min(starts) - offset if starts else 0
     if 0 < first < bar:
         song["pickup"] = bar - first
+    # how far past the composer's limit (MAX_STEPS, cut at a whole bar) the piece runs: the composer leaves those bars
+    # off; this tool keeps them, but picks the grid as the composer does (see grid_trials)
+    limit = (MAX_STEPS // bar) * bar
+    raw_end = max([e - offset for line, _ in lines for _, e, _, _ in line] + [s - offset + 1 for s, _, _ in hits], default=0)
+    report["cut_bars"] = -(-(raw_end - limit) // bar) if raw_end > limit else 0
+    report["hits"] = len(hits)
     for k, (line, src) in enumerate(lines):
         v = song["parts"][k]
         if instruments[k] is not None:
@@ -1204,6 +1338,54 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
     return song
 
 
+# The grids an import can use, coarsest first. Each is tried with the same picks: how many notes and drum hits it keeps
+# (two that land on one step become one), and how many notes it moves by more than a 32nd of a beat (straight rhythms on a
+# triplet grid, or the reverse; played-in timing stays well inside that). The same rule as the web composer, which picks
+# the same grid for the same file and picks.
+IMPORT_GRIDS = [(2, "1/8"), (3, "1/8 triplets"), (4, "1/16"), (6, "1/16 triplets"), (8, "1/32"), (12, "1/32 triplets")]
+
+
+def grid_trials(midi, build, picks, drums_bars):
+    """build(spq, report) -> song. Returns one dict per grid in IMPORT_GRIDS: spq, name, song, report, and what it
+    loses against the best of them ("lost": notes and hits merged, "moved": notes shifted, "fits": neither)."""
+    trials = []
+    for spq, name in IMPORT_GRIDS:
+        report = {}
+        song = build(spq, report)
+        notes = sum(v[0] for k, v in report.items() if k.startswith("voice"))
+        hits = report["hits"] if "drums" in report else 0  # every hit at this grid (two on one step are one)
+        step, tol = midi.division / spq, midi.division / 32
+        moved = sum(1 for n in midi.notes
+                    if (drums_bars > 0 if n.channel == 9 else any(p and p(n) for p in picks))
+                    and abs(n.start - rnd(n.start / step) * step) > tol)
+        trials.append({"spq": spq, "name": name, "song": song, "report": report, "notes": notes, "hits": hits, "moved": moved,
+                       "cut": report.get("cut_bars", 0)})
+    best, best_hits = max(t["notes"] for t in trials), max(t["hits"] for t in trials)
+    for t in trials:
+        t["lost_notes"], t["lost_hits"] = best - t["notes"], best_hits - t["hits"]
+        t["lost"] = t["lost_notes"] + t["lost_hits"]
+        t["fits"] = not t["lost"] and not t["moved"]
+    return trials
+
+
+def pick_grid(trials):
+    """The coarsest grid that keeps everything in place; failing that, of the grids that hold the whole piece within
+    the composer's limit, the one that loses least (the coarser on ties)."""
+    pool = [t for t in trials if not t["cut"]] or trials
+    return next((t for t in pool if t["fits"]), None) or min(pool, key=lambda t: t["lost"] + t["moved"])
+
+
+def grid_note(t):
+    what = [f"too long for the composer: the last {t['cut']} bar{'s' * (t['cut'] != 1)} wouldn't fit"] if t["cut"] else []
+    if t["lost"]:
+        parts = [f"{t['lost_notes']} note{'s' * (t['lost_notes'] != 1)}" if t["lost_notes"] else "",
+                 f"{t['lost_hits']} drum hit{'s' * (t['lost_hits'] != 1)}" if t["lost_hits"] else ""]
+        what.append(" and ".join(p for p in parts if p) + " merged")
+    if t["moved"]:
+        what.append(f"{t['moved']} shifted")
+    return ", ".join(what) or "every note in place"
+
+
 def cut_to_bars(song, bars):
     """The song cut after `bars` bars: later notes dropped, notes across the cut shortened."""
     cut = bars * bar_steps(song)
@@ -1218,6 +1400,12 @@ def cut_to_bars(song, bars):
         if v.get("end") and voice_length(v) > 0:
             w["end"] = min(v["end"], cut)
         out["parts"].append(w)
+    # the drums as written, up to the cut, cut into patterns again
+    f = drum_flat(song)
+    d2 = derive_drums(out, {"hits": [[st for st in h if st < cut] for h in f["hits"]],
+                            "soft": [[st for st in h if st < cut] for h in f["soft"]]})
+    if d2:
+        out["drums"] = d2
     return out
 
 
@@ -1225,18 +1413,19 @@ def to_text(payload):
     return PREFIX + b91encode(payload)
 
 
-def fit_text(song, limit):
-    """(song, payload, bars cut) - whole bars come off the end until the text fits. The song is a musical one
-    (it starts at the first bar line, see stored_of)."""
+def fit_text(song, limit, datagram=False):
+    """(song, payload, bars cut) - whole bars come off the end until the text fits (or, with datagram, until the
+    payload fits `limit` bytes). The song is a musical one (it starts at the first bar line, see stored_of)."""
+    size = (lambda b: len(b)) if datagram else (lambda b: len(to_text(b)))
     payload, _ = encode_song(stored_of(song))
-    if len(to_text(payload)) <= limit:
+    if size(payload) <= limit:
         return song, payload, 0
     bar = bar_steps(song)
     total_bars = -(-song_length(song) // bar)
     for bars in range(total_bars - 1, 0, -1):
         s2 = cut_to_bars(song, bars)
         payload, _ = encode_song(stored_of(s2))
-        if len(to_text(payload)) <= limit:
+        if size(payload) <= limit:
             return s2, payload, total_bars - bars
     s2 = cut_to_bars(song, 1)
     return s2, encode_song(stored_of(s2))[0], total_bars - 1
@@ -1382,7 +1571,6 @@ def cmd_encode(args):
         midi = parse_midi(path)
         has_drums = any(n.channel == 9 for n in midi.notes)
         bars = 0 if args.drums == "none" else (2 if has_drums else 0) if args.drums == "auto" else int(args.drums)
-        report = {}
         if args.split:
             keys = auto_voices(midi_rows(midi))
             picks = [(lambda n, k=k: (n.track, n.channel) == k) for k in keys]
@@ -1390,23 +1578,46 @@ def cmd_encode(args):
             for i, v in ((0, args.voice), (1, args.voice2)):
                 if v is not None and i < len(instruments):
                     instruments[i] = v
-            song = song_from_midi(midi, args.grid, drums_bars=bars, min_rest=args.min_rest, bpm=args.bpm, report=report,
-                                  patterns=args.patterns, meter=not args.no_meter, picks=picks, instruments=instruments)
-            report["split"] = keys
+
+            def build(spq, report):
+                song = song_from_midi(midi, spq, drums_bars=bars, min_rest=args.min_rest, bpm=args.bpm, report=report,
+                                      patterns=args.patterns, meter=not args.no_meter, picks=picks, instruments=instruments)
+                report["split"] = keys
+                return song
         else:
-            song = song_from_midi(midi, args.grid, _picker(args.track, args.channel, True),
-                                  _picker(args.t2, args.c2, False), bars, args.min_rest, args.bpm,
-                                  DEFAULT_VOICE if args.voice is None else args.voice,
-                                  DEFAULT_VOICE2 if args.voice2 is None else args.voice2,
-                                  report, args.patterns, not args.no_meter)
+            picks = [_picker(args.track, args.channel, True), _picker(args.t2, args.c2, False)]
+
+            def build(spq, report):
+                return song_from_midi(midi, spq, picks[0], picks[1], bars, args.min_rest, args.bpm,
+                                      DEFAULT_VOICE if args.voice is None else args.voice,
+                                      DEFAULT_VOICE2 if args.voice2 is None else args.voice2,
+                                      report, args.patterns, not args.no_meter)
+        grid_lines = []
+        if args.grid == "auto":
+            trials = grid_trials(midi, build, picks, bars)
+            chosen = pick_grid(trials)
+            song, report, grid = chosen["song"], chosen["report"], chosen["spq"]
+            grid_lines.append(f"grid {chosen['name']} (picked by the file): {grid_note(chosen)}")
+            coarser = [t for t in trials if t["spq"] < grid]
+            if coarser:
+                grid_lines.append("coarser grids: " + "; ".join(f"{t['name']} {grid_note(t)}" for t in coarser))
+        else:
+            grid = int(args.grid)
+            if not 1 <= grid <= 15:
+                raise SystemExit("--grid is auto or 1-15 steps per quarter note")
+            report = {}
+            song = build(grid, report)
         if args.bar:
-            song["bar"] = 0 if args.bar == 4 * args.grid else args.bar
+            song["bar"] = 0 if args.bar == 4 * grid else args.bar
         if args.loop:
             song["loop"] = True
+        literalize(song)  # the drums cut the way the composer cuts them
         if args.no_truncate:
             payload, cut = encode_song(stored_of(song))[0], 0
         else:
-            song, payload, cut = fit_text(song, args.text_limit)
+            name_bytes = len(args.name.encode("utf-8")) if args.name is not None else DEFAULT_NAME_BYTES
+            budget = datagram_budget(name_bytes)
+            song, payload, cut = fit_text(song, budget if args.datagram else args.text_limit, args.datagram)
         dec = decode_song(payload)
         text = to_text(payload)
         stem = os.path.splitext(os.path.basename(path))[0]
@@ -1418,6 +1629,8 @@ def cmd_encode(args):
             with open(os.path.join(outdir, f"{stem}.meshseq.bin"), "wb") as f:
                 f.write(payload)
         print(f"== {path}")
+        for line in grid_lines:
+            print(f"   {line}")
         if "split" in report:
             print("   one voice per track: " + ", ".join(f"voice {i + 1} = track {t} ch {c + 1}" for i, (t, c) in enumerate(report["split"])))
         for k in range(1, MAXVOICES + 1):
@@ -1435,12 +1648,20 @@ def cmd_encode(args):
                 print(f"   drums: {n} patterns in a running order ({exact} of {seen} stretches matched one exactly)")
         for line in describe(dec, payload):
             print(f"   {line}")
+        name_bytes = len(args.name.encode("utf-8")) if args.name is not None else DEFAULT_NAME_BYTES
+        budget = datagram_budget(name_bytes)
+        who = f'"{args.name}"' if args.name is not None else f"a {DEFAULT_NAME_BYTES}-character name"
         if cut:
-            print(f"   CUT: the last {cut} bar(s) didn't fit {args.text_limit} characters")
+            print(f"   CUT: the last {cut} bar(s) didn't fit " + (f"a datagram ({budget} bytes, sent by {who})" if args.datagram else f"{args.text_limit} characters"))
+        if len(text) > args.text_limit:
+            print(f"   too long for a text message ({len(text)} of {args.text_limit} characters)"
+                  + (f"; fits a channel datagram ({len(payload)} of {budget} bytes, sent by {who})" if len(payload) <= budget else ""))
         print(f"   preview: {preview}")
         print(f"   {text}")
-        if args.hex:
+        if args.hex or args.datagram:
             print(f"   hex: {payload.hex()}")
+        if args.datagram:
+            print(f"   datagram (data type 0x{DATAGRAM_TYPE:04X}): {wrap_datagram(payload, args.name or '').hex()}")
         if args.dump:
             for line in dump(dec):
                 print(f"   {line}")
@@ -1482,8 +1703,9 @@ def main(argv=None):
                    help="drum patterns, 1-8: more than 1 adds a running order (an extension; costs bytes)")
     p.add_argument("--bar", type=int, help="steps per bar (default: from the file's time signature, else 4 beats)")
     p.add_argument("--no-meter", action="store_true", help="ignore the file's time signature (bars of 4 beats)")
-    p.add_argument("--grid", type=int, default=4,
-                   help="grid steps per quarter note, 1-15 (default 4 = 16ths; 8 = 32nds, 12 = 32nd triplets)")
+    p.add_argument("--grid", default="auto",
+                   help="grid steps per quarter note, 1-15 (4 = 16ths, 8 = 32nds, 12 = 32nd triplets), or auto (the "
+                        "default): the coarsest of 8ths, 16ths, 32nds and their triplets that keeps every note in place")
     p.add_argument("--bpm", type=float, help="override tempo")
     p.add_argument("--min-rest", type=int, default=2,
                    help="gaps shorter than this many steps join the previous note (default 2)")
@@ -1499,6 +1721,9 @@ def main(argv=None):
                    help="mark the sequence to repeat until stopped (a header bit; costs nothing)")
     p.add_argument("--text-limit", type=int, default=DEFAULT_TEXT_LIMIT,
                    help=f"max characters including sq1: (default {DEFAULT_TEXT_LIMIT})")
+    p.add_argument("--datagram", action="store_true",
+                   help="fit a channel datagram instead of a text message, and print its bytes")
+    p.add_argument("--name", help=f"the sender name a datagram will carry, for its size (default: assume {DEFAULT_NAME_BYTES} characters)")
     p.add_argument("--no-truncate", action="store_true", help="ignore the limit")
     p.add_argument("--outdir", help="where to write previews (default: next to source)")
     p.add_argument("--bin", action="store_true", help="also write the raw payload .bin")
