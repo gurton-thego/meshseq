@@ -9,7 +9,7 @@ No changes to the codec: every 0.7 string decodes and plays as before.
 
 - Datagrams travel inside the MCO Advanced envelope: sender name length, sender name, `0x44` (subtype 4 = sq1,
   revision 4), then the sq1 bytes. Data type 0xFFFF while testing; subtype 4 under 0x0120 is requested. The size limit
-  covers the envelope, so the song's room depends on the name (158 bytes for "jay", 149 for 12 characters). The
+  covers the envelope, so the song's room depends on the name (158 bytes for "bob", 149 for 12 characters). The
   editor asks for your mesh name below the hex view (else assumes 12 characters); meshseq.py gains `--name` and
   `wrap_datagram` / `unwrap_datagram`; meshseq-datagram.py sends under the node's name and shows the sender's.
 - Editor: the encoded sequence shows both forms as tabs, text message and channel datagram, each with a lamp for

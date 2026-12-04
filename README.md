@@ -78,7 +78,7 @@ const timer = setInterval(() => { if (ctx.currentTime > end - 0.5) end = SQ1.pla
 python3 tools/meshseq.py info song.mid                  # list tracks and channels
 python3 tools/meshseq.py encode song.mid                # MIDI to an sq1: string that fits one message
 python3 tools/meshseq.py encode song.mid --split --patterns 8 --no-truncate   # every track, a full drum arrangement
-python3 tools/meshseq.py encode song.mid --datagram --name jay   # fit a channel datagram sent by "jay" instead, and print its bytes
+python3 tools/meshseq.py encode song.mid --datagram --name bob   # fit a channel datagram sent by "bob" instead, and print its bytes
 python3 tools/meshseq.py decode "sq1:..." -o out.mid    # back to MIDI
 ```
 
