@@ -14,10 +14,10 @@ SENDING
   As text (default): "sq1:" followed by the payload in basE91. Works in any
   MeshCore client: channels, direct messages, room servers.
   As a channel datagram: the payload bytes in a MeshCore group data packet,
-  inside the MCO Advanced envelope: sender name length (varuint), sender
-  name, 0x44 (subtype 4 = sq1, revision 4), payload; 163 bytes in all.
-  Clients that don't play sq1 never show basE91. Data type 0xFFFF (the
-  development value) while testing; subtype 4 under 0x0120 is requested.
+  inside an envelope laid out like MCO Advanced's: sender name length
+  (varuint), sender name, 0x44 (the format byte: sq1, revision 4), payload;
+  163 bytes in all. Clients that don't play sq1 never show basE91. Data type
+  0xFFFF (the development value) while testing; the permanent one is open.
   --datagram fits that size for a sender name (--name, else 12 characters).
 
 PAYLOAD (sq1, codec revision 4)
@@ -200,8 +200,7 @@ GM_TO_KIT = {
 DEFAULT_TEXT_LIMIT = 130  # characters in a channel message, prefix included
 DATAGRAM_MAX = 163  # bytes in a MeshCore channel datagram that every tool sends (firmware 165, meshcore_py 163)
 DATAGRAM_TYPE = 0xFFFF  # the development value, while testing
-DATAGRAM_TYPE_MCOA = 0x0120  # MCO Advanced's namespace; sq1 has asked for subtype 4 under it
-SQ1_SUBTYPE = 0x44  # subtype 4 (sq1), revision 4
+SQ1_FORMAT_BYTE = 0x44  # the envelope's format byte: sq1, revision 4
 DEFAULT_NAME_BYTES = 12  # the sender name length the size estimate assumes when it isn't given
 
 
@@ -221,9 +220,9 @@ def datagram_budget(name_bytes=DEFAULT_NAME_BYTES):
 
 
 def wrap_datagram(payload, name=""):
-    """The datagram's application data: the MCO Advanced envelope around an sq1 payload."""
+    """The datagram's application data: the envelope (sender name, format byte) around an sq1 payload."""
     n = name.encode("utf-8")
-    return _varuint(len(n)) + n + bytes([SQ1_SUBTYPE]) + bytes(payload)
+    return _varuint(len(n)) + n + bytes([SQ1_FORMAT_BYTE]) + bytes(payload)
 
 
 def unwrap_datagram(data):
@@ -239,7 +238,7 @@ def unwrap_datagram(data):
         shift += 7
         if not b & 0x80:
             break
-    if i + n >= len(data) or data[i + n] != SQ1_SUBTYPE:
+    if i + n >= len(data) or data[i + n] != SQ1_FORMAT_BYTE:
         return None
     return data[i:i + n].decode("utf-8", "replace"), data[i + n + 1:]
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]

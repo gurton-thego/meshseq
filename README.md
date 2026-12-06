@@ -44,7 +44,7 @@ Every level should offer looping. Extensions (the drum arrangement, voices 3–1
 - **Native, no web view:** turn the song into a MIDI file (about 50 lines) and use the platform's MIDI playback.
 - **Zero code:** turn a message into a link that opens the demo page with it ready to play, `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url. See SPEC.md for the details.
 
-**Sending and receiving:** play sq1 datagrams (the MCO Advanced envelope with subtype byte `0x44`; data type `0xFFFF` while testing, with subtype 4 under `0x0120` requested) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
+**Sending and receiving:** play sq1 datagrams (the envelope with format byte `0x44`; data type `0xFFFF` while testing, the permanent one still open) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
 
 **Test vectors:** [`test-vectors.json`](test-vectors.json) lists strings with every expected note, drum hit and length, plus strings a decoder must reject. If you're writing a decoder, please try building it from SPEC.md and the vectors before reading the reference code. Anywhere you have to guess, or get a different answer, is a gap in the spec, and an issue about it is very welcome.
 
@@ -56,8 +56,8 @@ const ctx = new AudioContext();            // create or resume it from a tap or 
 const out = SQ1.output(ctx);
 await SQ1.fit(out, song);                  // turns a loud song down just enough that it won't distort
 let end = SQ1.play(ctx, song, out);        // one pass; returns when it ends
-// to loop: start the next pass exactly at `end`
-const timer = setInterval(() => { if (ctx.currentTime > end - 0.5) end = SQ1.play(ctx, song, out, end); }, 100);
+// to loop: start the next pass exactly at `end`, scheduled a couple of seconds early so its opening is rendered ahead
+const timer = setInterval(() => { if (ctx.currentTime > end - 2) end = SQ1.play(ctx, song, out, end); }, 100);
 // to stop: clearInterval(timer); SQ1.stop(out);
 ```
 

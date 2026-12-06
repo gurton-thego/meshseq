@@ -3,14 +3,58 @@
 meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
 At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
 
+## 0.8.1 (2026-12-06)
+
+The format is unchanged: every sequence encodes and decodes exactly as in 0.8.0, and the test vectors are the same.
+
+- Docs: the datagram's permanent data type is described as open; the envelope's last byte is called the format
+  byte. `meshseq-datagram.py listen` listens on 0xFFFF only (`--data-type` for another).
+- Player: busy songs no longer stutter partway through on phones. Each note's synthesized waveform was shared across
+  every note, which kept finished notes connected in the audio graph in Chromium-based browsers, so the work grew the
+  longer a song played (about nine times over by a minute in). Each note now gets its own waveform, and finished notes
+  and metronome clicks are disconnected. The sound is unchanged.
+- Player: playback renders ahead, like the editor: `SQ1.play` renders each pass a second at a time in an
+  `OfflineAudioContext`, about 1.5 s before it plays, and plays it as finished audio (a stem per voice and one for the
+  drums). The opening of a pass, and any chunk the device couldn't render in time, are synthesized live.
+  `SQ1.play(ctx, song, out, when, { live: true })` synthesizes everything live, as before. Start a looping pass a
+  couple of seconds early (the README's example now does).
+- Player: drum hits set their starting pitch and level outright, not only from the moment they start. A hit that
+  started partway through one of the audio engine's 128-sample blocks could otherwise run at the default (a kick at
+  440 Hz, a gain of 1) for up to 3 ms.
+- Editor: playback renders ahead. Notes and drum hits are rendered a second at a time, off the real-time audio path,
+  and played back as finished audio (a stem per voice and one for the drums, so mute, solo and levels still act at
+  once). Very busy songs (six voices of 16ths, 32nds at 240 bpm) no longer hiccup on phones. The first moments of a
+  song are still synthesized live, so it starts at once.
+- Editor: on iPhone, after the phone was locked or another app took the audio, playback could run with no sound until
+  the page was reloaded. A context left idle while the page was hidden is now replaced at the next play.
+- Editor: the rhythm presets are on. 21 rhythms on the drums track, each two bars with a one-bar fill: rock, 16 beat,
+  disco, funk, ballad, country, march, reggae, bossa nova, samba, rhumba, beguine, cha-cha and tango in 4/4; shuffle,
+  swing and slow rock on a triplet grid; waltz and jazz waltz in 3/4, a 6/8 ballad and a 2/4 polka. Rhythms that don't
+  fit the song's time or grid are greyed out with the reason.
+- Editor: an end marker on the bar strip, beside the start marker. Dragged past the last note it adds silence at the
+  end (a trailing rest in voice 1 and silent drum slots), for an even loop; it never cuts anything off.
+- Editor: an overview strip above the timeline shows the whole song, with a box for what's in view; click or drag it
+  to move along. On a phone it shows on the drums tab too.
+- Editor: duplicate copies the selection over the stretch right after it instead of pushing everything later along;
+  ctrl+d (cmd+d) does it from the keyboard.
+- Editor: double-click (or double-tap) a lettered block on the drums' pattern strip to select that slot.
+- Editor: in Firefox-based browsers that draw the scrollbar over the page (Floorp, Firefox on Linux and macOS), the
+  timeline's scrollbar no longer covers the crash row.
+- Editor: the encoded sequence is one box again: the `sq1:` text is what a sender copies however the song travels (an
+  app that plays sq1 sends one too long for a text message as a datagram). A line under it says where it can go: any
+  app (green), only apps that play sq1 (amber), or nowhere (red). The datagram's hex and the sender name move to a
+  folded "for developers" section.
+- Editor: the count reads as one phrase: the number sits level with the line that finishes it ("105 characters left",
+  "63 datagram bytes left"), and the line under it says of what ("of 130", "⚠ over the 130 text limit" in amber).
+
 ## 0.8.0 (2026-12-04)
 
 No changes to the codec: every 0.7 string decodes and plays as before.
 
-- Datagrams travel inside the MCO Advanced envelope: sender name length, sender name, `0x44` (subtype 4 = sq1,
-  revision 4), then the sq1 bytes. Data type 0xFFFF while testing; subtype 4 under 0x0120 is requested. The size limit
+- Datagrams travel inside an envelope laid out like MCO Advanced's: sender name length, sender name, `0x44` (the
+  format byte: sq1, revision 4), then the sq1 bytes. Data type 0xFFFF while testing. The size limit
   covers the envelope, so the song's room depends on the name (158 bytes for "bob", 149 for 12 characters). The
-  editor asks for your mesh name below the hex view (else assumes 12 characters); meshseq.py gains `--name` and
+  editor takes a sender name below the hex view (else assumes 12 characters); meshseq.py gains `--name` and
   `wrap_datagram` / `unwrap_datagram`; meshseq-datagram.py sends under the node's name and shows the sender's.
 - Editor: the encoded sequence shows both forms as tabs, text message and channel datagram, each with a lamp for
   whether it fits; copy takes the tab showing (the datagram's bytes copy as hex).

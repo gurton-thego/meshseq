@@ -39,26 +39,26 @@ Default budget: 130 characters including the prefix (about 100 payload bytes). T
 ## Datagram form
 The same payload bytes, unchanged, inside a MeshCore channel datagram (`PAYLOAD_TYPE_GRP_DATA`; companion command `CMD_SEND_CHANNEL_DATA`, received as `RESP_CODE_CHANNEL_DATA_RECV`). It's encrypted with the channel key like channel text, and a client that doesn't play sq1 never shows a string of basE91.
 
-sq1 uses the envelope MCO Advanced defined for its channel formats (MCOimg, MCOtxt, MCMP), so the sender's name travels with the song and clients that already read that envelope need only a new subtype:
+The datagram carries a small envelope, laid out like the one MCO Advanced uses for its channel formats (MCOimg, MCOtxt, MCMP), so the sender's name travels with the song:
 
 | Field | Size | Meaning |
 |---|---:|---|
 | `senderNameLength` | varuint | UTF-8 byte length of `senderName` (base-128, low group first, bit 7 = more; 1 byte for names under 128 bytes) |
 | `senderName` | that many bytes | the sender's channel display name, what a text message carries as its `Name: ` prefix; may be empty |
-| `subtypeVersion` | 1 byte | `0x44`: subtype 4 (sq1), revision 4 (the codec revision, which byte 0 of the body repeats) |
+| `format` | 1 byte | `0x44`: sq1 (high nibble 4), codec revision 4 (low nibble, which byte 0 of the body repeats) |
 | `body` | the rest | the sq1 payload, byte for byte as the text form carries it before basE91 |
 
-- **Data type, while testing:** `0xFFFF`, MeshCore's development value. sq1 has asked MCO Advanced for subtype 4 under their namespace `0x0120`; until that's settled, test datagrams use this exact envelope under `0xFFFF`, so moving is a change of data type only. A player should accept both. If sq1 takes a namespace of its own instead, the envelope stays.
-- **Revision:** a decoder keys on the subtype and revision byte. A future sq1 revision that older decoders must not read would take a new revision nibble (and its own first byte, as in the text form).
+- **Data type, while testing:** `0xFFFF`, MeshCore's development value. Which data type sq1 datagrams settle on is still open; whatever it is, the envelope stays, so moving is a change of data type only.
+- **Revision:** a decoder keys on the format byte. A future sq1 revision that older decoders must not read would take a new revision nibble (and its own first byte, as in the text form).
 - **Size:** `application_data` (envelope and all) up to 163 bytes. The firmware takes 165 (`MAX_GROUP_DATA_LENGTH`: a 184-byte packet payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163, so 163 is what every tool can send. The song's own budget depends on the name: 163 − 1 − name bytes − 1, so 158 bytes for "bob" and 149 for a 12-character name. That's about half again as much as fits a 130-character text message.
 - **Who checks the size:** only the sending app knows the name for certain, so it has the last word: a song that doesn't fit with the sender's name goes as `sq1:` text if that fits, or isn't sent. The editor estimates with a name length it's told, or 12 characters.
 - **Channels only.** Direct messages and room servers take the text form.
-- **Receivers** follow MCO Advanced's rules for its envelope: an envelope whose subtype or revision a client doesn't know is kept and shown as a placeholder line, not dropped.
+- **Receivers:** an envelope whose format byte a client doesn't know should be kept and shown as a placeholder line, not dropped.
 
 ### Which form to send
 Both carry the same bytes, so any player plays either. Send a datagram on a channel where that suits, and text everywhere else: in direct messages and rooms, for clients that don't play sq1 (their users can paste the text into the demo page), and for links. A client that plays sq1 should do both: play sq1 datagrams, and recognise `sq1:` text in channel and direct messages. A sequence over 130 characters that fits a datagram can only go as one; the editor marks it "datagram bytes left" in amber, and meshseq.py's `--datagram` fits a MIDI import to that size. `tools/meshseq-datagram.py` sends and listens for sq1 datagrams through a companion radio, for testing.
 
-Example: the 7/8 test string below, sent by "bob": data type `ff ff`, then `03 62 6f 62` (name), `44` (subtype 4, revision 4), then its 20 payload bytes `44 6e 0d 0e 3c …`.
+Example: the 7/8 test string below, sent by "bob": data type `ff ff`, then `03 62 6f 62` (name), `44` (sq1, revision 4), then its 20 payload bytes `44 6e 0d 0e 3c …`.
 
 ## Header (3 bytes, plus 1 for a custom bar)
 | byte | meaning |
@@ -224,7 +224,7 @@ Plain JavaScript, no dependencies, no DOM; works as a `<script>` (sets `window.S
 - `SQ1.drumEvents(song, total)` → every drum hit in the first `total` steps as `[step, sound, soft]` (soft 1 or 0), following the running order.
 - `SQ1.leadOf(song)` → for a song with a pickup, the steps of the first bar before the music starts (0 without one). `SQ1.storedOf(song)` and `SQ1.musicalOf(song)` convert between a song written against the bars (an editor's) and the stored one (type 5 above).
 - `SQ1.levelGain(level)` → the gain for a level (1 for none or full); `SQ1.SOFT_GAIN` the gain of a soft hit; `SQ1.FULL_LEVEL` is 15. Handy for players that schedule drums themselves.
-- `SQ1.play(ctx, song, out?, when?)` starts one pass on a Web Audio context and returns its end time; call again at that time, with the same `out`, to loop without a gap. `out` defaults to `SQ1.output(ctx)`, the master gain and soft-clip curve above. Notes are handed to the audio engine about 1.5 s ahead of time rather than all at once: scheduling a long sequence in one go leaves thousands of waiting nodes in the audio graph and crackles on phones. An `OfflineAudioContext` gets everything up front.
+- `SQ1.play(ctx, song, out?, when?, opts?)` starts one pass on a Web Audio context and returns its end time; call again at that time, with the same `out`, to loop without a gap. `out` defaults to `SQ1.output(ctx)`, the master gain and soft-clip curve above. Playback renders ahead: about 1.5 s before they play, notes and drum hits are rendered a second at a time in an `OfflineAudioContext`, one stem per voice and one for the drums, and played on `ctx` as finished audio through each voice's level. Synthesized live, a dense song can ask more of a phone's real-time audio thread than it has, and it hiccups; rendered ahead, the work only has to keep up on average. The first moments of a pass (with no time to render them first), any chunk this device couldn't render in time, and everything when `opts.live` is set (`SQ1.play(ctx, song, out, when, { live: true })`) or offline rendering isn't available are synthesized live. An `OfflineAudioContext` passed as `ctx` gets everything up front. Start the next pass a second or two before the current one ends, so its opening can be rendered too.
 - `SQ1.fit(out, song)` (async) sets `out.trim` to the song's headroom, so its loudest moment stays below the curve; call it once per song, before `play`. `SQ1.headroom(song)` returns the gain without setting it, `SQ1.peakOf(song, sampleRate?)` the raw peak. Needs `OfflineAudioContext`; without it the gain is 1.
 - `SQ1.stop(out)` stops everything playing into `out`, with a short fade.
 - A decoded song has `loop: true` when the sequence asks to repeat; a player loops it by calling `play` again at each end time until stopped, and plays it once otherwise.
@@ -260,12 +260,16 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 - drums | keys: what's under the notes (see the keys drawer). Show all notes: the other voices faded behind the one being edited, for lining up chords across voices; notes outside its range show as ticks on the top or bottom edge.
 - The selection: a scope switch naming the track a selection is in, in its colour ("voice 1", or "drums" for a drum selection), or "all tracks"; copy, cut, paste, delete (icons), duplicate, ◀ ▶ ▲ ▼; undo and redo; the cursor or selection.
 
+**Overview**
+- A strip above the bar strip shows the whole song at once: a thin row per voice in its colour and one for the drums, the selection, and a box around what's in view (the play head runs along it too). Click to jump there, or drag the box to move along; on a phone it sits above the drums too.
+
 **Piano roll**
 - Shows the voice being edited, with a numbered bar strip above. It scrolls up and down on its own; left and right are shared with the drums underneath.
 - Click to add a note (drag to make it longer), drag to move or resize, click to delete; tap on touchscreens.
 - Pitch: a voice's notes must fit in 29 semitones, and the editor keeps to that by itself. An empty voice shows the whole keyboard (C0–G9); as notes go in, the rows narrow to the pitches still possible, down to exactly 29. The stored lowest note follows the notes, moving only as far as it must, so existing sequences encode as before. Transpose and ▲ ▼ grey out where a move would stretch a voice past 29 semitones.
 - Start marker: ▼ on the bar strip. Dragging it into the first bar sets a pickup (type 5): the part of that bar before it is shaded, can't hold notes, and is numbered bar 0, with the first full bar as bar 1. The marker stops at the first note (notes never move), and moves back if a note is put before it some other way. Playback starts at the marker. When the last bar plus the pickup don't make whole bars, the status line says how many steps to end early for an even loop.
-- Selection: drag across the bar strip. It holds the notes that start inside it (a note held over from before stays put), in the voice being edited, or every voice and the drums with "all tracks". Copy, cut, paste, delete, ◀ ▶ (a grid step, or a bar with shift; moved notes trim what they land on, and the selection moves with them), ▲ ▼ and duplicate act on it. Paste replaces what's in the pasted stretch from the cursor (a note held into it is cut short there) and moves the cursor past it; duplicate inserts a copy right after the selection, pushing what comes later along, and selects the copy.
+- End marker: a second ▼ on the bar strip, where the sequence ends and a loop starts over. It can't go before the end of what's written; dragged later, it adds silence at the end, stored as a trailing rest in voice 1 and silent drum slots (the drums end on a whole slot, so a drum song's end reaches the next one). Handy for an even loop.
+- Selection: drag across the bar strip. It holds the notes that start inside it (a note held over from before stays put), in the voice being edited, or every voice and the drums with "all tracks". Copy, cut, paste, delete, ◀ ▶ (a grid step, or a bar with shift; moved notes trim what they land on, and the selection moves with them), ▲ ▼ and duplicate act on it. Paste replaces what's in the pasted stretch from the cursor (a note held into it is cut short there) and moves the cursor past it; duplicate (ctrl+d or cmd+d) copies the selection over the stretch right after it, replacing what was there (nothing later moves), and selects the copy.
 - Keys: arrows move the cursor (ctrl or cmd for a whole bar), shift extends the selection, alt + arrows move the selected notes (alt+shift: a bar or an octave), home and end, ctrl+c/x/v, delete or backspace, ctrl+a, esc, ctrl+z/y. A drop-down picked with the mouse or a tap lets go of focus, so space plays again.
 
 **Keys drawer** (desktop: drums | keys, or k)
@@ -275,12 +279,14 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 **Drums** (under the notes, on the same timeline)
 - Written as they play: click a cell for a full hit, again for a soft one (drawn fainter; type 4), again to clear; drag to paint. Click a drum name to hear it. Nothing repeats unless it's written or duplicated, and the drums play only where they're written.
 - The editor works out the stored form itself after every edit: it cuts the drums into equal slots of 1 to 4 bars, one pattern per different slot, the slots in order, with silent slots wherever there's nothing for as long as the voices go on; of the cuts that don't lengthen the sequence and need at most 8 patterns, the shortest text wins. An edit that would need more than 8 patterns at every cut is refused, with a message. A sequence read in (a link, a demo, a file, an older save) has its drums written out the way they play, then cut the same way, so it plays the same and is often shorter.
-- The strip above the drums shows the result, a letter per slot (a repeat dimmed), and is the drums' own selection strip: drag across it to select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶. While playing, the playing slot is outlined and the playhead runs from the letters down through the drum rows.
+- Rhythms: a menu on the drums track of ready-made beats, like an old home organ's rhythm buttons, each two bars with a one-bar fill that can stand in every 4 or 8 bars. A rhythm fills the whole song, or the drums' selection; a song with no notes yet takes the rhythm's time and grid, and rhythms that don't fit a song with notes are greyed out with the reason. Undo brings back what was there.
+- The strip above the drums shows the result, a letter per slot (a repeat dimmed), and is the drums' own selection strip: drag across it to select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶, or double-click (double-tap) a lettered block to select that slot. While playing, the playing slot is outlined and the playhead runs from the letters down through the drum rows.
 
 **Playback**
 - Space or play starts from the cursor (the selection's start). Drums follow the song's own timeline. Loop with a bar range repeats just those bars.
 - Headroom: the song is measured before it plays (see the reference synth) and turned down just enough that it doesn't distort. The measurement runs in the background a moment after an edit, when a demo loads and when a link or pasted text arrives, so play is normally instant; otherwise play waits for it (a fraction of a second). An edit made while playing glides to the new level.
-- Notes are handed to the audio engine about 1.5 s ahead; on Android the page asks for a larger audio buffer.
+- Playback renders ahead, like the reference player: a second at a time, about 1.5 s before it plays, one stem per voice and one for the drums, so mute, solo and levels still act at once. The metronome and the mixer lights stay live. On Android the page also asks for a larger audio buffer.
+- On iPhone, an audio context left idle while the page was hidden is replaced at the next play: iOS can hand one back that runs without sound.
 
 **Phone layout** (under 700 px)
 - A bar pinned to the bottom: play, the position, characters left, and a copy key (the sequence text onto the clipboard, ready to paste into a meshcore app; if the clipboard isn't available it shows the text selected). Under it, four tabs:
@@ -295,7 +301,7 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 - Ranges: shift (or the select button) picks several; copy, cut, paste, delete, shorter and longer act on the whole range. The copy is shared with the piano roll.
 
 **Output**
-- The encoded sequence panel is outlined in the accent colour, with the two forms as tabs, each with a lamp for whether it fits: **text message** (the `sq1:` text; decode loads a pasted string) and **channel datagram** (the bytes as hex, how many fit with your mesh name, entered there or assumed 12 characters). Copy (the main action) takes the tab showing; copy link (`#sq1.` + base64url) and export .mid (what it plays; inside claude.ai it comes as a .zip) work from either.
+- The encoded sequence panel is outlined in the accent colour: the `sq1:` text, which is what gets copied however the song will travel, and under it one line saying where it can go: green "fits a text message: sends from any meshcore app", amber "too long for a text message: apps that play sq1 can still send it (as a datagram)", or red. Copy (the main action), copy link (`#sq1.` + base64url), decode (paste a string to load it), export .mid (what it plays; inside claude.ai it comes as a .zip). A folded "for developers" section shows the datagram's bytes as hex and how many fit with a given sender name (any name, to see how its length changes the room; 12 characters assumed when it's empty).
 - MIDI import: see below. After import the drums are cut again like any other.
 
 ## MIDI → sq1 (lossy, done by the encoder)

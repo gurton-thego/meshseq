@@ -12,7 +12,8 @@
  *                                                            //   silently first; a fraction of a second)
  *   const end = SQ1.play(ctx, song, out);                    // starts one pass, returns its end time
  *   // play(ctx, song, out, when): call again at `end` with the same `out` to loop; SQ1.stop(out) stops.
- *   // Notes are fed to the audio engine about 1.5 s ahead, so long sequences play smoothly on phones.
+ *   // Notes are rendered about 1.5 s ahead, off the real-time audio thread, so busy songs play smoothly on
+ *   //   phones. play(ctx, song, out, when, { live: true }) synthesizes every note in real time instead.
  *   // Pasted text is cleaned first (curly quotes, "…", spaces and line breaks), see SQ1.cleanText.
  *
  * play() uses the same synth as the meshseq composer: its own small recipe for each of the 128 General MIDI
@@ -645,7 +646,8 @@ function noiseBuffer(c) {
 }
 const WAVES = new WeakMap();
 function periodicWave(c, harm) {
-  let byCtx = WAVES.get(c); if (!byCtx) WAVES.set(c, byCtx = new Map());
+  const cx = c; // one wave per note: a wave shared across notes keeps finished notes alive in some browsers
+  let byCtx = WAVES.get(cx); if (!byCtx) WAVES.set(cx, byCtx = new Map());
   const key = harm.join(",");
   if (!byCtx.has(key)) {
     const real = new Float32Array(harm.length + 1), imag = new Float32Array(harm.length + 1);
@@ -670,7 +672,27 @@ const VOICE_PHASE = [0, .5, .25, .75, .125, .625, .375, .875, .0625, .5625];
 const voicePhase = (k) => VOICE_PHASE[k] || 0;
 // which brightness envelopes become a fade between two filters (see voiceNote): quick ones on an unresonant filter
 const FADE_SWEEP = (R) => (R.ft ?? .2) < 0.4 && (R.q ?? (R.bp ? 1 : 0.7)) <= 1 && R.fe > 0;
-function voiceNote(c, out, prog, p, t0, dur, level = 1, phase = 0) {
+// every node a note or drum hit makes is noted, and all of them are disconnected once its sources have stopped. left
+// connected, a finished note stays in the audio graph until the browser gets round to collecting it, so a long or busy
+// song piles up hundreds of dead notes that the audio thread still visits on every block: unnoticed on a desktop, a
+// stutter later in the song on a phone
+function tracked(c0) {
+  const made = [];
+  const c = new Proxy(c0, { get(t, k) {
+    if (k === "raw") return t;
+    const v = t[k]; if (typeof v !== "function") return v;
+    return typeof k === "string" && /^create(?!PeriodicWave|Buffer$)/.test(k) ? (...a) => { const n = v.apply(t, a); made.push(n); return n; } : v.bind(t);
+  } });
+  const seal = () => {
+    const src = made.filter((n) => "onended" in n);
+    let left = src.length;
+    const done = () => { if (--left > 0) return; for (const n of made) try { n.disconnect(); } catch { /* already */ } };
+    for (const s of src) s.addEventListener("ended", done);
+  };
+  return { c, seal };
+}
+function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0) {
+  const { c, seal } = tracked(c0);
   const R = INSTRUMENTS[prog] || INSTRUMENTS[81];
   const freq = 440 * Math.pow(2, (p - 69) / 12);
   const g = level * INSTRUMENT_LEVEL[prog];
@@ -779,6 +801,7 @@ function voiceNote(c, out, prog, p, t0, dur, level = 1, phase = 0) {
     ng.gain.setTargetAtTime(0, end, r / 3);
     n.connect(f); f.connect(ng); ng.connect(head); n.start(t0); n.stop(stopAt);
   }
+  seal();
 }
 
 let noiseBuf = null;
@@ -791,22 +814,25 @@ function noiseSrc(c) {
   const n = c.createBufferSource(); n.buffer = noiseBuf; n.loop = true; return n;
 }
 function envGain(c, out, t, peak, decay, attack = 0.001) {
-  const g = c.createGain();
+  // every starting value is set outright as well as at t: a hit that starts partway through one of the audio
+  // engine's 128-sample blocks can otherwise run at the default (a gain of 1, 440 Hz) until that block ends
+  const g = c.createGain(); g.gain.value = 0.0001;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   g.connect(out); return g;
 }
 function filt(c, type, freq, q) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; return f; }
-function drumHit(c, out, k, t) {
+function drumHit(c0, out, k, t) {
+  const { c, seal } = tracked(c0);
   const run = (node, d) => { node.start(t); node.stop(t + d + 0.05); };
   if (k === 0) { // kick: a falling sine thump
-    const o = c.createOscillator(); o.type = "sine";
+    const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 150;
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     o.connect(envGain(c, out, t, 0.9, 0.3)); run(o, 0.31);
   } else if (k === 1) { // snare: noise burst plus a short tone
     const n = noiseSrc(c), f = filt(c, "highpass", 1200); n.connect(f); f.connect(envGain(c, out, t, 0.42, 0.16)); run(n, 0.17);
-    const o = c.createOscillator(); o.type = "triangle";
+    const o = c.createOscillator(); o.type = "triangle"; o.frequency.value = 220;
     o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.05);
     o.connect(envGain(c, out, t, 0.32, 0.07)); run(o, 0.08);
   } else if (k === 2 || k === 3) { // hats: bright noise, short or long
@@ -814,18 +840,19 @@ function drumHit(c, out, k, t) {
     n.connect(f); f.connect(envGain(c, out, t, 0.26, d)); run(n, d);
   } else if (k === 4) { // clap: three quick bursts and a tail
     const n = noiseSrc(c), f = filt(c, "bandpass", 1400, 1.2), g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
+    g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);
     for (const dt of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.06, t + dt + 0.009); }
     g.gain.setValueAtTime(0.4, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     n.connect(f); f.connect(g); g.connect(out); run(n, 0.21);
   } else if (k === 5 || k === 6) { // blocks: short synthetic blips, a fifth apart, for woodblock, rim, clave or cowbell parts (GM 77 and 76 in a .mid)
     const fr = k === 5 ? 392 : 587, o = c.createOscillator(), f = filt(c, "bandpass", fr * 1.5, 1.4);
-    o.type = "square"; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
+    o.type = "square"; o.frequency.value = fr * 1.06; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
     o.connect(f); f.connect(envGain(c, out, t, 0.55, 0.07)); run(o, 0.08);
   } else { // crash: long washy noise
     const n = noiseSrc(c), f = filt(c, "highpass", 4500);
     n.connect(f); f.connect(envGain(c, out, t, 0.28, 1.1, 0.003)); run(n, 1.1);
   }
+  seal();
 }
 
 // drums sit under the voices: their transients peak far higher than a sustained note
@@ -869,53 +896,105 @@ async function headroom(song) { const peak = (await peakOf(song)) * HEAD_MARGIN;
 async function fit(out, song) { const g = await headroom(song); out.trim.gain.value = g; return g; }
 // Schedule one pass of a decoded song at time `when` (default: just after now) into `out` (default: output(c)).
 // Returns the time the pass ends; call again at that time, with the same `out`, to loop without a gap.
-// Notes go to the audio engine about 1.5 s ahead of time, not all at once: a long sequence scheduled in one go
-// can leave thousands of waiting nodes in the audio graph, which phones can't keep up with (it crackles).
+//
+// Playback renders ahead: the notes and drum hits are rendered a second at a time in an OfflineAudioContext, about
+// 1.5 s before they play, and handed to `c` as finished audio. Synthesized live, a dense song can ask more of a
+// phone's real-time audio thread than it has, and it hiccups; rendered ahead, the work only has to keep up on average.
+// Each voice and the drums render to a stem of their own, played through their own level. The first moments of a
+// pass, with no time to render them first, are synthesized live (so it starts at once), as is everything when
+// opts.live is set, the browser has no OfflineAudioContext, or rendering fails.
 // SQ1.stop(out) ends every pass playing into `out`.
-const LOOKAHEAD = 1.5;
+const LOOKAHEAD = 1.5; // seconds of music prepared ahead
+const CHUNK = 1; // seconds of music per offline render
+const PRE = 0.05; // each render starts this much before its first note, so voices keep their phase offsets (see voiceNote)
+const MIN_LEAD = 0.35; // a chunk with less time than this before it plays is synthesized live instead
+const OAC = typeof OfflineAudioContext !== "undefined" ? OfflineAudioContext : typeof webkitOfflineAudioContext !== "undefined" ? webkitOfflineAudioContext : null;
+let renderBroken = !OAC;
+let renderTook = 0.2; // seconds a chunk takes to render on this device (a guess until measured): a chunk with less
+// time than that before it plays is synthesized live rather than rendered late
 const passes = new Set();
 let pumpTimer = null;
 function pumpAll() {
   for (const p of passes) {
-    const now = p.c.currentTime, until = now + LOOKAHEAD;
-    while (p.next < p.events.length && p.events[p.next][0] < until) {
-      const [t, fire] = p.events[p.next++];
-      if (t > now - 0.1) fire(); // already late (the page was stalled): skip rather than play out of time
-    }
-    if (p.next >= p.events.length) passes.delete(p);
+    renderAhead(p);
+    if (p.i >= p.notes.length && !p.busy) passes.delete(p);
   }
   if (!passes.size && pumpTimer) { clearInterval(pumpTimer); pumpTimer = null; }
 }
-function play(c, song, out, when) {
+function renderAhead(p) {
+  const c = p.c;
+  while (!p.busy && p.i < p.notes.length) {
+    const now = c.currentTime, a = p.at;
+    if (a > now + LOOKAHEAD) return;
+    let j = p.i; while (j < p.notes.length && p.notes[j].t < a + CHUNK) j++;
+    const batch = p.notes.slice(p.i, j); p.i = j; p.at = a + CHUNK;
+    if (!batch.length) continue;
+    if (p.liveOnly || renderBroken || a - PRE - now < Math.max(MIN_LEAD, renderTook * 1.5 + 0.1)) { // no time to render it first: synthesize it live
+      for (const n of batch) if (n.t > now - 0.1) n.play(c, p.live[n.ch], n.t); // already late (the page stalled): skipped
+      continue;
+    }
+    const sr = c.sampleRate, t0 = a - PRE, len = Math.max(...batch.map((n) => n.end)) - t0, nch = p.nv + 1;
+    const fail = () => { renderBroken = true; p.busy = false; p.i -= batch.length; p.at = a; };
+    let oc; try { oc = new OAC(nch, Math.ceil(len * sr), sr); } catch { fail(); continue; }
+    const merge = oc.createChannelMerger(nch); merge.connect(oc.destination);
+    const into = {};
+    for (let k = 0; k < nch; k++) { const g = oc.createGain(); g.channelCount = 1; g.channelCountMode = "explicit"; g.connect(merge, 0, k); into[k < p.nv ? k : "d"] = g; }
+    into.soft = oc.createGain(); into.soft.gain.value = SOFT_GAIN; into.soft.connect(into.d);
+    for (const n of batch) n.play(oc, into[n.ch], n.t - t0);
+    p.busy = true;
+    const began = performance.now();
+    const done = (buf) => {
+      p.busy = false;
+      renderTook = renderTook * 0.7 + (performance.now() - began) / 1000 * 0.3; // how long a render takes here, smoothed
+      if (!passes.has(p)) return; // stopped meanwhile
+      const src = c.createBufferSource(), split = c.createChannelSplitter(nch);
+      src.buffer = buf; src.connect(split);
+      for (let k = 0; k < nch; k++) split.connect(k < p.nv ? p.live[k] : p.live.d, k);
+      const at = c.currentTime;
+      if (t0 >= at) src.start(t0); else src.start(at, at - t0); // finished late: join it where it should be by now
+      src.onended = () => { src.disconnect(); split.disconnect(); };
+      renderAhead(p);
+    };
+    let r; try { r = oc.startRendering(); } catch { r = null; }
+    if (r && r.then) r.then(done, () => { fail(); renderAhead(p); });
+    else oc.oncomplete = (e) => done(e.renderedBuffer); // older Safari: an event, not a promise
+  }
+}
+function play(c, song, out, when, opts = {}) {
   out = out || output(c);
   const start = when === undefined ? c.currentTime + 0.05 : when;
   const total = songLength(song);
-  const stepSec = 60 / song.bpm / song.spq, events = [];
+  const stepSec = 60 / song.bpm / song.spq, notes = [], live = {};
   // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
   const sounding = song.parts.filter((v) => v.notes.length).length, vbus = c.createGain();
   vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(out);
   for (const [k, v] of song.parts.entries()) {
     // each voice at its saved level (an extension; full when there isn't one)
-    const vg = c.createGain(); vg.gain.value = levelGain(v.level); vg.connect(vbus);
+    const vg = c.createGain(); vg.gain.value = levelGain(v.level); vg.connect(vbus); live[k] = vg;
+    const R = INSTRUMENTS[v.voice] || INSTRUMENTS[DEFAULT_VOICE];
     for (const n of v.notes) {
       const t = start + n.s * stepSec, d = n.l * stepSec;
-      events.push([t, () => voiceNote(c, vg, v.voice, n.p, t, d, 1, voicePhase(k))]);
+      notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0),
+        play: (cx, o, tt) => voiceNote(cx, o, v.voice, n.p, tt, d, 1, voicePhase(k)) });
     }
   }
   const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(song.drums.level); dbus.connect(out);
   const softBus = c.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
+  live.d = dbus; live.soft = softBus;
   // drums follow the running order when there is one (an extension), else the main pattern loops; soft hits play 10 dB down
-  for (const [st, k, soft] of drumEvents(song, total)) { const t = start + st * stepSec; events.push([t, () => drumHit(c, soft ? softBus : dbus, k, t)]); }
-  events.sort((x, y) => x[0] - y[0]);
-  const p = { c, out, events, next: 0 };
-  passes.add(p);
+  for (const [st, k, soft] of drumEvents(song, total)) {
+    const t = start + st * stepSec;
+    notes.push({ t, ch: soft ? "soft" : "d", end: t + 1.3, play: (cx, o, tt) => drumHit(cx, o, k, tt) });
+  }
+  notes.sort((x, y) => x.t - y.t);
   // an offline context renders faster than real time, so it gets everything up front, as do hosts without timers
   const offline = (typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext) ||
     (typeof webkitOfflineAudioContext !== "undefined" && c instanceof webkitOfflineAudioContext);
-  if (!offline && typeof setInterval === "function") {
-    pumpAll();
-    if (!pumpTimer && passes.size) pumpTimer = setInterval(pumpAll, 50);
-  } else { for (const [, fire] of events) fire(); passes.delete(p); } // no timers here: schedule everything now
+  if (offline || typeof setInterval !== "function") { for (const n of notes) n.play(c, live[n.ch], n.t); return start + total * stepSec; }
+  const p = { c, out, notes, i: 0, at: start, busy: false, nv: song.parts.length, live, liveOnly: !!opts.live };
+  passes.add(p);
+  pumpAll();
+  if (!pumpTimer && passes.size) pumpTimer = setInterval(pumpAll, 50);
   return start + total * stepSec;
 }
 // Stop everything playing into `out` (what play() was given, or SQ1.output's result): no more notes are scheduled,

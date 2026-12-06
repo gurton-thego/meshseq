@@ -192,17 +192,11 @@ button.primary:hover { background: var(--note); filter: brightness(1.06); }
 .panel.recipient .hint { flex: 1 1 260px; }
 .panel.recipient .glyphs { display: inline-flex; gap: 3px; color: var(--muted); }
 .panel.recipient .glyphs svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.panel.result #mainOut, .panel.result #altOut { font-size: 16px; border-color: color-mix(in srgb, var(--note) 45%, var(--line)); }
-.outtabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1.5px solid var(--line); }
-.outtabs button { border: 1.5px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; background: none; color: var(--muted);
-  min-height: 36px; padding: 6px 14px; margin-bottom: -1.5px; display: inline-flex; align-items: center; gap: 8px; }
-.outtabs button:hover { background: var(--soft); color: var(--fg); border-color: transparent; }
-.outtabs button[aria-selected="true"] { background: var(--panel); color: var(--fg); border-color: var(--line); }
-.outtabs .fit { width: 8px; height: 8px; border-radius: 50%; background: var(--rest); flex: none; }
-.outtabs .fit.ok { background: var(--ok); } .outtabs .fit.dg { background: var(--amber); } .outtabs .fit.over { background: var(--warn); }
-.outpane { display: flex; flex-direction: column; gap: 8px; }
-.outpane .msg { margin: 0; }
-#dgNote .linkish { color: inherit; font-size: inherit; }
+.panel.result #mainOut { font-size: 16px; border-color: color-mix(in srgb, var(--note) 45%, var(--line)); }
+.fitline { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 14px; font-weight: 600; }
+.fitline .fit { width: 9px; height: 9px; border-radius: 50%; background: var(--rest); flex: none; }
+.fitline.ok .fit { background: var(--ok); } .fitline.dg .fit { background: var(--amber); } .fitline.over .fit { background: var(--warn); }
+.fitline.ok { color: var(--ok); } .fitline.dg { color: var(--amber); } .fitline.over { color: var(--warn); }
 /* clear all sits by the demo picker: the editor opens with a demo in it, so starting fresh should be easy to find */
 button.accent { border-color: var(--note); color: var(--note); }
 button.accent:hover { background: var(--note); color: var(--note-ink); }
@@ -506,6 +500,12 @@ button.big .tglyph { width: 14px; height: 14px; }
 .addrow .addtrack.tidy { flex: none; border-left: 1.5px solid var(--line); }
 .addrow .addtrack:disabled { opacity: 0.45; }
 .ws-main { min-width: 0; display: flex; flex-direction: column; }
+/* the overview: the whole song in one strip, with a box for what's in view. click or drag it to move along */
+.overview { display: grid; grid-template-columns: 60px minmax(0, 1fr); flex: none; border-bottom: 1.5px solid var(--line); background: var(--panel); }
+.overview .ov-label { font: 500 11px var(--f-mono); color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.overview .ov-wrap { position: relative; height: 30px; cursor: pointer; touch-action: none; }
+#overview { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ovHead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--focus); pointer-events: none; will-change: transform; }
 .ws .roll { border: 0; border-radius: 0; }
 .ws .status { padding: 6px 12px; border-top: 1.5px solid var(--line); flex: none; }
 .ws .kp { padding: 14px; }
@@ -514,6 +514,7 @@ button.big .tglyph { width: 14px; height: 14px; }
    carry the scrollbar for left and right, which the notes follow */
 #roll { overflow-x: hidden; overflow-y: auto; }
 .rolllow { overflow-x: auto; overflow-y: hidden; flex: none; }
+.rolllow.sbover { padding-bottom: 12px; } /* room for a scrollbar drawn over the content (see overlayScrollbar) */
 .rolllow .order-label, .rolllow .orderwrap { box-shadow: inset 0 1.5px 0 var(--line); background: var(--panel); }
 .rolllow .order-label { position: sticky; z-index: 4; left: 0; font: 500 11px var(--f-mono); color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .rolllow #kit { position: sticky; z-index: 4; left: 0; background: var(--panel); }
@@ -579,8 +580,9 @@ button.big { border-radius: 14px; }
 #example { max-width: 100%; min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
 button.big { padding: 0 18px; }
 .transport .count { min-width: 0; }
-.transport .count-top { flex-wrap: nowrap; gap: 8px; align-items: center; }
+.transport .count-top { flex-wrap: nowrap; gap: 8px; align-items: baseline; } /* the number sits level with the first line beside it, which finishes its sentence */
 .count-sub { display: flex; flex-direction: column; line-height: 1.25; font-size: 11.5px; color: var(--muted); }
+.count.dg .count-of { color: var(--amber); }
 .count-sub input { min-height: 22px !important; padding: 0 6px !important; font-size: 12px !important; width: 54px !important; }
 .transport .region { gap: 3px; color: var(--muted); }
 .led.metro { padding-right: 9px; }
@@ -600,10 +602,9 @@ button.big { padding: 0 18px; }
 /* too long for a text message, but it fits a channel datagram: amber, between fits (green) and over (red) */
 .pk-count.dg b, .count.dg b { color: var(--amber); }
 .count.dg .count-bar i { background: var(--amber); }
-#dgNote { color: var(--amber); }
 /* a datagram carries the sender's name, so the room left for the song depends on it */
-.meshname { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
-.meshname input { font: 500 13px var(--f-mono); color: var(--fg); background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 4px 9px; min-height: 30px; width: 15em; max-width: 100%; }
+.sendername { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13px; color: var(--muted); }
+.sendername input { font: 500 13px var(--f-mono); color: var(--fg); background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 4px 9px; min-height: 30px; width: 15em; max-width: 100%; }
 .pk-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; }
 .pk-tabs button { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 4px 0; border: 0; border-radius: 9px; background: transparent;
   font: 500 11.5px var(--f-mono); color: var(--eq); }
@@ -720,6 +721,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 }
 </style>
 </head><body>
+
 <div class="wrap" id="app">
   <header class="top">
     <span class="wordmark"><h1><span class="logo" role="img" aria-label="meshseq"></span></h1><span class="blob" aria-hidden="true"></span></span>
@@ -782,7 +784,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <div class="count" id="count">
         <div class="count-top">
           <b id="countNum">0</b>
-          <span class="count-sub"><span id="countUnit">characters left</span><span><span id="countOf">of</span> <input id="limit" type="number" min="8" max="240" aria-label="character limit for one message"></span></span>
+          <span class="count-sub"><span id="countUnit">characters left</span><span class="count-of"><span id="countOf">of</span> <input id="limit" type="number" min="8" max="240" aria-label="character limit for one message"> <span id="countAfter"></span></span></span>
         </div>
         <div class="count-bar" aria-hidden="true"><i id="countBar"></i></div>
       </div>
@@ -850,7 +852,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <button data-icon="cut" id="selCut" class="icon-only" type="button">cut</button>
         <button data-icon="paste" id="selPaste" class="icon-only" type="button">paste</button>
         <button data-icon="trash" id="selDelete" class="icon-only" type="button">delete</button>
-        <button data-icon="dup" id="selDup" type="button" title="insert a copy of the selection right after it, pushing later notes along">duplicate</button>
+        <button data-icon="dup" id="selDup" type="button" title="copy the selection over the stretch right after it (ctrl+d)">duplicate</button>
         <button data-icon="trimStart" id="trimStart" class="icon-only" type="button" title="trim the start: remove everything before the cursor, in every track">trim start</button>
         <button data-icon="crop" id="trimCrop" class="icon-only" type="button" title="crop: keep only the selection, in every track">crop to selection</button>
         <button data-icon="trimEnd" id="trimEnd" class="icon-only" type="button" title="trim the end: remove everything after the cursor (or the selection), in every track">trim end</button>
@@ -890,6 +892,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       </aside>
       <div class="ws-main">
         <div class="voicechips" id="voiceChips" role="group" aria-label="voice to edit"></div>
+        <div class="overview" id="overviewRow"><div class="ov-label">song</div><div class="ov-wrap" id="ovWrap"><canvas id="overview" aria-label="the whole song: click or drag to move the view along it"></canvas><div id="ovHead" hidden></div></div></div>
         <div class="roll" id="roll">
           <div class="roll-inner">
             <div class="strip-label sticky">bar</div>
@@ -949,27 +952,22 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <h2 id="ioTitle">encoded sequence</h2>
       <div class="row"><button id="copyMain" class="primary" type="button">copy</button><button id="copyLink" type="button">copy link</button><button id="decode" type="button">decode</button><button id="exportMid" type="button">export .mid</button></div>
     </div>
-    <!-- the two ways a sequence travels, side by side: the same bytes as sq1: text, or raw in a channel datagram -->
-    <div class="outtabs" role="tablist" aria-label="how it's sent">
-      <button type="button" role="tab" id="tabText" aria-controls="paneText"><i class="fit" id="fitText"></i>text message</button>
-      <button type="button" role="tab" id="tabDg" aria-controls="paneDg"><i class="fit" id="fitDg"></i>channel datagram</button>
-    </div>
-    <div class="outpane" id="paneText" role="tabpanel" aria-labelledby="tabText">
-      <textarea id="mainOut" rows="3" spellcheck="false" autocomplete="off" aria-labelledby="tabText"></textarea>
-      <p class="msg" id="loadMsg">paste this into any meshcore channel, direct message or room. to listen to someone else's sequence, paste their sq1: text here and press decode.</p>
-      <p class="msg" id="dgNote" hidden></p>
-    </div>
-    <div class="outpane" id="paneDg" role="tabpanel" aria-labelledby="tabDg" hidden>
-      <textarea id="altOut" rows="3" readonly aria-labelledby="tabDg"></textarea>
-      <p class="msg muted" id="hexInfo"></p>
-      <p class="msg muted">the same bytes, sent raw with the sender's name, on channels, by clients that send sq1 as datagrams. clients that don't play sq1 never show it.</p>
-      <label class="meshname"><span>your mesh name</span><input id="meshName" type="text" maxlength="32" spellcheck="false" autocomplete="off" placeholder="12 characters assumed"></label>
-    </div>
+    <textarea id="mainOut" rows="3" spellcheck="false" autocomplete="off" aria-labelledby="ioTitle"></textarea>
+    <!-- one fact matters to whoever sends it: whether it goes from any app, or only from apps that play sq1 (which send
+         a song too long for a text message as a channel datagram). the text is what gets copied either way -->
+    <p class="fitline" id="fitLine"><i class="fit" id="fitLamp"></i><span id="fitText"></span></p>
+    <p class="msg" id="loadMsg">paste this into a meshcore channel, direct message or room. to listen to someone else's sequence, paste their sq1: text here and press decode.</p>
+    <details class="inner" id="devBox">
+      <summary id="altTitle">for developers: the datagram</summary>
+      <p class="msg muted">apps that play sq1 send these bytes raw on channels, inside the mco advanced envelope with the sender's name (see the spec). <span id="hexInfo"></span></p>
+      <div class="row" style="justify-content: space-between; margin: 6px 0"><label class="sendername" title="the name a song is sent under. the envelope carries it, so a longer name leaves fewer bytes for the song. try any name to see the effect"><span>sender name</span><input id="senderName" type="text" maxlength="32" spellcheck="false" autocomplete="off" placeholder="12 characters assumed"></label><button id="copyAlt" type="button">copy hex</button></div>
+      <textarea id="altOut" rows="3" readonly aria-labelledby="altTitle"></textarea>
+    </details>
   </section>
 
   <div class="helpbox">
   <details class="hint" id="kpHint" hidden><summary>play a key to add that note after the selected one. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>piano key</dt><dd>add that note after the selected one, at the length picked</dd><dt>rest</dt><dd>add a pause the same way</dd><dt>shorter · longer</dt><dd>change the selected note or rest</dd><dt>− · +</dt><dd>switch octaves</dd><dt>delete</dt><dd>remove the selected note; what follows moves up</dd></dl></div><div class="cmdgroup"><h3>several at once</h3><dl><dt>select, or <kbd>shift</kbd> + tap</dt><dd>pick a range of notes</dd><dt>copy · paste</dt><dd>paste goes after the selection, or replaces a range</dd><dt>delete · shorter · longer</dt><dd>act on the whole range</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>a</kbd> <kbd>w</kbd> <kbd>s</kbd> … <kbd>j</kbd></dt><dd>piano keys</dd><dt><kbd>r</kbd></dt><dd>rest</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>shorter, longer</dd><dt><kbd>z</kbd> <kbd>x</kbd></dt><dd>octave down, up</dd><dt><kbd>←</kbd> <kbd>→</kbd> · <kbd>shift</kbd></dt><dd>move · extend the range</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd> · <kbd>backspace</kbd></dt><dd>copy, cut, paste · delete</dd><dt><kbd>space</kbd></dt><dd>play from the selected note</dd></dl></div></div><p class="cmdnote">the copy is shared with the piano roll.</p></details>
-  <details class="hint" id="rollHint"><summary>click to add a note, drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>drums | keys, or <kbd>k</kbd></dt><dd>swap the drums under the notes for keys that play notes in at the cursor: <kbd>a</kbd> to <kbd>j</kbd> type them, <kbd>r</kbd> adds a rest, <kbd>[</kbd> <kbd>]</kbd> change the length, <kbd>z</kbd> <kbd>x</kbd> the octave</dd><dt>click an empty spot</dt><dd>add a note (drag across to make it longer)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add or delete</dd><dt>scroll up · down</dt><dd>reach higher or lower notes; a voice's notes stay within 29 semitones, so the rows narrow as notes go in</dd><dt>−12 −1 +1 +12</dt><dd>transpose the whole voice being edited</dd><dt>show all notes</dt><dd>see the other voices faded behind this one, for lining up chords; notes outside this voice's range show as ticks on the top or bottom edge</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>drag ▼ on the bar strip</dt><dd>start the sequence partway into the first bar, for a tune with a pickup; that bar becomes bar 0</dd><dt>voice / all tracks</dt><dd>what the selection covers: the voice being edited, or every voice and the drums</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>◀ ▶</dt><dd>move the selected notes a grid step earlier or later (shift: a bar; keys: <kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>); they trim what they land on</dd><dt>▲ ▼</dt><dd>move the selected notes a semitone (shift: an octave), in this voice or all voices</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>drums</h3><dl><dt>click or drag across cells</dt><dd>add or remove hits (a click goes full → soft → off)</dd><dt>click a drum name</dt><dd>hear that sound</dd><dt>drag across the pattern strip</dt><dd>select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶</dd><dt>all tracks</dt><dd>a selection on the bar strip takes the drums along with every voice</dd><dt>the letters</dt><dd>how the drums are stored: each different stretch is a pattern, and a repeat costs next to nothing</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate</dt><dd>insert a copy of the selection right after it, pushing what comes later along; the copy is selected, ready to duplicate again</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd><dt>level</dt><dd>turn a voice or the drums down; saved in the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>ctrl</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>move the selected notes a grid step (add <kbd>shift</kbd>: a bar)</dd><dt><kbd>alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>move the selected notes a semitone (add <kbd>shift</kbd>: an octave)</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
+  <details class="hint" id="rollHint"><summary>click to add a note, drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>drums | keys, or <kbd>k</kbd></dt><dd>swap the drums under the notes for keys that play notes in at the cursor: <kbd>a</kbd> to <kbd>j</kbd> type them, <kbd>r</kbd> adds a rest, <kbd>[</kbd> <kbd>]</kbd> change the length, <kbd>z</kbd> <kbd>x</kbd> the octave</dd><dt>click an empty spot</dt><dd>add a note (drag across to make it longer)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add or delete</dd><dt>scroll up · down</dt><dd>reach higher or lower notes; a voice's notes stay within 29 semitones, so the rows narrow as notes go in</dd><dt>−12 −1 +1 +12</dt><dd>transpose the whole voice being edited</dd><dt>show all notes</dt><dd>see the other voices faded behind this one, for lining up chords; notes outside this voice's range show as ticks on the top or bottom edge</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>drag the first ▼ on the bar strip</dt><dd>start the sequence partway into the first bar, for a tune with a pickup; that bar becomes bar 0</dd><dt>drag the last ▼</dt><dd>where the sequence ends and a loop starts over: drag it later for silence at the end (a whole bar, say, for an even loop). it stops at the last note</dd><dt>voice / all tracks</dt><dd>what the selection covers: the voice being edited, or every voice and the drums</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>◀ ▶</dt><dd>move the selected notes a grid step earlier or later (shift: a bar; keys: <kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>); they trim what they land on</dd><dt>▲ ▼</dt><dd>move the selected notes a semitone (shift: an octave), in this voice or all voices</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>drums</h3><dl><dt>click or drag across cells</dt><dd>add or remove hits (a click goes full → soft → off)</dd><dt>click a drum name</dt><dd>hear that sound</dd><dt>drag across the pattern strip</dt><dd>select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶; double-click a lettered block to select just that slot</dd><dt>all tracks</dt><dd>a selection on the bar strip takes the drums along with every voice</dd><dt>the letters</dt><dd>how the drums are stored: each different stretch is a pattern, and a repeat costs next to nothing</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate, or <kbd>ctrl</kbd> <kbd>d</kbd></dt><dd>copy the selection over the stretch right after it, replacing what was there; the copy is selected, ready to duplicate again</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd><dt>level</dt><dd>turn a voice or the drums down; saved in the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>ctrl</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>move the selected notes a grid step (add <kbd>shift</kbd>: a bar)</dd><dt><kbd>alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>move the selected notes a semitone (add <kbd>shift</kbd>: an octave)</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
   </div>
 
   <nav class="pocketbar" id="pocketBar" aria-label="transport and sections">
@@ -997,7 +995,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <tr><td>drums</td><td><code>1</code> + bitmaps</td><td>which of the 8 kit sounds are used, then one step bitmap per sound (2 bytes per bar on a 16th-note grid). kit: kick, snare, closed hat, open hat, clap, low block, high block, crash</td></tr>
         <tr><td>extensions</td><td>blocks</td><td>optional extras: each block is a type, a length and its data, and a player skips any type it doesn't know. type 1 is a drum arrangement: up to 7 more patterns, then a running order (pattern and run length in one byte per run) that loops. a player without it loops the main pattern. type 2 is more voices: a byte marking which of voices 3–10 are present, then each one laid out like voices 1 and 2. a player without it plays voices 1 and 2. type 3 is levels: one byte per voice (or the drums) turned down, 2 to 30 dB in 2 dB steps. a player without it plays everything at full level. type 4 is soft drum hits: per pattern, a bitmap of which hits play 10 dB softer. a player without it plays them full. type 5 is a pickup: one byte saying how many steps come before the first bar line, for a tune that starts partway into a bar. everything is stored from where the music starts, so it only tells editors where the bars fall. blocks can come in any order, and an extension costs nothing when it isn't used</td></tr>
       </table>
-      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, after the sender's name and a subtype byte (the envelope mco advanced uses for its formats); while it's being tested it travels as meshcore's development data type, 0xffff.</p>
+      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, after the sender's name and a format byte (an envelope laid out like the one mco advanced uses for its formats); while it's being tested it travels as meshcore's development data type, 0xffff.</p>
       <p>instrument numbers are requests, not promises: a player may use real samples, a simple synth or plain beeps, but pitches, timing and drum hits must play as written. building a client or bot? <a href="sq1-player.js" target="_blank" rel="noopener">sq1-player.js</a> is a small reference decoder and synth with no dependencies.</p>
     </div>
   </details>
@@ -1136,8 +1134,9 @@ function drumPlan(song) {
 }
 const drumLength = (song) => { const p = drumPlan(song); return p ? p.P * p.order.length : 0; };
 // the sequence is as long as its longest part: a voice (with any trailing rest) or one pass of the drum running order
+// (in the editor, also as far as the end marker, song.endAt, where it's later than that; see setEnd)
 function songLength(song) {
-  return Math.max(drumLength(song), ...song.parts.map(voiceLength));
+  return Math.max(drumLength(song), ...song.parts.map(voiceLength), song.endAt | 0);
 }
 // every drum hit in the first `total` steps, as [step, sound, soft (1) or full (0)]
 function drumEvents(song, total) {
@@ -1639,7 +1638,7 @@ function deriveDrums(x, f) {
   };
   const end = flatEnd(f);
   if (!end) return make((x.drums && x.drums.bars) || 2, [[emptyHits(), emptyHits()]], []);
-  const bar = barSteps(x), vEnd = Math.max(0, ...x.parts.map(voiceLength));
+  const bar = barSteps(x), vEnd = Math.max(0, x.endAt | 0, ...x.parts.map(voiceLength));
   const total = Math.max(vEnd, end), longest = Math.max(vEnd, Math.ceil(total / bar) * bar);
   const hs = f.hits.map((h) => new Set(h)), ss = f.soft.map((h) => new Set(h));
   let best = null;
@@ -1675,6 +1674,7 @@ function normSong(x) {
   if (x.loop !== true) delete x.loop;
   x.parts.forEach((v) => v.notes && fitBase(v));
   if (!leadOf(x)) delete x.pickup;
+  if (!(Number.isInteger(x.endAt) && x.endAt > 0 && x.endAt <= MAX_STEPS)) delete x.endAt;
   x.parts = x.parts.slice(0, MAXVOICES);
   x.active = clamp(x.active | 0, 0, x.parts.length - 1);
   x.drums.extra = Array.isArray(x.drums.extra) ? x.drums.extra.slice(0, MAXPATS - 1) : [];
@@ -1688,7 +1688,10 @@ function normSong(x) {
 }
 // the editor's song is "musical": it starts at the first bar line, with any pickup marked by song.pickup. what's
 // encoded starts where the music does (see storedOf / musicalOf in the codec)
-const encodeEd = (x) => encodeSong(storedOf(x));
+// the end marker is stored as a trailing rest in voice 1 (a rest event per whole note or part of one)
+const withEnd = (x) => !(x.endAt > Math.max(drumLength(x), ...x.parts.map(voiceLength))) ? x
+  : { ...x, parts: x.parts.map((v, k) => k ? v : { ...v, end: Math.max(v.end || 0, x.endAt) }) };
+const encodeEd = (x) => encodeSong(storedOf(withEnd(x)));
 const decodeEd = (b) => musicalOf(decodeBytes(b));
 // the start marker can't sit after a note: if one lands before it (pasted, typed in the keyboard view), the marker moves back
 function fitPickup(x) {
@@ -2128,7 +2131,7 @@ function syncRegion() {
   fill($("fromBar"), Array.from({ length: n }, (_, i) => [i + 1, name(i)]), region.from);
   fill($("toBar"), [[0, "end"], ...Array.from({ length: n - region.from + 1 }, (_, i) => [region.from + i, name(region.from + i - 1)])], region.to);
 }
-// insert a copy of the selection right after it, pushing later notes along (this voice or all voices)
+// copy the selection over the stretch right after it, replacing what was there (this voice or all voices)
 // trims follow the selection's scope, like the other selection tools. with all tracks they cut the whole song: keep
 // [a, b) of every voice and the drums, and drop the rest; what's left keeps its place in the bar (the song moves back
 // by whole bars, and if it now starts partway into a bar, that part bar becomes a pickup). with one voice, or the
@@ -2160,10 +2163,12 @@ function trimSong(a, b, what) {
         .map((n) => { const s = Math.max(n.s, a), e = Math.min(n.s + n.l, b); return { ...n, s, l: e - s }; });
       if (v.end != null) { if (v.end > b) v.end = b; if (v.end <= a) delete v.end; }
     }
+    if (song.endAt) { if (song.endAt > b) song.endAt = b; if (song.endAt <= a) delete song.endAt; }
     flatClear(f, b, MAX_STEPS + 1); flatClear(f, 0, a);
     const r = a % bar; shift = a - r;
     if (shift) {
       for (const v of song.parts) { v.notes = v.notes.map((n) => ({ ...n, s: n.s - shift })); if (v.end != null) v.end -= shift; }
+      if (song.endAt) song.endAt -= shift;
       flatShift(f, 0, -shift);
     }
     if (a > 0) keepLead(r);
@@ -2198,14 +2203,16 @@ function duplicateSel() {
   if (b + len > MAX_STEPS) { $("status").textContent = "that would make the sequence too long to edit."; return; }
   change(() => {
     for (const k of which) {
-      const v = song.parts[k];
+      const v = song.parts[k], c = b + len;
       const copy = v.notes.filter((n) => n.s >= a && n.s < b).map((n) => ({ s: n.s + len, l: Math.min(n.l, b - n.s), p: n.p }));
+      // the copy replaces what was in the stretch after the selection; a note held into it from before is cut short
       v.notes = v.notes
-        .map((n) => n.s >= b ? { ...n, s: n.s + len } : (n.s < b && n.s + n.l > b) ? { ...n, l: b - n.s } : n)
+        .filter((n) => n.s < b || n.s >= c)
+        .map((n) => (n.s < b && n.s + n.l > b) ? { ...n, l: b - n.s } : n)
         .concat(copy).sort((x, y) => x.s - y.s);
-      if (v.end && v.end > a) v.end += len;
+      if (v.end && v.end > a && v.end <= b) v.end = Math.max(v.end + len, voiceLength(v)); // trailing rests come along
     }
-    if (dr) { flatShift(f, b, len); flatPut(f, dr, b); if (!writeFlat(f)) throw new Error(TOO_MANY_PATTERNS); }
+    if (dr) { flatClear(f, b, b + len); flatPut(f, dr, b); if (!writeFlat(f)) throw new Error(TOO_MANY_PATTERNS); }
   });
   sel.anchor = b; sel.head = b + len; // the copy is selected, ready to duplicate again or move
   const after = textLength(song);
@@ -2308,11 +2315,11 @@ function syncVoices() {
 // the most a meshcore channel datagram carries that every tool will send: the firmware takes 165 (MAX_GROUP_DATA_LENGTH:
 // a 184-byte payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163
 const DATAGRAM_MAX = 163;
-// the datagram also carries the sender's name (MCO Advanced's envelope: its length, the name, a subtype byte), so the
+// the datagram also carries the sender's name (an envelope like MCO Advanced's: its length, the name, a format byte), so the
 // room for the song depends on who sends it. the editor counts the name given below the hex view, or 12 characters
 const NAME_GUESS = 12;
 function datagramRoom() {
-  const n = new TextEncoder().encode(prefs.meshName || "").length || (prefs.meshName ? 0 : NAME_GUESS);
+  const n = new TextEncoder().encode(prefs.senderName || "").length || (prefs.senderName ? 0 : NAME_GUESS);
   return DATAGRAM_MAX - (n < 128 ? 1 : 2) - n - 1;
 }
 function render() {
@@ -2329,12 +2336,14 @@ function render() {
 
   // what's left: "105 of 130 characters left", or "12 characters over the 130 limit". a sequence too long for a text
   // message that still fits a channel datagram (the raw bytes, for clients that send sq1 that way) counts bytes instead
-  const room = datagramRoom(), who = prefs.meshName ? `sent by "${prefs.meshName}"` : `with a ${NAME_GUESS}-character sender name`;
+  const room = datagramRoom(), who = prefs.senderName ? `sent by "${prefs.senderName}"` : `with a ${NAME_GUESS}-character sender name`;
   const used = textLen, over = used > limit, dg = over && total <= room, state3 = dg ? "dg" : over ? "over" : "ok";
   $("count").className = "count " + state3;
   $("countNum").textContent = dg ? room - total : over ? used - limit : limit - used;
-  $("countOf").textContent = dg ? "over text limit" : "of";
-  $("countUnit").textContent = dg ? `of ${room} datagram bytes left` : over ? "characters over" : "characters left";
+  // the number and the first line make one phrase ("105 characters left"); the second line, with the limit, says of what
+  $("countUnit").textContent = dg ? "datagram bytes left" : over ? "characters over" : "characters left";
+  $("countOf").textContent = dg ? "⚠ over the" : over ? "the" : "of";
+  $("countAfter").textContent = dg ? "text limit" : over ? "limit" : "";
   $("countBar").style.width = `${Math.min(100, (dg ? total / room : used / limit) * 100).toFixed(1)}%`;
   $("count").title = dg ? `${used - limit} characters too long for a text message, but its ${total} bytes fit a channel datagram ${who} (room for ${room}): for clients that send sq1 that way`
     : over ? `too long for a text message, and at ${total} bytes too long for a channel datagram ${who} (${room}) as well`
@@ -2342,13 +2351,11 @@ function render() {
   $("pkCount").className = "pk-count " + state3; $("pkCountNum").textContent = $("countNum").textContent;
   $("pkCountUnit").textContent = dg ? "dg" : over ? "over" : "left";
   $("pkCount").title = $("count").title;
-  $("dgNote").hidden = !dg;
-  if (dg) $("dgNote").innerHTML = `this is ${used - limit} characters too long for a text message, but fits a <button type="button" class="linkish" data-go="dg">channel datagram</button>: ${total} of ${room} bytes. to send it as text, trim it to ${limit} characters.`;
-  // each tab's lamp: green fits, red doesn't; the text tab goes amber when only the datagram fits
-  $("fitText").className = "fit " + (over ? (dg ? "dg" : "over") : "ok");
-  $("fitDg").className = "fit " + (total <= room ? "ok" : "over");
-  $("tabText").title = over ? `${used - limit} characters over the ${limit}-character limit` : `${used} of ${limit} characters`;
-  $("tabDg").title = total <= room ? `${total} of ${room} bytes ${who}` : `${total - room} bytes over a datagram ${who}`;
+  // what the sender needs to know: where it can go. the text box always holds what to copy
+  $("fitLine").className = "fitline " + state3;
+  $("fitText").textContent = !over ? "fits a text message: sends from any meshcore app."
+    : dg ? `${used - limit} characters too long for a text message: apps that play sq1 can still send it (as a datagram, ${total} of ${room} bytes); other apps can't.`
+    : `too long for any message: ${used - limit} characters over a text message, and ${total - room} bytes over a datagram.`;
 
   // outputs
   if (!drag) {
@@ -2445,6 +2452,65 @@ function drawRoll() {
   if (!lastRoll) return;
   if (!kpView()) { drawStrip(lastRoll.steps); drawGrid(...lastRoll.grid); drawLane(...lastRoll.lane); }
   drawKit(); drawOrder(lastRoll.steps); drawDrumTL(lastRoll.steps);
+  overlayScrollbar(); drawOverview();
+}
+// the overview: every voice and the drums across the whole timeline, squeezed to fit, with the stretch in view boxed
+function ovScale() { const w = $("ovWrap").clientWidth; return { w, k: w / Math.max(1, lastRoll.steps * CW) }; }
+function drawOverview() {
+  const row = $("overviewRow"), app = $("app"), kp = kpView() && !(app.classList.contains("pocket") && app.dataset.tab === "drums"); if (row.hidden !== kp) row.hidden = kp;
+  const wrap = $("ovWrap"); if (!lastRoll || !wrap.offsetParent) return;
+  const { w, k } = ovScale(), H = 30, steps = lastRoll.steps, sk = k * CW; // sk: overview pixels per grid step
+  const g = sizeCanvas($("overview"), w, H);
+  g.fillStyle = tok("--panel"); g.fillRect(0, 0, w, H);
+  const vs = viewSong(), len = songLength(vs), lead = leadOf(song), bar = barSteps(song);
+  // bar lines, as many as stay a few pixels apart
+  let every = 1; while (every * bar * sk < 5) every *= 2;
+  g.fillStyle = tok("--grid-strong"); g.globalAlpha = 0.6;
+  for (let st = lead ? lead : 0, i = 0; st < steps; st += bar, i++) if (i % every === 0) g.fillRect(Math.round(st * sk), 0, 1, H);
+  g.globalAlpha = 1;
+  // a row per voice, then one for the drums
+  const rows = vs.parts.length + 1, rh = Math.max(1.5, Math.min(6, (H - 6) / rows)), top = (H - rows * rh) / 2;
+  vs.parts.forEach((v, j) => {
+    g.fillStyle = voiceColor(j); g.globalAlpha = j === song.active ? 1 : 0.75;
+    for (const n of v.notes) g.fillRect(n.s * sk, top + j * rh, Math.max(1, n.l * sk - 0.5), rh - 0.5);
+  });
+  g.globalAlpha = 0.8; g.fillStyle = tok("--muted");
+  for (const [st] of drumEvents(vs, len)) g.fillRect(st * sk, top + (rows - 1) * rh, Math.max(1, sk), rh - 0.5);
+  g.globalAlpha = 1;
+  // before the start and after the end, dimmed
+  g.fillStyle = tok("--bg"); g.globalAlpha = 0.55;
+  if (lead) g.fillRect(0, 0, lead * sk, H);
+  g.fillRect(len * sk, 0, w - len * sk, H); g.globalAlpha = 1;
+  const [a, b] = selRange();
+  if (b > a) { g.fillStyle = tok("--focus"); g.globalAlpha = 0.25; g.fillRect(a * sk, 0, (b - a) * sk, H); g.globalAlpha = 1; }
+  // what's in view
+  const { x0, vw } = rollWindow(steps * CW), bx = x0 * k, bw = Math.max(6, vw * k);
+  g.strokeStyle = tok("--focus"); g.lineWidth = 1.5; g.fillStyle = tok("--focus"); g.globalAlpha = 0.1;
+  roundRect(g, bx + 0.75, 0.75, Math.min(bw, w - bx) - 1.5, H - 1.5, 4); g.fill(); g.globalAlpha = 1; g.stroke();
+}
+let ovDrag = null;
+$("ovWrap").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !lastRoll) return;
+  e.preventDefault(); $("ovWrap").setPointerCapture(e.pointerId);
+  const { k } = ovScale(), r = $("ovWrap").getBoundingClientRect(), px = e.clientX - r.left, { x0, vw } = rollWindow(lastRoll.steps * CW);
+  // grabbing the box keeps hold where it was grabbed; anywhere else centres the view there
+  const inBox = px >= x0 * k && px <= (x0 + vw) * k;
+  ovDrag = { grab: inBox ? px / k - x0 : vw / 2 };
+  setScrollX(px / k - ovDrag.grab);
+});
+$("ovWrap").addEventListener("pointermove", (e) => {
+  if (!ovDrag) return;
+  const { k } = ovScale(), r = $("ovWrap").getBoundingClientRect();
+  setScrollX((e.clientX - r.left) / k - ovDrag.grab);
+});
+const endOv = () => { ovDrag = null; };
+$("ovWrap").addEventListener("pointerup", endOv);
+$("ovWrap").addEventListener("pointercancel", endOv);
+// some browsers (firefox and floorp on linux and macos, phones) draw the scrollbar over the content instead of
+// beside it, which hid the crash row. the drums pane then gets room underneath for it
+function overlayScrollbar() {
+  const el = $("rollLow"), over = el.scrollWidth > el.clientWidth && el.offsetHeight - el.clientHeight - el.clientTop * 2 <= 0;
+  if (el.classList.contains("sbover") !== over) el.classList.toggle("sbover", over);
 }
 
 // ---------------------------------------------------------------- selection strip
@@ -2496,6 +2562,11 @@ function drawStrip(steps) {
   if (lead) { g.fillStyle = tok("--bg"); g.globalAlpha = 0.6; g.fillRect(0, 0, lead * CW, STRIP_H); g.globalAlpha = 1; }
   g.fillStyle = tok("--note"); g.beginPath(); g.moveTo(mx - 6, 2); g.lineTo(mx + 6, 2); g.lineTo(mx, 12); g.closePath(); g.fill();
   g.fillRect(lead * CW - (lead ? 1 : 0), 2, 2, STRIP_H - 2);
+  // the end marker: where the sequence ends (and a loop goes back to the start). drag it later for silence at the end
+  const end = markerDrag && markerDrag.end != null ? markerDrag.at : songLength(viewSong()), ex = end * CW;
+  g.fillStyle = tok("--bg"); g.globalAlpha = 0.6; g.fillRect(ex, 0, Math.max(0, W - ex), STRIP_H); g.globalAlpha = 1;
+  g.fillStyle = tok("--note"); g.beginPath(); g.moveTo(ex - 6, 2); g.lineTo(ex + 6, 2); g.lineTo(ex, 12); g.closePath(); g.fill();
+  g.fillRect(ex - 1, 2, 2, STRIP_H - 2);
 }
 // the transpose label and buttons follow the selection, so this runs whenever the selection moves, not just on a full redraw
 function syncTranspose() {
@@ -2560,7 +2631,29 @@ const stripStep = (e) => {
 };
 // the start marker: dragging it within the first bar sets a pickup. it stops at the first note (notes never move)
 let markerDrag = null;
-const nearMarker = (e) => { const c = $("strip"), r = c.getBoundingClientRect(), x = e.clientX - r.left + (parseFloat(c.style.left) || 0); return Math.abs(x - Math.max(6, leadOf(song) * CW)) <= 9; };
+const stripX = (e) => { const c = $("strip"), r = c.getBoundingClientRect(); return e.clientX - r.left + (parseFloat(c.style.left) || 0); };
+const nearMarker = (e) => Math.abs(stripX(e) - Math.max(6, leadOf(song) * CW)) <= 9;
+const nearEnd = (e) => Math.abs(stripX(e) - songLength(viewSong()) * CW) <= 9;
+// the end marker. the sequence is as long as its longest part; the marker can make it longer, with silence at the
+// end (stored as a trailing rest in voice 1, and silent drum slots), but never cut a note or a drum hit off: it stops
+// at the end of what's written. song.endAt, editor only
+function naturalEnd() {
+  const y = { ...song, parts: song.parts.map(({ end, ...v }) => v) }; delete y.endAt;
+  const d = deriveDrums(y, drumFlat(song));
+  return songLength(d ? { ...y, drums: d } : y);
+}
+function setEnd(st) {
+  const nat = naturalEnd(), e = clamp(st, nat, MAX_STEPS), f = drumFlat(song);
+  for (const v of song.parts) delete v.end; // the marker owns the trailing silence now (the keyboard view's rests included)
+  if (e > nat) song.endAt = e; else delete song.endAt;
+  writeFlat(f); // the drums get silent slots as far as the new end, or lose them
+}
+function endNote() {
+  const len = songLength(song), bar = barSteps(song), lead = leadOf(song), spare = ((len - lead) % bar + bar) % bar;
+  const nat = naturalEnd(), quiet = len - nat;
+  const extra = quiet > 0 ? ` with ${quiet} steps of silence after the last note${song.endAt && len > song.endAt ? ` (the drums run in whole ${patSteps(song) === bar ? "bars" : "slots"}, so it reaches the next one)` : ""},` : "";
+  return `the sequence ends at ${posName(len)},${extra} ${spare ? `${bar - spare} steps short of a whole bar (looping, the next pass comes in early)` : "on a bar line, so it loops evenly"}.`;
+}
 function setLead(st) {
   const bar = barSteps(song); let first = Infinity;
   for (const v of song.parts) for (const n of v.notes) first = Math.min(first, n.s);
@@ -2580,6 +2673,7 @@ function pickupNote() {
 $("strip").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   e.preventDefault(); $("strip").setPointerCapture(e.pointerId);
+  if (nearEnd(e) && !(leadOf(song) === 0 && songLength(viewSong()) === 0)) { markerDrag = { prev: snapshot(), end: songLength(song), at: songLength(song), min: naturalEnd() }; return; }
   if (nearMarker(e)) { markerDrag = { prev: snapshot(), lead: leadOf(song) }; return; }
   const st = stripStep(e);
   selTarget = "notes";
@@ -2587,10 +2681,16 @@ $("strip").addEventListener("pointerdown", (e) => {
   stripDrag = true; drawRoll(); syncSelBar();
 });
 $("strip").addEventListener("pointermove", (e) => {
+  if (markerDrag && markerDrag.end != null) { const at = clamp(stripStep(e), markerDrag.min, MAX_STEPS); if (at !== markerDrag.at) { markerDrag.at = at; drawStrip(lastRoll.steps); say(`end at ${posName(at)}${at > markerDrag.min ? `: ${at - markerDrag.min} steps of silence after the last note` : ""}.`); } return; }
   if (markerDrag) { const before = leadOf(song); setLead(stripStep(e)); if (leadOf(song) !== before) render(); return; }
-  if (!stripDrag) { $("strip").style.cursor = nearMarker(e) ? "ew-resize" : ""; return; } const st = stripStep(e); if (st !== sel.head) { sel.head = st; drawRoll(); syncSelBar(); } });
+  if (!stripDrag) { $("strip").style.cursor = nearMarker(e) || nearEnd(e) ? "ew-resize" : ""; return; } const st = stripStep(e); if (st !== sel.head) { sel.head = st; drawRoll(); syncSelBar(); } });
 const endStrip = () => {
   stripDrag = null;
+  if (markerDrag && markerDrag.end != null) {
+    const m = markerDrag; markerDrag = null;
+    if (m.at !== m.end) { setEnd(m.at); if (snapshot() !== m.prev) pushUndo(m.prev); say(endNote()); }
+    render(); return;
+  }
   if (markerDrag) { if (leadOf(song) !== markerDrag.lead) { pushUndo(markerDrag.prev); render(); say(pickupNote()); } markerDrag = null; }
 };
 $("strip").addEventListener("pointerup", endStrip);
@@ -2794,54 +2894,56 @@ const slotPat = (i) => { const o = song.drums.order; return i < o.length ? o[i] 
 // name · time · grid, the grid one of 1/16, 1/8, 1/8t (eighth-note triplets) or 1/16t
 const RHYTHM_TEXT = `
 rock · 4/4 · 1/16
-kick   x.......x.x..... x.......x.x.....
+kick   x.....x.x....... x.....x.x.......
 snare  ....x.......x... ....x.......x...
 c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
 fill
-kick   x.......x.......
+kick   x.....x.x.......
 snare  ....x...........
-c.hat  x.x.x.x.........
-hi.blk ........x.x.....
+c.hat  x.x.x.x.x.......
 lo.blk ............x.x.
+hi.blk ........x.x.....
 
 16 beat · 4/4 · 1/16
 kick   x.....x...x..... x.....x...x...x.
 snare  ....x.......x... ....x.......x...
 c.hat  xoxoxoxoxoxoxoxo xoxoxoxoxoxoxoxo
 fill
-kick   x.....x.........
+kick   x.....x...x.....
 snare  ....x.....o.xoxx
 c.hat  xoxoxoxoxo......
 
 disco · 4/4 · 1/16
 kick   x...x...x...x... x...x...x...x...
-clap   ....x.......x... ....x.......x...
 c.hat  x...x...x...x... x...x...x...x...
 o.hat  ..x...x...x...x. ..x...x...x...x.
+clap   ....x.......x... ....x.......x...
 fill
-kick   x...x...x...x...
-clap   ....x.......x.xx
+kick   x...x...x...x.x.
 c.hat  x...x...x...x...
-o.hat  ..x...x...x.....
+o.hat  ..x...x...x...x.
+clap   ....x.....x.x...
 
 funk · 4/4 · 1/16
 kick   x..x..x...x..x.. x..x..x...x.....
 snare  ....x..o.o..x..o ....x..o.o..x.o.
 c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
 fill
-kick   x..x..x.........
+kick   x..x..x...x.....
 snare  ....x..o.oxxo.xx
 c.hat  x.x.x.x.x.......
 
 ballad · 4/4 · 1/16
 kick   x.........x..... x.........x.....
-hi.blk ........x....... ........x.......
 c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+hi.blk ........x....... ........x.......
 fill
 kick   x.........x.....
-hi.blk ........x.......
 snare  ............o.xx
 c.hat  x.x.x.x.x.x.....
+o.hat  ............x...
+lo.blk ............x.x.
+hi.blk ........x.......
 
 country · 4/4 · 1/16
 kick   x.......x....... x.......x.......
@@ -2858,79 +2960,114 @@ snare  x..ox.x.x..ox.x. x..ox.x.x..oxxxx
 fill
 kick   x.......x.......
 snare  x.oox.oox.ooxxxx
+crash  ........x...x...
 
 reggae · 4/4 · 1/16
-kick   ........x....... ........x.......
-hi.blk ........x....... ........x.......
-c.hat  ..x...x...x...x. ..x...x...x...x.
+kick   ....x.......x... ....x.......x...
+c.hat  ooxoooxoooxoooxo ooxoooxoooxoooxo
+hi.blk ....x.......x... ....x.......x...
 fill
-kick   ........x.......
-hi.blk ........x.......
-snare  ............x.xx
-c.hat  ..x...x...x.....
+kick   ....x.......x..x
+c.hat  ooxoooxoooxoooxo
+hi.blk ....x.......x...
+crash  ............o...
 
 bossa nova · 4/4 · 1/16
 kick   x..xx..xx..xx..x x..xx..xx..xx..x
-hi.blk x..x..x...x..x.. ..x..x..x..x....
-c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+c.hat  xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx
+hi.blk x..x..x...x..x.. x..x..x...x..x..
+crash  o.....o......o.. o.....o......o..
+fill
+kick   x..xx..xx..xx..x
+c.hat  xxxxxxxxxxxxxxxx
+hi.blk x.x..x..x.x..x..
+crash  o...............
 
 samba · 4/4 · 1/16
 kick   x..xx..xx..xx..x x..xx..xx..xx..x
-c.hat  xoxoxoxoxoxoxoxo xoxoxoxoxoxoxoxo
-hi.blk x.x..x.x..x.x... x.x..x.x..x.x...
-lo.blk ....x.......x... ....x.......x...
+snare  xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx
+lo.blk x.x.xx.x.x.xxxx. x.x.xx.x.x.xxxx.
+hi.blk x.x....x.x.x.... x.x....x.x.x....
+crash  .......x....x... .......x....x...
 fill
 kick   x..xx..xx..xx..x
-snare  ........x.x.xxxx
-c.hat  xoxoxoxo........
+snare  xxxxxxxxxxxxxxxx
+lo.blk x......x.x....x.
+hi.blk ...xx......xx...
+crash  .......x....x...
 
 rhumba · 4/4 · 1/16
-kick   x..x....x..x.... x..x....x..x....
-hi.blk x..x..x......... ....x...x.......
-lo.blk ......x.......x. ......x.......x.
-c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+kick   x...x.x.x...x.x. x...x.x.x...x.x.
+snare  x..x..x...x.x... x..x..x...x.x...
+c.hat  xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx
+lo.blk x..x..x.x..x..x. x..x..x.x..x..x.
+hi.blk .xx.xx.x.xx.xx.x .xx.xx.x.xx.xx.x
+fill
+kick   x...x.x.x..xxx.x
+snare  x..x..x...x.x...
+c.hat  xxxxxxxxxxxxxxxx
+lo.blk x..x..x.x..x..x.
+hi.blk .xx.xx.x.xx.xx.x
 
 beguine · 4/4 · 1/16
-kick   x.....x.x....... x.....x.x.......
-hi.blk ..x.....x.x.x... ..x.....x.x.x...
-lo.blk ....x.......x... ....x.......x...
-c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+kick   x...x.x.x...x.x. x...x.x.x...x.x.
+c.hat  xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx
+lo.blk x...x.x.x...x.x. x...x.x.x...x.x.
+hi.blk .x.x.x.x.x.x.x.x .x.x.x.x.x.x.x.x
+crash  .o.......o...... .o.......o......
+fill
+kick   x...x.x.x...x.x.
+c.hat  xxxxxxxxxxxx....
+lo.blk x...x.x.x...x.x.
+hi.blk .x.x.x.x.x.x.x.x
+crash  .o.......o......
 
 cha-cha · 4/4 · 1/16
-kick   x.......x....... x.......x.......
-hi.blk x...x...x...x... x...x...x...x...
-lo.blk ............x.x. ............x.x.
-c.hat  ..x...x...x...x. ..x...x...x...x.
+kick   x.xx...x..xx.... x.xx...x..xx....
+c.hat  xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx
+lo.blk ......xx......xx ......xx......xx
+hi.blk x.xxx.x.x.xxx.x. x.xxx.x.x.xxx.x.
+crash  ..o...o...o...o. ..o...o...o...o.
+fill
+kick   x.xx...x..xx....
+c.hat  xxxxxxxxxxxxxxxx
+lo.blk ......xx...xxxxx
+hi.blk x.xxx.x.x.x.....
+crash  ..o...o...o...o.
 
 tango · 4/4 · 1/16
-kick   x...x...x...x... x...x...x..xx...
-snare  ............x... ...........xx...
-lo.blk x..xx.x.x..xx.x. x..xx.x.x..xx.x.
+kick   x...x...x...x.x. x...x...x...x.x.
+clap   x..xx.x.x..xx.x. x..xx.x.x..xx.x.
+crash  ..............x. ..............x.
+fill
+kick   x...x...x...xxxx
+clap   x..xx.x.x..xx.x.
+crash  ..............x.
 
 shuffle · 4/4 · 1/8t
 kick   x.....x..... x.....x.....
 snare  ...x.....x.. ...x.....x..
 c.hat  x.xx.xx.xx.x x.xx.xx.xx.x
 fill
-kick   x.....x.....
-snare  ...x.....xxx
+kick   x.....x.x.x.
+snare  ...x.....x.x
 c.hat  x.xx.xx.....
 
 swing · 4/4 · 1/8t
-kick   o..o..o..o.. o..o..o..o..
-snare  ...o.....o.. ...o.....o..
+kick   x..x..x..x.. x..x..x..x..
+snare  ...x.....x.. ...x.....x..
 c.hat  x..x.xx..x.x x..x.xx..x.x
 fill
-kick   o..o..o..o..
-snare  ...o..o.ox.x
+kick   x..x..x..x..
+snare  ...x..x.xx.x
 c.hat  x..x.xx.....
 
 slow rock · 4/4 · 1/8t
-kick   x.....x..x.. x.....x..x..
+kick   x.....x..... x.....x.....
 snare  ...x.....x.. ...x.....x..
 c.hat  xooxooxooxoo xooxooxooxoo
 fill
-kick   x.....x.....
+kick   x.....xxx...
 snare  ...x.....xxx
 c.hat  xooxooxoo...
 
@@ -2939,27 +3076,36 @@ kick   x........... x...........
 snare  ....o...o... ....o...o...
 c.hat  ....x...x... ....x...x...
 fill
-kick   x...........
-snare  ....o...x.xx
+kick   x.........o.
+snare  ....o...o...
+c.hat  ....x...x...
 
 jazz waltz · 3/4 · 1/8t
-kick   o........ o........
-snare  ...o..... ......o..
+kick   x........ x........
+snare  ...o..... ...o.....
 c.hat  x..x.xx.. x..x.xx..
+fill
+kick   x........
+snare  ......x.o
+c.hat  x..x.xx..
 
 6/8 ballad · 6/8 · 1/16
-kick   x........... x.....x.....
+kick   x........... x...........
 snare  ......x..... ......x.....
 c.hat  x.x.x.x.x.x. x.x.x.x.x.x.
 fill
-kick   x...........
-snare  ......x.xxxx
+kick   x.........x.
+snare  ......x.xxox
 c.hat  x.x.x.......
 
 polka · 2/4 · 1/16
 kick   x....... x.......
-snare  ....x... ....x...
+snare  o.o.x.o. o.o.x.o.
 c.hat  ..x...x. ..x...x.
+fill
+kick   x...x.x.
+snare  o.o.x.o.
+c.hat  ..x...x.
 `;
 const RHYTHM_KEYS = ["kick", "snare", "c.hat", "o.hat", "clap", "lo.blk", "hi.blk", "crash"];
 const RHYTHM_GRIDS = { "1/16": 4, "1/8": 2, "1/8t": 3, "1/16t": 6, "1/32": 8 };
@@ -2985,8 +3131,8 @@ function parseRhythms(t) {
   }
   return out;
 }
-// the rhythm menu stays hidden until the patterns are finished; true shows it
-const RHYTHMS_ON = false;
+// the rhythm menu; false hides it
+const RHYTHMS_ON = true;
 const RHYTHMS = parseRhythms(RHYTHM_TEXT);
 const GRID_NAMES = { 2: "1/8", 3: "1/8 triplet", 4: "1/16", 6: "1/16 triplet", 8: "1/32", 12: "1/32 triplet" };
 // a song with no notes yet takes the rhythm's grid and time; one with notes keeps its own, so the rhythm has to fit it
@@ -3177,11 +3323,20 @@ $("kit").addEventListener("pointerdown", (e) => {
   if (k >= 0 && k < 8) previewDrum(k);
 });
 // the pattern strip doubles as the drums' selection strip
-let orderDrag = false;
+let orderDrag = false, orderTap = null;
 const orderStep = (e) => { const r = $("orderWrap").getBoundingClientRect(); return clamp(Math.round((e.clientX - r.left) / CW), 0, MAX_STEPS); };
+const orderSlot = (e) => { const r = $("orderWrap").getBoundingClientRect(); return Math.floor((e.clientX - r.left) / CW / patSteps(song)); };
 $("order").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   e.preventDefault(); $("order").setPointerCapture(e.pointerId);
+  // a double click (or double tap) on a lettered block selects that slot, ready to copy, duplicate or clear
+  const i = orderSlot(e), now = performance.now(), P = patSteps(song);
+  if (!e.shiftKey && orderTap && orderTap.i === i && now - orderTap.t < 400 && slotPat(i) >= 0) {
+    orderTap = null; selTarget = "drums"; sel.anchor = i * P; sel.head = (i + 1) * P; orderDrag = false;
+    say(`selected slot ${i + 1}, pattern ${LETTERS[slotPat(i)]} (${posName(i * P)}–${posName((i + 1) * P)}).`);
+    selChanged(); return;
+  }
+  orderTap = { i, t: now };
   const st = orderStep(e);
   selTarget = "drums";
   if (e.shiftKey) sel.head = st; else sel.anchor = sel.head = st;
@@ -3190,7 +3345,7 @@ $("order").addEventListener("pointerdown", (e) => {
 $("order").addEventListener("pointermove", (e) => {
   if (!orderDrag) {
     const i = Math.floor(orderStep(e) / patSteps(song)), j = slotPat(i);
-    if (j >= 0) say(`slot ${i + 1}: pattern ${LETTERS[j]}${song.drums.order.indexOf(j) < i ? ` again (as in slot ${song.drums.order.indexOf(j) + 1})` : ""}. drag across this strip to select a stretch of the drums.`);
+    if (j >= 0) say(`slot ${i + 1}: pattern ${LETTERS[j]}${song.drums.order.indexOf(j) < i ? ` again (as in slot ${song.drums.order.indexOf(j) + 1})` : ""}. drag across this strip to select a stretch of the drums, or double-click a block to select it.`);
     return;
   }
   const st = orderStep(e); if (st !== sel.head) { sel.head = st; drawRoll(); syncSelBar(); }
@@ -3299,7 +3454,16 @@ $("keys").addEventListener("pointerdown", (e) => {
 });
 
 // ---------------------------------------------------------------- audio
+// iOS can hand a page back from the lock screen or another app with an audio context that runs but makes no sound;
+// only a new one sounds again. so a context that sat idle while the page was hidden is replaced at the next play
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden) hiddenAt = Date.now(); });
 function ctx() {
+  if (audio && hiddenAt && !playing && !document.hidden) {
+    const stale = Date.now() - hiddenAt > 5000 || audio.state === "interrupted";
+    hiddenAt = 0;
+    if (stale) { try { audio.close(); } catch {} audio = null; }
+  }
   if (!audio) {
     // iOS: mark this page as music playback so the ring/silent switch doesn't mute it (Safari 16.4+)
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
@@ -3495,7 +3659,8 @@ function noiseBuffer(c) {
 }
 const WAVES = new WeakMap();
 function periodicWave(c, harm) {
-  let byCtx = WAVES.get(c); if (!byCtx) WAVES.set(c, byCtx = new Map());
+  const cx = c; // one wave per note: a wave shared across notes keeps finished notes alive in some browsers
+  let byCtx = WAVES.get(cx); if (!byCtx) WAVES.set(cx, byCtx = new Map());
   const key = harm.join(",");
   if (!byCtx.has(key)) {
     const real = new Float32Array(harm.length + 1), imag = new Float32Array(harm.length + 1);
@@ -3520,7 +3685,27 @@ const VOICE_PHASE = [0, .5, .25, .75, .125, .625, .375, .875, .0625, .5625];
 const voicePhase = (k) => VOICE_PHASE[k] || 0;
 // which brightness envelopes become a fade between two filters (see voiceNote): quick ones on an unresonant filter
 const FADE_SWEEP = (R) => (R.ft ?? .2) < 0.4 && (R.q ?? (R.bp ? 1 : 0.7)) <= 1 && R.fe > 0;
-function voiceNote(c, out, prog, p, t0, dur, level = 1, phase = 0) {
+// every node a note or drum hit makes is noted, and all of them are disconnected once its sources have stopped. left
+// connected, a finished note stays in the audio graph until the browser gets round to collecting it, so a long or busy
+// song piles up hundreds of dead notes that the audio thread still visits on every block: unnoticed on a desktop, a
+// stutter later in the song on a phone
+function tracked(c0) {
+  const made = [];
+  const c = new Proxy(c0, { get(t, k) {
+    if (k === "raw") return t;
+    const v = t[k]; if (typeof v !== "function") return v;
+    return typeof k === "string" && /^create(?!PeriodicWave|Buffer$)/.test(k) ? (...a) => { const n = v.apply(t, a); made.push(n); return n; } : v.bind(t);
+  } });
+  const seal = () => {
+    const src = made.filter((n) => "onended" in n);
+    let left = src.length;
+    const done = () => { if (--left > 0) return; for (const n of made) try { n.disconnect(); } catch { /* already */ } };
+    for (const s of src) s.addEventListener("ended", done);
+  };
+  return { c, seal };
+}
+function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0) {
+  const { c, seal } = tracked(c0);
   const R = INSTRUMENTS[prog] || INSTRUMENTS[81];
   const freq = 440 * Math.pow(2, (p - 69) / 12);
   const g = level * INSTRUMENT_LEVEL[prog];
@@ -3629,6 +3814,7 @@ function voiceNote(c, out, prog, p, t0, dur, level = 1, phase = 0) {
     ng.gain.setTargetAtTime(0, end, r / 3);
     n.connect(f); f.connect(ng); ng.connect(head); n.start(t0); n.stop(stopAt);
   }
+  seal();
 }
 
 const MASTER = 1.4;
@@ -3728,22 +3914,25 @@ function noiseSrc(c) {
   const n = c.createBufferSource(); n.buffer = noiseBuf; n.loop = true; return n;
 }
 function envGain(c, out, t, peak, decay, attack = 0.001) {
-  const g = c.createGain();
+  // every starting value is set outright as well as at t: a hit that starts partway through one of the audio
+  // engine's 128-sample blocks can otherwise run at the default (a gain of 1, 440 Hz) until that block ends
+  const g = c.createGain(); g.gain.value = 0.0001;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   g.connect(out); return g;
 }
 function filt(c, type, freq, q) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; return f; }
-function drumHit(c, out, k, t) {
+function drumHit(c0, out, k, t) {
+  const { c, seal } = tracked(c0);
   const run = (node, d) => { node.start(t); node.stop(t + d + 0.05); };
   if (k === 0) { // kick: a falling sine thump
-    const o = c.createOscillator(); o.type = "sine";
+    const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 150;
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     o.connect(envGain(c, out, t, 0.9, 0.3)); run(o, 0.31);
   } else if (k === 1) { // snare: noise burst plus a short tone
     const n = noiseSrc(c), f = filt(c, "highpass", 1200); n.connect(f); f.connect(envGain(c, out, t, 0.42, 0.16)); run(n, 0.17);
-    const o = c.createOscillator(); o.type = "triangle";
+    const o = c.createOscillator(); o.type = "triangle"; o.frequency.value = 220;
     o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.05);
     o.connect(envGain(c, out, t, 0.32, 0.07)); run(o, 0.08);
   } else if (k === 2 || k === 3) { // hats: bright noise, short or long
@@ -3751,18 +3940,19 @@ function drumHit(c, out, k, t) {
     n.connect(f); f.connect(envGain(c, out, t, 0.26, d)); run(n, d);
   } else if (k === 4) { // clap: three quick bursts and a tail
     const n = noiseSrc(c), f = filt(c, "bandpass", 1400, 1.2), g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
+    g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);
     for (const dt of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.06, t + dt + 0.009); }
     g.gain.setValueAtTime(0.4, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     n.connect(f); f.connect(g); g.connect(out); run(n, 0.21);
   } else if (k === 5 || k === 6) { // blocks: short synthetic blips, a fifth apart, for woodblock, rim, clave or cowbell parts (GM 77 and 76 in a .mid)
     const fr = k === 5 ? 392 : 587, o = c.createOscillator(), f = filt(c, "bandpass", fr * 1.5, 1.4);
-    o.type = "square"; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
+    o.type = "square"; o.frequency.value = fr * 1.06; o.frequency.setValueAtTime(fr * 1.06, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.012);
     o.connect(f); f.connect(envGain(c, out, t, 0.55, 0.07)); run(o, 0.08);
   } else { // crash: long washy noise
     const n = noiseSrc(c), f = filt(c, "highpass", 4500);
     n.connect(f); f.connect(envGain(c, out, t, 0.28, 1.1, 0.003)); run(n, 1.1);
   }
+  seal();
 }
 function previewDrum(k, soft = false) {
   if (playing) return;
@@ -3831,6 +4021,7 @@ function clickAt(c, out, t, accent) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.14, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
   o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.06);
+  o.onended = () => { o.disconnect(); g.disconnect(); }; // let finished clicks leave the audio graph
 }
 // light a channel's dot in the mixer when its note actually sounds (notes are scheduled ahead, so this waits until then)
 const litTimers = {};
@@ -3865,30 +4056,87 @@ function schedulePass(start, from = 0) {
   const drumGain = c.createGain(); drumGain.gain.value = audible("d") ? drumLevel : 0; drumGain.connect(g);
   const clickGain = c.createGain(); clickGain.gain.value = $("metro").checked ? 1 : 0; clickGain.connect(g);
   const stepSec = 60 / dec.bpm / dec.spq, P = patSteps(dec);
-  // the notes are handed to the audio engine a little ahead of time (see pump), not all at once: a long
-  // sequence would otherwise leave thousands of waiting nodes in the audio graph, which phones can't keep up with
-  const events = [];
+  // notes and drum hits are rendered ahead of time, a second at a time, in an offline context (see renderAhead), and
+  // played back as finished audio: one stem per voice plus one for the drums, so mute, solo and levels still act at
+  // once. the audio thread then only plays buffers back, which a phone keeps up with however busy the song is;
+  // synthesized live, a dense song can ask more of a phone's audio thread than it has, and it hiccups.
+  // the metronome and the mixer lights stay live: they're cheap, and the lights only need a timer
+  const events = [], notes = [], nv = dec.parts.length;
   dec.parts.forEach((v, k) => { for (const n of v.notes) if (n.s >= a && n.s < b) {
-    const t = start + (n.s - a) * stepSec, d = Math.min(n.l, b - n.s) * stepSec;
-    events.push([t, () => { voiceNote(c, voiceGains[k], v.voice, n.p, t, d, 1, voicePhase(k)); if (lights) cueLight(run, t, k, d); }]);
+    const t = start + (n.s - a) * stepSec, d = Math.min(n.l, b - n.s) * stepSec, R = INSTRUMENTS[v.voice] || INSTRUMENTS[81];
+    notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0), play: (cx, out, tt) => voiceNote(cx, out, v.voice, n.p, tt, d, 1, voicePhase(k)) });
+    if (lights) events.push([t, () => cueLight(run, t, k, d)]);
   } });
   const bar = barSteps(dec), beat = beatSteps(dec);
   for (let st = a; st < b; st++) if ((st % bar) % beat === 0) { const t = start + (st - a) * stepSec; events.push([t, () => clickAt(c, clickGain, t, st % bar === 0)]); }
   const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL; dbus.connect(drumGain);
   const softBus = c.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus); // soft hits (an extension)
-  for (const [st, k, soft] of drumEvents(dec, b)) if (st >= a) { const t = start + (st - a) * stepSec; events.push([t, () => { drumHit(c, soft ? softBus : dbus, k, t); if (lights) cueLight(run, t, "d", 0.1); }]); }
-  events.sort((x, y) => x[0] - y[0]);
-  const pass = { start, stepSec, total: b - a, offset: a, P, end: start + (b - a) * stepSec, gain: g, events, next: 0, voiceGains, drumGain, clickGain, levels, drumLevel };
+  for (const [st, k, soft] of drumEvents(dec, b)) if (st >= a) {
+    const t = start + (st - a) * stepSec;
+    notes.push({ t, ch: soft ? "soft" : "d", end: t + 1.3, play: (cx, out, tt) => drumHit(cx, out, k, tt) });
+    if (lights) events.push([t, () => cueLight(run, t, "d", 0.1)]);
+  }
+  events.sort((x, y) => x[0] - y[0]); notes.sort((x, y) => x.t - y.t);
+  const live = { d: dbus, soft: softBus }; voiceGains.forEach((vg, k) => { live[k] = vg; });
+  const pass = { start, stepSec, total: b - a, offset: a, P, end: start + (b - a) * stepSec, gain: g, events, next: 0, voiceGains, drumGain, clickGain, levels, drumLevel,
+    ahead: { notes, i: 0, at: start, busy: false, nv, live, run } };
   playing.passes.push(pass);
   pump(pass);
   return pass;
 }
-const LOOKAHEAD = 1.5; // seconds of music scheduled ahead: covers a busy main thread, keeps the audio graph small
+const LOOKAHEAD = 1.5; // seconds of music prepared ahead: covers a busy main thread, keeps the audio graph small
+const CHUNK = 1; // seconds of music per offline render
+const PRE = 0.05; // each render starts this much before its first note, so voices keep their phase offsets (see voiceNote)
+const MIN_LEAD = 0.35; // a chunk with less time than this before it plays is synthesized live instead (the start of a song)
+const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+let renderBroken = !OAC; // a browser whose offline render fails plays live, as before
+let renderTook = 0.2; // seconds a chunk takes to render on this device (a guess until measured): a chunk with less
+// time than that before it plays is synthesized live rather than rendered late
 function pump(pass) {
   const now = audio.currentTime, until = now + LOOKAHEAD;
   while (pass.next < pass.events.length && pass.events[pass.next][0] < until) {
     const [t, fire] = pass.events[pass.next++];
-    if (t > now - 0.1) fire(); // a note that's already late (the page was stalled) is skipped rather than played out of time
+    if (t > now - 0.1) fire(); // a light or click that's already late (the page was stalled) is skipped
+  }
+  renderAhead(pass);
+}
+function renderAhead(pass) {
+  const A = pass.ahead;
+  while (!A.busy && A.i < A.notes.length) {
+    const now = audio.currentTime, a = A.at;
+    if (a > now + LOOKAHEAD) return;
+    let j = A.i; while (j < A.notes.length && A.notes[j].t < a + CHUNK) j++;
+    const batch = A.notes.slice(A.i, j); A.i = j; A.at = a + CHUNK;
+    if (!batch.length) continue;
+    if (renderBroken || a - PRE - now < Math.max(MIN_LEAD, renderTook * 1.5 + 0.1)) { // no time to render it first: synthesize these notes live
+      for (const n of batch) if (n.t > now - 0.1) n.play(audio, A.live[n.ch], n.t);
+      continue;
+    }
+    const sr = audio.sampleRate, t0 = a - PRE, len = Math.max(...batch.map((n) => n.end)) - t0;
+    const retry = () => { renderBroken = true; A.busy = false; A.i -= batch.length; A.at = a; };
+    let oc; try { oc = new OAC(A.nv + 1, Math.ceil(len * sr), sr); } catch { retry(); continue; }
+    const merge = oc.createChannelMerger(A.nv + 1); merge.connect(oc.destination);
+    const into = {};
+    for (let k = 0; k <= A.nv; k++) { const sg = oc.createGain(); sg.channelCount = 1; sg.channelCountMode = "explicit"; sg.connect(merge, 0, k); into[k < A.nv ? k : "d"] = sg; }
+    into.soft = oc.createGain(); into.soft.gain.value = SOFT_GAIN; into.soft.connect(into.d);
+    for (const n of batch) n.play(oc, into[n.ch], n.t - t0);
+    A.busy = true;
+    const began = performance.now();
+    const done = (buf) => {
+      A.busy = false;
+      renderTook = renderTook * 0.7 + (performance.now() - began) / 1000 * 0.3; // how long a render takes here, smoothed
+      if (playing !== A.run || !playing.passes.includes(pass)) return;
+      const src = audio.createBufferSource(), split = audio.createChannelSplitter(A.nv + 1);
+      src.buffer = buf; src.connect(split);
+      for (let k = 0; k <= A.nv; k++) split.connect(k < A.nv ? A.live[k] : A.live.d, k);
+      const at = audio.currentTime;
+      if (t0 >= at) src.start(t0); else src.start(at, at - t0); // finished late: join it where it should be by now
+      src.onended = () => { src.disconnect(); split.disconnect(); };
+      renderAhead(pass);
+    };
+    let r; try { r = oc.startRendering(); } catch { r = null; }
+    if (r && r.then) r.then(done, () => { retry(); renderAhead(pass); });
+    else oc.oncomplete = (e) => done(e.renderedBuffer); // older Safari: an event, not a promise
   }
 }
 function schedule() {
@@ -3962,7 +4210,7 @@ function stop() {
   $("app").classList.remove("playing");
   for (const b of $("tokens").children) b.classList.remove("now");
   for (const k of $("kb").children) k.classList.remove("now");
-  $("drumHead").hidden = true;
+  $("drumHead").hidden = true; $("ovHead").hidden = true;
   orderNow = -1; drawRoll(); syncArrangement();
   $("posLcd").textContent = posName(Math.max(sel.head, leadOf(song)));
 }
@@ -3978,6 +4226,7 @@ function tick() {
   // while playing, the readout counts bar.beat only, so it doesn't flicker through the steps in between
   const p = posName(Math.floor(pos), true); if ($("posLcd").textContent !== p) $("posLcd").textContent = p;
   $("drumHead").hidden = false; $("drumHead").style.transform = `translateX(${x}px)`;
+  if ($("ovWrap").offsetParent) { $("ovHead").hidden = false; $("ovHead").style.transform = `translateX(${x * ovScale().k}px)`; }
   const low = xPane(), vis0 = low.scrollLeft, vis1 = low.scrollLeft + Math.min(low.clientWidth, $("roll").clientWidth || 1e9) - KEYS_W - 40;
   if (prefs.follow !== false && (x < vis0 || x > vis1)) setScrollX(Math.max(0, x - 40));
   if (kpView()) {
@@ -4333,26 +4582,11 @@ async function copyFrom(id, btn, strip) {
   catch { ta.focus(); ta.select(); btn.textContent = "selected, press ctrl+c"; }
   setTimeout(() => (btn.textContent = label), 1600);
 }
-// copy takes whichever tab is showing: the sq1: text, or the datagram's bytes as hex
-$("copyMain").addEventListener("click", (e) => prefs.outTab === "dg" ? copyFrom("altOut", e.currentTarget, true) : copyFrom("mainOut", e.currentTarget, false));
-function showOutTab(tab) {
-  prefs.outTab = tab; save("meshseq-prefs", prefs);
-  const dg = tab === "dg";
-  $("tabText").setAttribute("aria-selected", String(!dg)); $("tabDg").setAttribute("aria-selected", String(dg));
-  $("tabText").tabIndex = dg ? -1 : 0; $("tabDg").tabIndex = dg ? 0 : -1;
-  $("paneText").hidden = dg; $("paneDg").hidden = !dg;
-  $("decode").hidden = dg; // decode reads the text box
-  $("copyMain").title = dg ? "copy the datagram's bytes as hex" : "copy the sq1: text";
-}
-$("tabText").addEventListener("click", () => showOutTab("text"));
-$("tabDg").addEventListener("click", () => showOutTab("dg"));
-$("dgNote").addEventListener("click", (e) => { if (e.target.closest("[data-go]")) { showOutTab("dg"); $("tabDg").focus(); } });
-for (const t of [$("tabText"), $("tabDg")]) t.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); const go = t.id === "tabText" ? "dg" : "text"; showOutTab(go); $(go === "dg" ? "tabDg" : "tabText").focus(); }
-});
-showOutTab(prefs.outTab === "dg" ? "dg" : "text");
-$("meshName").value = prefs.meshName || "";
-$("meshName").addEventListener("input", () => { prefs.meshName = $("meshName").value.trim(); save("meshseq-prefs", prefs); render(); });
+$("copyMain").addEventListener("click", (e) => copyFrom("mainOut", e.currentTarget, false));
+$("copyAlt").addEventListener("click", (e) => copyFrom("altOut", e.currentTarget, true));
+if (prefs.meshName != null && prefs.senderName == null) { prefs.senderName = prefs.meshName; delete prefs.meshName; } // its earlier name
+$("senderName").value = prefs.senderName || "";
+$("senderName").addEventListener("input", () => { prefs.senderName = $("senderName").value.trim(); save("meshseq-prefs", prefs); render(); });
 $("mainOut").addEventListener("input", () => {
   ioDirty = true;
   const msg = $("loadMsg"); msg.className = "msg"; msg.textContent = "press decode to open this sequence in the editor.";
@@ -4810,6 +5044,7 @@ document.addEventListener("keydown", (e) => {
       if (key === "x") { e.preventDefault(); cutSel(); return; }
       if (key === "v") { e.preventDefault(); pasteSel(); return; }
       if (key === "a") { e.preventDefault(); sel.anchor = 0; sel.head = songLength(song); selChanged(); return; }
+      if (key === "d") { e.preventDefault(); duplicateSel(); return; } // instead of the browser's bookmark
     }
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -4857,7 +5092,9 @@ $("pkSend").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(text);
     setLabel(b, "copied"); b.classList.add("done");
-    say(over ? `copied, but it's ${text.length - prefs.text} characters over the ${prefs.text} limit: it won't fit one message.` : `copied ${text.length} characters: paste them into any meshcore channel, direct message or room.`);
+    say(!over ? `copied ${text.length} characters: paste them into any meshcore channel, direct message or room.`
+      : $("fitLine").classList.contains("dg") ? `copied. it's too long for a text message, so only apps that play sq1 can send it (as a datagram).`
+      : `copied, but it's ${text.length - prefs.text} characters over the ${prefs.text} limit and too long for a datagram: it won't fit one message.`);
   } catch {
     // no clipboard here: show the text, selected, in the song tab
     prefs.tab = "song"; applyPocket(); render();
