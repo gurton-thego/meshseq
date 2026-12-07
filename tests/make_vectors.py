@@ -24,6 +24,11 @@ def expected(song, payload):
                 e["ends_at"] = v["end"]  # a trailing rest
             if v.get("level") is not None and v["level"] < M.FULL_LEVEL:
                 e["level"] = v["level"]  # extension 3; left out at full level
+            if M.swing_of(song) and v["notes"]:
+                e["swung_starts"] = [M.swung_step(song, n[0]) for n in sorted(v["notes"])]  # extension 8: in steps
+            if v.get("glide"):
+                e["glide"] = True  # extension 9, with the pitch each note slides in from (null: starts cleanly)
+                e["glides_from"] = M.glide_froms(dict(v, notes=sorted(v["notes"])))
             voices.append(e)
     plan = M.drum_plan(song)
     drums = None
@@ -44,6 +49,14 @@ def expected(song, payload):
         out["loop"] = True  # header bit 7; left out when the sequence plays once
     if M.lead_of(song):
         out["pickup"] = song["pickup"]  # extension 5: steps before the first bar line; left out without one
+    if song.get("groups"):
+        out["groups"] = [[k + 1 for k in ks] for ks in song["groups"]]  # extension 6: voice numbers, from 1
+    if song.get("message"):
+        out["message"] = song["message"]  # extension 7, as cleaned (see clean_message)
+    if song.get("swing"):
+        out["swing"] = song["swing"]  # extension 8: 1-100 as stored (no effect on a triplet grid)
+        if song.get("swing16"):
+            out["swing16"] = True  # 16ths swing, not 8ths
     return out
 
 
@@ -72,8 +85,8 @@ V = [
         "sq1:*t0C`qb*xtZ.wn#2}JOKK2bcQAXL7F:CCt`AY4CAEARA)A\"ClBI"),
     vec("extension 1: empty main pattern", "drum mask 0; all hits are in patterns B and C. A player without extension 1 plays no drums",
         "sq1:*t,B$A.F{W$AB8UqEA;vIA|L$A"),
-    vec("unknown extension block", "the 7/8 case plus a type 9 block of 3 bytes: it must be skipped, and play exactly like the 7/8 case",
-        "sq1:Mo2vVqxj00tc8jXj[CIAnBB8c)$AqIA"),
+    vec("unknown extension block", "the 7/8 case plus a type 99 block of 3 bytes: it must be skipped, and play exactly like the 7/8 case",
+        "sq1:Mo2vVqxj00tc8jXj[CIAnBB8U<$AqIA"),
     vec("extension 2: more voices", "voices 1-4. A player without extension 2 plays voices 1 and 2 only", 'sq1:*t#BM5|9v*us_MfTfZa"sBTq(a{A,A'),
     vec("phone-mangled text", "the first case with curly quotes, a line break and a zero-width space, as a phone or chat app might deliver it. "
         "Decoders clean the text first (see the spec's Text form) and must decode it exactly like the first case",
@@ -148,6 +161,94 @@ s["drums"]["extraSoft"] = [[[], [0, 2, 4, 6], [], [], [], [], [], []]]; s["drums
 s["drums"]["level"] = 13
 ARR_SOFT = s
 V.append(vec("extensions 1, 3 and 4 together", "an AAAB arrangement where pattern B's snare roll starts soft, and the drums at level 13 (-4 dB)", build(s)))
+# extension 6: voice groups. a melody, a bass, and a chord part spread over voices 3-5 the way the editor and meshseq.py
+# spread one (spread_chords): C major, D minor, a G7 that needs a fourth note (voice 6), then C again
+s = M.empty_song()
+s["parts"][0]["notes"] = [[0, 8, 76], [8, 8, 77], [16, 8, 79], [24, 8, 76]]
+s["parts"][1]["notes"] = [[0, 8, 48], [8, 8, 50], [16, 8, 43], [24, 8, 48]]
+s["parts"].append(dict(M.empty_voice(2), voice=4, notes=[[0, 8, 60], [0, 8, 64], [0, 8, 67], [8, 8, 62], [8, 8, 65], [8, 8, 69],
+                                                       [16, 8, 59], [16, 8, 62], [16, 8, 65], [16, 8, 67], [24, 8, 60], [24, 8, 64], [24, 8, 67]],
+                       chords=True, level=12))
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][1] = [4, 12]
+GROUPS = M.split_chords(s)
+V.append(vec("extension 6: voice groups", "voices 3, 4, 5 and 6 are one chord part (an electric piano at level 12), spread over voices by the "
+             "rule in the spec. A player without extension 6 plays them as four voices; one with it counts them as one part in the mix "
+             "and plays each at 1/2 of its level (1/sqrt of 4 voices)", build(GROUPS)))
+g2 = dict(GROUPS, groups=GROUPS["groups"] + [[5, 0]])
+V.append(vec("extension 6: a group that doesn't count", "the previous case plus a second group naming voices 1 and 6. Voice 6 is already in the "
+             "first group, so it's dropped from the second, which then has one voice and is ignored: decodes exactly like the previous case",
+             build(g2)))
+# extension 7: a message. the 7/8 case with a line of text, emoji and all
+s = M.decode_song(M.b91decode("MoRuVqxj00tc8jXj[CIAnBB8A")); s["message"] = "happy birthday · bob 🎂"
+V.append(vec("extension 7: message", "the 7/8 case with a message, \"happy birthday · bob 🎂\" (UTF-8, 25 bytes). A player without "
+             "extension 7 plays the same and shows nothing", build(s)))
+# a message stored as written by a careless encoder: a line break, a direction override and more than 40 characters.
+# decoders clean it the same way: the line break becomes a space, the override goes, and it's cut to 40 characters
+raw = M.b91decode("MoRuVqxj00tc8jXj[CIAnBB8A")
+raw = raw[:2] + bytes([raw[2] | 16]) + raw[3:]
+txt = "line one\nline two \u202eflipped, and then a good deal more than forty characters".encode("utf-8")
+V.append(vec("extension 7: a message that needs cleaning", "the 7/8 case with a message holding a line break, a right-to-left "
+             "override (U+202E) and 79 characters. Decoders clean it (see the spec): \"line one line two flipped, and then a go\"",
+             hexs=(raw + bytes([7] + M.varint(len(txt))) + txt).hex()))
+# extension 8: swing. a 4/4 line on the 1/16 grid at swing 50: every odd step comes a sixth of a step late
+s = M.empty_song()
+s["parts"][0]["notes"] = [[0, 1, 72], [1, 1, 74], [2, 2, 76], [5, 1, 77], [6, 1, 79], [7, 3, 81], [12, 4, 84]]
+s["parts"][1]["notes"] = [[0, 2, 48], [3, 1, 48], [4, 4, 55], [9, 2, 52], [12, 4, 48]]
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][1] = [4, 12]; s["drums"]["hits"][2] = list(range(16))
+s["swing"] = 50
+SWING = s
+V.append(vec("extension 8: swing", "a 1/16 grid at swing 50, swinging 8ths: the second 8th of each pair (step 2 of every 4) comes 50/300 of an "
+             "8th (1/3 of a step) late, and the 16ths between move in proportion (step 1 by 1/6, step 3 by 1/6), notes and hits alike. "
+             "swung_starts gives each note's start in steps", build(s)))
+s = dict(SWING, swing16=True)
+V.append(vec("extension 8: 16th swing", "the previous case swinging 16ths (a second byte, 1): the odd steps come 50/300 of a step late; "
+             "the even steps stay put", build(s)))
+s = dict(SWING, pickup=3, parts=[dict(v, notes=[[n[0] + 3, n[1], n[2]] for n in v["notes"]]) for v in SWING["parts"]])
+s["parts"][0]["notes"] = [[0, 1, 67], [1, 1, 69], [2, 1, 71]] + s["parts"][0]["notes"]
+s["drums"] = dict(SWING["drums"]); s["drums"]["hits"] = [[], [], [], [], [], [], [], []]
+V.append(vec("extension 8: swing with a pickup", "the previous case after a 3-step pickup (extension 5). Pairs count from the bar lines, so "
+             "the pickup's steps 0, 1, 2 sit at bar positions 13, 14, 15 (the second half of beat 4): stored step 1, an off-beat 8th, is the late one, and step 3 (the first downbeat) is on time", build(s)))
+s = M.empty_song(); s["spq"] = 3; s["swing"] = 70
+s["parts"][0]["notes"] = [[0, 1, 72], [1, 1, 74], [2, 1, 76], [3, 3, 77], [6, 2, 76], [8, 1, 74], [9, 3, 72]]
+V.append(vec("extension 8: swing on a triplet grid", "a triplet-grid sequence with swing 70 stored: it decodes, but swing does nothing on a "
+             "triplet grid, so there are no swung starts", build(s)))
+# extension 9: glide. a bass line on voice 2 that glides: legato notes slide in, notes after a rest start cleanly, and a
+# repeated pitch doesn't slide
+s = M.empty_song()
+s["parts"][0]["notes"] = [[0, 4, 72], [4, 4, 76], [8, 4, 79], [12, 4, 76]]
+s["parts"][1]["notes"] = [[0, 4, 36], [4, 2, 43], [6, 2, 41], [10, 2, 36], [12, 2, 36], [14, 2, 39]]
+s["parts"][1]["glide"] = True; s["parts"][1]["voice"] = 38
+GLIDE = s
+V.append(vec("extension 9: glide", "voice 2 glides (a 4-byte block with voice mask 0x0002). glides_from gives the pitch each note slides in from: "
+             "43 and 41 run straight on from the note before; 36 at step 10 follows a rest, so it starts cleanly; 36 at step 12 repeats "
+             "the pitch, so nothing slides; 39 slides from 36", build(s)))
+s = dict(GROUPS, parts=[dict(v, glide=True) if k in GROUPS["groups"][0] else v for k, v in enumerate(GROUPS["parts"])])
+V.append(vec("extension 9: glide on a voice group", "the voice-groups case with the chord part gliding: each voice of the group glides on "
+             "its own line (mask 0x003c)", build(s)))
+
+# edge cases a clean-room decoder found the spec quiet on (see the spec's notes on malformed blocks and ties)
+s = M.empty_song()
+s["parts"][0]["notes"] = [[0, 2, 72], [2, 2, 76], [4, 4, 79]]
+s["drums"]["bars"] = 1; s["drums"]["hits"][0] = [0, 8]; s["drums"]["hits"][2] = [0, 4, 8, 12]; s["drums"]["order"] = [0, 0, 0, 0]
+K0 = build(s)
+assert "01" in M.b91decode(M.clean_text(K0)[4:]).hex()
+V.append(vec("extension 1: no extra patterns", "a type 1 block with K = 0: only the main pattern, and a running order of 4 slots. The voice "
+             "ends at step 8, but the drums play 4 bars, so the sequence is 64 steps long (without the extension: 16)", K0))
+b7 = bytearray(M.b91decode(M.clean_text("sq1:MoRuVqxj00tc8jXj[CIAnBB8A")[4:])); b7[2] |= 16
+V.append(vec("an experimental block", "the 7/8 case plus a type 0x80 block (the experimental range, 0x80-0xFE) of 4 bytes: "
+             "skipped like any unknown type, so it plays exactly like the 7/8 case", hexs=bytes(b7).hex() + "800474657374"))
+V.append(vec("a tie with no note sounding", "voice 1: a rest, then a tie, then a note. A tie with nothing sounding lengthens the "
+             "silence, like a rest; encoders never write one, but decoders must read it",
+             hexs="4450013c000303fb0b"))
+V.append(vec("an empty known block", "the 7/8 case plus a type 1 block of length 0: a known block with no data is skipped, "
+             "like an unknown one", hexs=M.b91decode(M.clean_text("sq1:MoRuVqxj00tc8jXj[CIAnBB8A")[4:]).hex()[:4]
+             + "%02x" % (M.b91decode(M.clean_text("sq1:MoRuVqxj00tc8jXj[CIAnBB8A")[4:])[2] | 16)
+             + M.b91decode(M.clean_text("sq1:MoRuVqxj00tc8jXj[CIAnBB8A")[4:]).hex()[6:] + "0100"))
+V.append(vec("an instrument byte with its top bit set", "voice 1's instrument byte is 0x85: bit 7 is reserved and ignored, "
+             "so it reads as instrument 5", hexs="445001" + "3c85" + "01" + "0b"))
+V.append(vec("reject: a count over 16383", "voice 1's count is 0x81 0x80: a second count byte has its top bit clear (counts go to "
+             "16383), so this is damage", hexs="445001" + "3c00" + "8180" + "08" * 10, error="damaged count"))
+
 # blocks may come in any order: the same payload with its extension blocks reversed
 def blocks_reversed(song):
     b = M.encode_song(song)[0]
@@ -194,7 +295,7 @@ V += [
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
                 "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
-                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, and any levels (0-14, in 2 dB steps below full; full is left out). Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
+                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)

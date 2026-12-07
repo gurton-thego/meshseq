@@ -19,7 +19,9 @@ That's the ringtone demo: 27 characters. Paste it into the preview box at **http
 - Up to 10 voices, each a single line (one note at a time) with its own General MIDI instrument and a 29-semitone range.
 - Up to 8 drum patterns of 1–4 bars on an 8-sound kit, with a running order (A A A B …) that loops.
 - Repeats are coded, so a long but repetitive piece stays small: 120 bars of a looping phrase fit in under 40 characters.
-- No per-note velocity (a voice or the drums can be turned down as a whole, and drum hits can be soft), no pitch bend, no polyphony within a voice. Decoding is exact: what was encoded is what plays, nothing is generated or guessed. Converting from MIDI is where it's lossy.
+- Swing on 8ths or 16ths (straight to a triplet feel), and voices that glide from note to note where one runs into the next.
+- A line of text that travels with it ("happy birthday · bob 🎂", up to 40 characters).
+- No per-note velocity (a voice or the drums can be turned down as a whole, and drum hits can be soft), no pitch bend beyond glide, no polyphony within a voice (chords take several voices, marked as one part). Decoding is exact: what was encoded is what plays, nothing is generated or guessed. Converting from MIDI is where it's lossy.
 
 A sequence travels two ways, carrying the same bytes:
 - **As text:** `sq1:` followed by the bytes in basE91, which works in any MeshCore client, channel, direct message or room. The default budget is 130 characters.
@@ -37,14 +39,14 @@ The full format is in [SPEC.md](SPEC.md). In short:
 | **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
 | **minimal** | voice 1 as beeps | buzzer-only hardware |
 
-Every level should offer looping. Extensions (the drum arrangement, voices 3–10, levels and soft drum hits) are blocks a decoder can skip by their length, and skipping them still sounds right: older or smaller players fall back to voices 1–2, the main pattern, full level and full hits. A sequence that doesn't use an extension pays nothing for it.
+Every level should offer looping. Extensions (the drum arrangement, voices 3–10, levels, soft drum hits, the pickup, voice groups, the message, swing and glide) are blocks a decoder can skip by their length, and skipping them still sounds right: older or smaller players fall back to voices 1–2, the main pattern, full level and full hits, play a voice group's chords as separate voices, play straight time and start every note cleanly. A sequence that doesn't use an extension pays nothing for it.
 
 **What full support takes:** basE91 decoding (about 30 lines) and parsing everything (about 150 lines) are small. The only real work is sound:
 - **If your app can host a web view,** run [`site/sq1-player.js`](site/sq1-player.js) in it, unchanged. It has no dependencies and is the reference sound.
 - **Native, no web view:** turn the song into a MIDI file (about 50 lines) and use the platform's MIDI playback.
 - **Zero code:** turn a message into a link that opens the demo page with it ready to play, `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url. See SPEC.md for the details.
 
-**Sending and receiving:** play sq1 datagrams (the envelope with format byte `0x44`; data type `0xFFFF` while testing, the permanent one still open) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
+**Sending and receiving:** play sq1 datagrams ([MCO Advanced's envelope](https://github.com/HDDen/meshcore-open/blob/HEAD/docs/CHANNEL_APP_DATA.md), adopted as is, with format byte `0x44`; data type `0xFFFF` while testing, the permanent one still open) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
 
 **Test vectors:** [`test-vectors.json`](test-vectors.json) lists strings with every expected note, drum hit and length, plus strings a decoder must reject. If you're writing a decoder, please try building it from SPEC.md and the vectors before reading the reference code. Anywhere you have to guess, or get a different answer, is a gap in the spec, and an issue about it is very welcome.
 
@@ -67,7 +69,7 @@ const timer = setInterval(() => { if (ctx.currentTime > end - 2) end = SQ1.play(
 |---|---|
 | [`SPEC.md`](SPEC.md) | the format |
 | [`test-vectors.json`](test-vectors.json) | strings and exactly what they must decode to |
-| [`site/`](site) | the demo page: `index.html` (editor and preview), `sq1-player.js` (reference decoder and synth), the share image. This folder is what gets deployed. |
+| [`site/`](site) | the demo page: `index.html` (editor and preview; exports .mid and .wav), `sq1-player.js` (reference decoder and synth), the share image. This folder is what gets deployed. |
 | [`tools/meshseq.py`](tools/meshseq.py) | command-line encoder and decoder, MIDI in and out, Python 3.8+ standard library only |
 | [`tools/meshseq-datagram.py`](tools/meshseq-datagram.py) | sends and listens for sq1 channel datagrams through a companion radio, for over-the-air tests (needs `pip install meshcore`) |
 | [`tests/`](tests) | `check_vectors.py` and `check-vectors.js` check both reference decoders against the vectors; `make_vectors.py` rebuilds them |
@@ -78,6 +80,8 @@ const timer = setInterval(() => { if (ctx.currentTime > end - 2) end = SQ1.play(
 python3 tools/meshseq.py info song.mid                  # list tracks and channels
 python3 tools/meshseq.py encode song.mid                # MIDI to an sq1: string that fits one message
 python3 tools/meshseq.py encode song.mid --split --patterns 8 --no-truncate   # every track, a full drum arrangement
+python3 tools/meshseq.py encode song.mid --split --chords 3       # voice 3 keeps its chords, as a voice group
+python3 tools/meshseq.py encode song.mid --swing 50 --glide 2 --message "for bob"   # swing, voice 2 glides, and a line of text
 python3 tools/meshseq.py encode song.mid --datagram --name bob   # fit a channel datagram sent by "bob" instead, and print its bytes
 python3 tools/meshseq.py decode "sq1:..." -o out.mid    # back to MIDI
 ```

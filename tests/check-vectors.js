@@ -14,6 +14,8 @@ function describe(song, rev) {
     const e = { voice: k + 1, instrument: v.voice, lowest: v.base, notes: v.notes.map((n) => [n.s, n.l, n.p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) };
     if (v.end && v.end > lastEnd) e.ends_at = v.end;
     if (v.level != null && v.level < SQ1.FULL_LEVEL) e.level = v.level; // extension 3; absent means full
+    if (SQ1.swingUnit(song) && v.notes.length) e.swung_starts = e.notes.map((n) => SQ1.swungStep(song, n[0])); // extension 8: in steps
+    if (v.glide) { e.glide = true; e.glides_from = SQ1.glideFroms({ ...v, notes: e.notes.map(([s, l, p]) => ({ s, l, p })) }); } // extension 9
     voices.push(e);
   });
   const P = SQ1.barSteps(song) * song.drums.bars, hits = SQ1.drumEvents(song, L);
@@ -35,6 +37,10 @@ function describe(song, rev) {
   const out = { revision: rev, grid: song.spq, bpm: song.bpm, bar_steps: SQ1.barSteps(song), length_steps: L, voices, drums };
   if (song.loop) out.loop = true; // header bit 7
   if (SQ1.leadOf(song)) out.pickup = song.pickup; // extension 5
+  if (song.groups) out.groups = song.groups.map((ks) => ks.map((k) => k + 1)); // extension 6
+  if (song.message) out.message = song.message; // extension 7
+  if (song.swing) out.swing = song.swing; // extension 8
+  if (song.swing16) out.swing16 = true;
   return out;
 }
 // the same JSON text for equal values, whatever order the keys were written in

@@ -3,6 +3,101 @@
 meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
 At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
 
+## 0.9.0 (2026-12-07)
+
+Four new extension blocks (types 6-9: voice groups, a message, swing and glide) and an editor reworked around them.
+Every 0.8 string decodes and plays exactly as before.
+
+### Format
+- Extension type 6, voice groups: a 2-byte voice mask per group marks voices that make one chord part. A player that
+  reads it counts a group as one part in the mix and plays each of its voices at 1/√(voices), so a chord sits about
+  level with a single note; MIDI export puts the group on one channel. Without it: the voices play separately.
+- Extension type 7, a message: a line of up to 40 characters (UTF-8, emoji included) that travels with the song.
+  Decoders and encoders clean it the same way (line breaks become spaces; control characters and direction overrides
+  are dropped). Players show it as plain text; it changes nothing that plays.
+- Extension type 8, swing: one byte, 1-100, and an optional second byte for 16ths (8ths otherwise). The second 8th (or
+  16th) of each pair comes late by up to a third of it (100: a triplet feel), notes and drum hits alike, counted from
+  the bar lines; finer notes in between move in proportion. Nothing on a triplet grid. Without it: straight time.
+- Extension type 9, glide: a 2-byte voice mask. In a gliding voice, a note that starts as the one before it ends (or
+  overlaps it) slides in from that note's pitch, over about 80 ms for a semitone up to 160 ms for an octave; after a
+  rest, or at the same pitch, a note starts cleanly. Voice groups glide per voice. Without it: every note starts
+  cleanly.
+- Chord parts spread over voices in pitch order (top note to the highest voice, and so on down), so the lines never
+  cross. The editor and meshseq.py do it identically.
+
+### Player (sq1-player.js)
+- Decodes types 6-9 into `song.groups`, `song.message`, `song.swing` (and `song.swing16`) and a part's `glide`, and
+  plays the mix, swing and glide, live and rendered ahead.
+- New exports: `SQ1.mixOf`, `SQ1.spreadChords`, `SQ1.cleanMessage`, `SQ1.MESSAGE_MAX`, `SQ1.swungStep`,
+  `SQ1.swingUnit` and `SQ1.glideFroms`.
+
+### Editor
+- Chord lanes: a voice's "chords…" menu lets it hold chords, or groups another voice into it. A chord lane is one row
+  and one piano-roll lane, stored as a voice group (as many voices as notes sound at once, 10 in all). Ungroup splits
+  it back into voices, saving the group's 4 bytes; split off takes one line out into a voice of its own. The phone's
+  keyboard view sends a chord lane to the piano roll.
+- MIDI import can keep a track's chords: a "top note / chords" choice beside each voice (top note by default). The
+  imported voices are listed as a grid: number, track, top note or chords.
+- Settings reorganised. Each track row has ⋯ for its level and glide (and, for the voice being edited, transpose,
+  chords and clear) and ✕ to remove voices 2-10; a folded row shows what isn't at its default as chips. Swing sits beside
+  tempo, grid and time, its controls in a panel that drops down from it (straight to triplet, stops at light, medium
+  and triplet, on 8ths or 16ths). A recipient button (an envelope with a small figure) opens a drawer with loop for
+  recipient and the message; folded, they show as chips. Settings that add bytes say how many. On a phone both are
+  part of the song tab.
+- The preview and a shared link's card show the message.
+- The character count has a change feed (a switch beside it; on a phone, tap the count): the count as + or − against
+  the limit, and the last few edits with what each changed in characters and what each was, red for more and green
+  for fewer. On a phone, each change pops up above the count.
+- On a desktop the track rows scroll in a column as tall as the timeline, so ten voices don't stretch the page.
+- Export .wav, beside export .mid: the song as the editor plays it, twice through and fading out a beat into the third
+  pass (mono, 16-bit, 44.1 kHz), for sharing anywhere audio goes.
+- The shuffle, swing, slow rock and jazz waltz rhythms are on the 16th grid with 8th swing at 100 (exactly their
+  triplet timing), so they fit straight-grid songs; choosing one swings the song. A rhythm's header can say `· swing`,
+  `· swing 60` or `· swing 60 16ths`.
+
+### meshseq.py
+- `--chords` keeps chosen voices' chords on MIDI import (the same bytes as the editor), `--message`, `--swing` (with
+  `--swing16`) and `--glide` for encode; decode and info show all of them. MIDI export swings and turns portamento on
+  for gliding voices, the same as the editor's.
+
+### Fixes
+- The editor misread MIDI files with a SysEx message (a "GM reset", say, which many files open with): every event
+  after it came in at the wrong time, so imports picked the wrong grid, shifted notes and could differ from
+  meshseq.py. Both now read such files the same way.
+- Importing with a drum arrangement could be refused ("more than 8 different patterns however they're cut") when the
+  song's length wasn't a whole number of pattern slots. When no cut keeps the length, the drums now take the one that
+  adds the least silence. meshseq.py does the same (it used to keep the uncut arrangement quietly).
+- Typing a message and then clicking a note made one undo step of both.
+- A very narrow note no longer throws a drawing error.
+
+### Extension type numbers
+- Types 0x80-0xFE are for experiments: anyone may use them without asking, and decoders skip them like any unknown
+  type. One that proves itself gets a number below 0x80. 0xFF is reserved for longer type numbers later.
+
+### Spec clarifications (from a clean-room decoder)
+A decoder written from SPEC.md and the test vectors alone passed every vector and agreed with ours on thousands of
+random songs; where it had to guess, the spec now says:
+- An arrangement block may have K = 0 extra patterns: a running order of the main pattern alone, which is how drums
+  go on longer than the voices. Encoders already wrote it; the spec said K started at 1.
+- Short or overlong blocks follow one rule for every type: an empty known block is skipped, data that stops partway
+  through a pattern, voice or soft-hit group is rejected, and a leftover partial unit is ignored.
+- A tie with no note sounding lengthens the silence, like a rest.
+- The instrument byte's top bit is ignored; a count's second byte with its top bit set is rejected (counts go to
+  16383). Both decoders now reject it.
+- The text cleanup names its exact characters (U+02BA, a double prime some keyboards produce, was missing from the
+  spec's list); the Python and JavaScript decoders now drop exactly the same 34.
+- Invalid UTF-8 in a message becomes one U+FFFD per maximal invalid sequence.
+- Encoders no longer set a glide bit for a voice with no notes (decoders ignored it).
+
+### Tests and docs
+- Test vectors: two for type 6, two for type 7, four for type 8, two for type 9, and six edge cases from the
+  clean-room run: K = 0, a tie with nothing sounding, an empty known block, the instrument byte's top bit, an
+  oversized count and an experimental block (44 in all). The "unknown extension block" vector now uses type 99, since
+  type 9 is glide. The vectors file and the spec say how to compare them: which fields are left out, and swing timings
+  within 1e-9.
+- The spec covers types 6-9. The datagram form credits MCO Advanced's envelope as adopted as is, with a link to its
+  spec; the editor, README and tools say the same.
+
 ## 0.8.1 (2026-12-06)
 
 The format is unchanged: every sequence encodes and decodes exactly as in 0.8.0, and the test vectors are the same.

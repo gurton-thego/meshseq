@@ -4,15 +4,15 @@ Status: pre-1.0, may still change (see the README's versioning notes). Text pref
 
 ## Core, extensions and conformance
 - **Core:** header, optional bar length, up to two voices, one looping drum pattern.
-- **Extensions:** tagged blocks after the drums. Revision 4 defines five: the drum arrangement (type 1), more voices (type 2), levels (type 3), soft drum hits (type 4) and the pickup (type 5). Blocks are how the format grows: a decoder skips any type it doesn't know by its length, and each extension is designed so that skipping it still sounds sensible (the arrangement falls back to looping the main pattern, extra voices fall back to voices 1 and 2, levels to full level, soft hits to full hits; the pickup changes nothing that plays). An extension costs nothing in a sequence that doesn't use it.
-- **A full sq1 decoder** reads the core and every extension type defined in this spec (today 1–5), and skips unknown types. This is what an app should implement: once one voice parses, the other voices are the same loop, the arrangement and the soft hits are the pattern parser run a few times, and levels are one byte each.
+- **Extensions:** tagged blocks after the drums. Revision 4 defines nine: the drum arrangement (type 1), more voices (type 2), levels (type 3), soft drum hits (type 4), the pickup (type 5), voice groups (type 6), a message (type 7), swing (type 8) and glide (type 9). Blocks are how the format grows: a decoder skips any type it doesn't know by its length, and each extension is designed so that skipping it still sounds sensible (the arrangement falls back to looping the main pattern, extra voices fall back to voices 1 and 2, levels to full level, soft hits to full hits, a voice group to its voices played separately, swing to straight time, glide to notes that start cleanly; the pickup and the message change nothing that plays). An extension costs nothing in a sequence that doesn't use it.
+- **A full sq1 decoder** reads the core and every extension type defined in this spec (today 1–9), and skips unknown types. This is what an app should implement: once one voice parses, the other voices are the same loop, the arrangement and the soft hits are the pattern parser run a few times, levels are one byte each, a voice group and the glide mask two, swing one, and the message is a line of text.
 
 ### Playback levels
 Every level must play what it plays exactly as written (pitches, lengths, timing, tempo), and every level should offer looping: playing the sequence again from the start, with no gap, until stopped. A sequence with the loop bit set loops by default. Looping is a big part of how these short sequences get used. Pick the highest a device can manage:
 
 | level | plays | for |
 |---|---|---|
-| **full** (the gold standard) | every voice, the drum running order, levels and soft hits, with the reference synth (`sq1-player.js`) or a General MIDI synth | apps and anything with a web view or MIDI playback |
+| **full** (the gold standard) | every voice, the drum running order, levels, soft hits, swing and glide (and shows the message), with the reference synth (`sq1-player.js`) or a General MIDI synth | apps and anything with a web view or MIDI playback |
 | **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
 | **minimal** | voice 1 as beeps | buzzer-only hardware |
 
@@ -21,11 +21,11 @@ Recommended wording for apps: "plays sq1 (full)" or "plays sq1 (basic)". The edi
 ### What implementing full support takes
 Rough sizes, for anyone deciding:
 - **basE91 decoding:** about 30 lines.
-- **Parsing everything (core, repeats, ties, all five extensions):** about 175 lines. `decodeBytes` in `site/sq1-player.js` is a direct reference to port, but see the test vectors first.
+- **Parsing everything (core, repeats, ties, all nine extensions):** about 200 lines. `decodeBytes` in `site/sq1-player.js` is a direct reference to port, but see the test vectors first.
 - **Timing:** schedule notes against the platform's audio clock, a little ahead of time (see the player's lookahead below).
 - **Sound** is the only big piece, and it doesn't depend on how many voices or patterns are supported:
   - Web pages, web-based apps, or any app that can host a hidden web view: run `sq1-player.js` as is. That's the reference sound with no porting.
-  - Native apps without a web view: convert the song to a MIDI file (about 50 lines; voice n on channel n with voice 10 on channel 11, drums on channel 10) and use the platform's MIDI playback. Android has a General MIDI synth built in; iOS needs a soundfont bundled with the app.
+  - Native apps without a web view: convert the song to a MIDI file (about 50 lines; voice n on channel n with voice 10 on channel 11, a voice group on its first voice's channel, drums on channel 10) and use the platform's MIDI playback. Android has a General MIDI synth built in; iOS needs a soundfont bundled with the app.
   - Porting the reference synth to a native audio engine is possible but is real work: it's built on Web Audio oscillators, filters and delays.
 - **Zero-code option:** an app that doesn't play sequences itself can turn an `sq1:` message into a link to the demo page, which opens with it in the preview box, one tap from playing. Two link forms open there:
   - `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url (no padding). The editor's "copy link" makes these: they're the shortest, and use only letters, digits, `-` and `_`.
@@ -33,13 +33,13 @@ Rough sizes, for anyone deciding:
 
 ## Text form
 `sq1:` + basE91(payload), standard basE91 alphabet (`A-Z a-z 0-9 !#$%&()*+,./:;<=>?@[]^_`{|}~"`).
-Before decoding, text is cleaned of what phone keyboards and chat apps do to it: curly double quotes (“ ” „ ‟ ″) become `"`, the ellipsis character (…) becomes `...`, and whitespace and invisible characters (zero-width spaces, word joiners, byte-order marks) are removed. None of those are in the basE91 alphabet, so this never changes a valid string. `SQ1.cleanText` and meshseq.py's `clean_text` do it.
+Before decoding, text is cleaned of what phone keyboards and chat apps do to it: curly and other double quotes (U+201C, U+201D, U+201E, U+201F, U+2033, U+02BA) become `"`, the ellipsis character (U+2026) becomes `...`, and whitespace and invisible characters are removed: exactly U+0009–000D, U+001C–0020, U+0085, U+00A0, U+1680, U+2000–200D, U+2028, U+2029, U+202F, U+205F, U+2060, U+3000 and U+FEFF. Any other character outside the alphabet makes the string invalid. None of those are in the basE91 alphabet, so this never changes a valid string. `SQ1.cleanText` and meshseq.py's `clean_text` do it.
 Default budget: 130 characters including the prefix (about 100 payload bytes). The format itself has no practical length limit; the budget is a property of the message, not of the codec.
 
 ## Datagram form
 The same payload bytes, unchanged, inside a MeshCore channel datagram (`PAYLOAD_TYPE_GRP_DATA`; companion command `CMD_SEND_CHANNEL_DATA`, received as `RESP_CODE_CHANNEL_DATA_RECV`). It's encrypted with the channel key like channel text, and a client that doesn't play sq1 never shows a string of basE91.
 
-The datagram carries a small envelope, laid out like the one MCO Advanced uses for its channel formats (MCOimg, MCOtxt, MCMP), so the sender's name travels with the song:
+The datagram carries the envelope that [MCO Advanced](https://github.com/HDDen/meshcore-open/blob/HEAD/docs/CHANNEL_APP_DATA.md) uses for its channel formats (MCOimg, MCOtxt, MCMP), adopted as is so the sender's name travels with the song and clients that already parse MCO Advanced envelopes can reuse that code:
 
 | Field | Size | Meaning |
 |---|---:|---|
@@ -53,7 +53,7 @@ The datagram carries a small envelope, laid out like the one MCO Advanced uses f
 - **Size:** `application_data` (envelope and all) up to 163 bytes. The firmware takes 165 (`MAX_GROUP_DATA_LENGTH`: a 184-byte packet payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163, so 163 is what every tool can send. The song's own budget depends on the name: 163 − 1 − name bytes − 1, so 158 bytes for "bob" and 149 for a 12-character name. That's about half again as much as fits a 130-character text message.
 - **Who checks the size:** only the sending app knows the name for certain, so it has the last word: a song that doesn't fit with the sender's name goes as `sq1:` text if that fits, or isn't sent. The editor estimates with a name length it's told, or 12 characters.
 - **Channels only.** Direct messages and room servers take the text form.
-- **Receivers:** an envelope whose format byte a client doesn't know should be kept and shown as a placeholder line, not dropped.
+- **Receivers:** as in MCO Advanced's rules for its envelope, an envelope whose format byte a client doesn't know should be kept and shown as a placeholder line, not dropped.
 
 ### Which form to send
 Both carry the same bytes, so any player plays either. Send a datagram on a channel where that suits, and text everywhere else: in direct messages and rooms, for clients that don't play sq1 (their users can paste the text into the demo page), and for links. A client that plays sq1 should do both: play sq1 datagrams, and recognise `sq1:` text in channel and direct messages. A sequence over 130 characters that fits a datagram can only go as one; the editor marks it "datagram bytes left" in amber, and meshseq.py's `--datagram` fits a MIDI import to that size. `tools/meshseq-datagram.py` sends and listens for sq1 datagrams through a companion radio, for testing.
@@ -80,12 +80,12 @@ Only the bar's length is stored, not how its beats group, so 3/4 and 6/8 are the
 | bytes | meaning |
 |---|---|
 | 1 | lowest note of the voice's 29-semitone range (MIDI note) |
-| 1 | General MIDI instrument 0–127 (bit 7 is 0) |
-| 1–2 | n = number of event bytes that follow: one byte if n < 128; otherwise `0x80 | (n & 0x7F)` then `n >> 7` (n up to 16383) |
+| 1 | General MIDI instrument 0–127. Bit 7 is reserved: encoders write 0, decoders ignore it |
+| 1–2 | n = number of event bytes that follow: one byte if n < 128; otherwise `0x80 | (n & 0x7F)` then `n >> 7` (n up to 16383, so the second byte's top bit is clear; a set bit is damage: reject the sequence) |
 | n | events |
 
 Event byte: bits 7–3 code, bits 2–0 length index.
-- code 0 rest; 1–29 a note (lowest + 0..28); 30 repeat; 31 tie (keeps the previous note going).
+- code 0 rest; 1–29 a note (lowest + 0..28); 30 repeat; 31 tie (keeps the previous note going). A tie with no note sounding (a voice's first event, or right after a rest) lengthens the silence, like a rest; encoders never write one, but decoders read it that way rather than rejecting it.
 - length index → grid steps: 0:1 1:2 2:3 3:4 4:6 5:8 6:12 7:16 (on a 16th grid: 16th, 8th, dotted 8th, quarter, dotted quarter, half, dotted half, whole). Longer notes/rests are split, with ties for notes.
 - Encoders must keep every note inside the voice's range: a pitch outside it is moved by whole octaves into it before encoding. (A note one above the range would otherwise land on code 30 and be read as a repeat. This bit the "ringtone" example once.)
 - Sparse voices pay for silence: a gap longer than a whole note takes one byte per whole note (plus one for any remainder), unless a repeat covers it.
@@ -119,19 +119,34 @@ From the end of the drums (or of the voices, if there are no drums) to the end o
 | 1–2 | n, the data length (same 1–2 byte form as a voice's count) |
 | n | data |
 
-Unknown types are skipped. A known block's data past what its type defines is ignored. Types are assigned in this spec; 0 is reserved.
+Unknown types are skipped. Type numbers:
+
+| types | use |
+|---|---|
+| 0 | reserved |
+| 1–127 (0x01–0x7F) | assigned in this spec (today 1–9) |
+| 128–254 (0x80–0xFE) | experiments: anyone may use them, with no need to ask. Decoders skip them like any unknown type, so an experiment never breaks a player. Two experiments can pick the same number, so a player that reads one should check its data looks right and skip it if not. An experiment that proves itself gets a number below 128 here |
+| 255 (0xFF) | reserved, so a later revision can add longer type numbers if 127 ever run out |
+
+Encoders that write only types 1–127 never produce anything a player can't read or skip.
+
+Short or overlong blocks, the same for every type:
+- A known block of length 0 is skipped, like an unknown one.
+- A block whose data stops partway through something its type defines (a drum pattern in type 1, a voice in type 2, a soft-hit group in type 4) is damage: reject the sequence. So is a block whose length runs past the end of the payload.
+- Types made of fixed small units (a byte per level in type 3, 2 bytes per group in type 6, the 2-byte mask in type 9) ignore a leftover partial unit, and any type ignores data past what it defines (type 5 and 8 read their first bytes only).
 
 ### Type 1: drum arrangement
 | bytes | meaning |
 |---|---|
-| 1 | K, extra patterns (1–7). Patterns are numbered 0 = the main pattern, then 1–K |
+| 1 | K, extra patterns (0–7). Patterns are numbered 0 = the main pattern, then 1–K |
 | per pattern | sound mask + bitmaps, exactly like the main pattern, same P |
 | rest of block | running order, one byte per run: `pattern << 5 | (run − 1)` (pattern 0–7, run 1–32) |
 
 - The order plays one pattern per slot, each slot P steps long, and loops for the length of the sequence (like the plain pattern does).
 - Each run byte can name patterns 0–7, but only patterns 0 to K exist (K being the extra-pattern count in the block's first byte). A run that names a pattern that isn't there, such as pattern 5 when K is 2, is played as pattern 0, the main pattern: that only happens if the bytes are damaged or an encoder made a mistake. An empty order means the main pattern loops.
+- K = 0 is a running order of the main pattern alone. It's how drums go on longer than the voices: the order's slots set the drum pass (A A A A under a one-bar voice plays four bars of drums).
 - Fallback: a player without this extension loops the main pattern. Encoders and editors keep the main groove in pattern 0 so the fallback sounds right.
-- Encoders write the arrangement only when it changes what plays. They drop unused patterns, and when the voices outlast the order they shrink a repeating order to one period (A B A B → A B); `A` alone or `A A A A` under longer voices becomes a plain pattern with no extension.
+- Encoders write the arrangement only when it changes what plays. They drop unused patterns, and when the voices outlast the order they shrink a repeating order to one period (A B A B → A B); `A` alone or `A A A A` under longer voices becomes a plain pattern with no extension (under shorter voices, `A A A A` stays, as K = 0).
 - Cost on a 16th grid: a 1-bar fill with 3 sounds plus the order "A A A B" is 2 (block header) + 1 + 7 + 2 = 12 bytes, about 15 characters.
 
 ### Type 2: more voices
@@ -178,8 +193,60 @@ One byte: q, the number of grid steps before the first bar line, 1 to (steps per
 - Cost: 3 bytes (type, length 1, q), only when there's a pickup.
 - Example, from the test strings below: `05 01 04` is type 5, 1 byte: the first bar line comes 4 steps in, so on a 16th grid in 3/4 the music starts on beat 3.
 
+### Type 6: voice groups
+Voices that make one chord part. A voice still plays one note at a time; a chord takes as many voices as it has notes, and a group says that those voices belong together: a piano part's chords, a pad, a strummed guitar. One group per 2 bytes, until the block ends:
+
+| bytes | meaning |
+|---|---|
+| 2 | voice mask, low byte first: bit k = voice k + 1 (bits 0–9 for voices 1–10; bits 10–15 are reserved, written 0 and ignored) |
+
+- A group counts only the voices it names that are there (with notes). A voice belongs to one group at most: a later group that names it again loses it. A group left with fewer than two voices is ignored.
+- What it changes in playback, for a player that reads it: the mix. A group counts as one part when the voices are scaled down for how many parts there are (see the reference synth's mix), and its voices share that part: each plays at 1/√m of its level, m being the voices in the group. So a chord sits about level with a single note, and a chordal part doesn't push the rest of the mix down. MIDI export puts the group on one channel, its first voice's.
+- Fallback: a player without this extension plays the voices as separate voices, which is what they are: every note is still there, a little louder.
+- Encoders give every voice in a group the same instrument and level, so a player that skips the block still plays one instrument.
+- Spreading a chord part over voices (what the editor and meshseq.py do; any way that keeps each voice one note at a time is valid): notes that start together are a chord, taken in time order. A chord's notes go to the voices that are free by then (their last note has ended) in pitch order, so the lines never cross: both sorted highest first (voices by their last note, ties by voice number), each note matched to a voice further down the list than the note above it took, choosing the match with the least total movement (the sum of each voice's leap, in semitones). A voice can't take a note that would stretch it past 29 semitones. A note left over (no voice free, or none that fits) starts a new voice, which costs more than any movement, so a new voice is started only when a note needs one. Among matches that move equally, a note takes the higher of two voices. (In code: a small dynamic-programming match, `spreadChords` in sq1-player.js and `spread_chords` in meshseq.py.) A note under a same-pitch note that starts later is cut short there. The first voice keeps the part's place among the voices; the others go after every other voice. Each voice's lowest note (its range) is its lowest note.
+- Cost: 2 bytes of block header plus 2 per group, on top of the voices themselves (3–4 bytes each plus their notes). Ungrouping saves only the block: the voices stay.
+- Example, from the test strings below: `06 02 3c 00` is type 6, 2 bytes: one group, mask `0x003c`, voices 3, 4, 5 and 6.
+
+### Type 7: message
+A line of text that travels with the song: "happy birthday · bob 🎂", who made it, what it's for. UTF-8, the whole block.
+- Players that read it show it as plain text with the song (never as markup or a link), and play the song exactly the same: it changes nothing that plays. A player without this extension shows nothing.
+- Decoders clean it, and encoders clean it before writing, the same way: tabs and line breaks (U+0009–000D, U+2028, U+2029) become spaces; other control characters (U+0000–001F, U+007F–009F) and the direction marks and overrides (U+061C, U+200E, U+200F, U+202A–202E, U+2066–2069) are dropped, so a message can't run backwards or change how the text around it reads; runs of spaces become one; then it's trimmed and cut to 40 characters (code points; an emoji built from several, such as a flag, counts as several). Invalid UTF-8 decodes as U+FFFD, one for each maximal invalid sequence (the WHATWG and Unicode rule, which JavaScript's TextDecoder and Python's `errors="replace"` both follow). A message that's empty after cleaning is no message.
+- Cost: 2 bytes of block header plus the text's UTF-8 length (1 byte for plain letters, up to 4 for an emoji). Every byte counts against the 130-character text form, so a message is for short lines.
+- Example: `07 05 68 65 6c 6c 6f` is type 7, 5 bytes: "hello".
+
+### Type 8: swing
+| bytes | meaning |
+|---|---|
+| 1 | w, how much: 1–100 (0 means none; above 100 counts as 100) |
+| 0–1 | what swings: 1 = 16th notes; absent (or 0) = 8th notes. Other values are reserved: read them as 8ths |
+
+The second 8th (or 16th) of each pair comes late, by w/300 of that 8th (or 16th): at 100 the pair splits 2 to 1, a triplet feel. Swing 33 is light and 50 medium.
+- In grid steps, a swung 8th is u = steps per quarter ÷ 2 (a swung 16th: ÷ 4), and the late one comes sh = u × w / 300 steps late. Pairs run from each bar line, 2u steps each. A step at x steps into its pair plays at x × (u + sh) / u if x ≤ u, or u + sh + (x − u) × (u − sh) / u after: the second half starts late and is squeezed to fit, and any finer notes in the pair move in proportion (with 8th swing on a 16th grid, a 16th run swings too). With u = 1 (16ths on a 16th grid, 8ths on an 8th grid) that's simply: odd steps sh late.
+- Where the stored steps start: with a pickup (type 5), stored step s sits at bar position s + (bar − q), and that's what's counted from the bar line.
+- It moves notes and drum hits alike: an event at stored step s starts at its swung time, and a note lasts from its start's swung time to its end's. Lengths are stored as written; only timing changes.
+- No effect on a triplet grid (steps per quarter a multiple of 3: the grid already swings), or where u isn't a whole number (16th swing on an 8th grid). Encoders may still store it; players ignore it there.
+- Fallback: a player without this extension plays straight time.
+- Cost: 3 bytes (type, length 1, w) for 8ths; 4 for 16ths.
+- Examples: `08 01 32` is type 8, 1 byte: swing 50, 8ths. `08 02 32 01`: swing 50, 16ths.
+
+### Type 9: glide
+Voices that slide from note to note, the way a synth lead or bass in mono/legato mode does.
+
+| bytes | meaning |
+|---|---|
+| 2 | voice mask, low byte first: bit k = voice k + 1 (bits 10–15 reserved, written 0 and ignored) |
+
+- In a voice that glides, a note slides in from the note before it when that note ends as it starts, or later (legato), at a different pitch. It starts at the earlier note's pitch and reaches its own over 72 ms plus 8 ms per semitone of the leap (about 80 ms for a semitone, 120 ms for a fifth), at most 160 ms and at most half the note; the reference synth's slide is linear in pitch, in place of the instrument's own opening bend. Players may time their slides differently. A note after a rest starts cleanly, and so does a repeated pitch. Nothing else about the note changes: it starts on time and lasts as long.
+- In a voice group (type 6), each voice glides on its own line, by the same rule: an encoder marks every voice of a group that glides.
+- A block with more than 2 bytes: only the first two count. A bit for a voice that isn't there, or has no notes, is ignored.
+- MIDI export: a gliding voice's channel gets portamento on (controller 65 at 127) with a short portamento time (controller 5 at 8), and its note-offs at the same moment as a note-on come after it, so the notes overlap and synths that glide on legato glide there.
+- Fallback: a player without this extension plays every note cleanly.
+- Cost: 4 bytes for any number of voices.
+- Example, from the test vectors: `09 02 02 00` is type 9, 2 bytes: voice 2 glides.
+
 ### Order of blocks
-Encoders write blocks in type order (1, 2, 3, 4, 5) and only the ones a sequence needs. Decoders must accept any order, which is why soft hits wait until the arrangement is known.
+Encoders write blocks in type order (1, 2, …, 9) and only the ones a sequence needs. Decoders must accept any order, which is why soft hits wait until the arrangement is known.
 
 ## Decoding limits (what keeps a decoder safe)
 - A voice's lowest note must be 99 or lower, so its top note is a MIDI note (127 or lower). A higher value means damaged bytes: reject the sequence.
@@ -192,7 +259,8 @@ Encoders write blocks in type order (1, 2, 3, 4, 5) and only the ones a sequence
 - Velocity isn't stored per note. Every note plays at full velocity (127) times its voice's level (type 3); every drum hit plays full, or 10 dB down if it's soft (type 4), times the drums' level.
 - Sequence length = the longest part: a voice (including its trailing rests) or one pass of the drums, whichever is longer. One pass of the drums is P steps, or with an arrangement P × slots in the running order. Looping restarts at exactly that point. A voice shorter than that goes silent until the loop restarts; drums shorter than the longest voice repeat (pattern or order), and are cut off at the end if the voice doesn't end on a boundary.
 - A player that skips the arrangement uses P for the drum pass, so the sequence can be shorter for it when only the drums are long. That's the accepted cost of the fallback.
-- Each voice is one note at a time. With type 2, voices 3–10 play alongside 1 and 2, and the longest of them counts toward the sequence length (so a player that skips type 2 may loop sooner, as with the drum arrangement).
+- With swing (type 8), events on late steps start late, as type 8 says; with glide (type 9), legato notes in a gliding voice slide in. Neither changes the sequence length or any note's start step.
+- Each voice is one note at a time; chords come from several voices, which type 6 can mark as one part. With type 2, voices 3–10 play alongside 1 and 2, and the longest of them counts toward the sequence length (so a player that skips type 2 may loop sooner, as with the drum arrangement).
 
 ## Instruments are requests, not promises
 The instrument byte is a standard General MIDI program number. A player should honor it as well as it can, but how it sounds is the player's choice, and the same sequence is expected to sound different on different players, the way one MIDI file does on different synths. That's not a bug.
@@ -200,7 +268,7 @@ The instrument byte is a standard General MIDI program number. A player should h
 Ways to make the sound, lightest to richest (any of them can serve the playback levels above):
 1. **Beeps.** Square-wave tones; the minimal level. Fits a device with only a buzzer.
 2. **Small synth.** `sq1-player.js` is the reference: its own recipe for each of the 128 instruments, about 46 KB with the decoder (unminified). Using it gives clients the same sound as the demo page.
-3. **System MIDI.** Convert to a MIDI file (voice n → channel n, with voice 10 on channel 11; drums → channel 10; velocity 127, soft hits 71; levels as CC7; a time signature meta event for the bar; with a pickup, everything starts that far into the first bar) and hand it to the platform's MIDI playback.
+3. **System MIDI.** Convert to a MIDI file (voice n → channel n, with voice 10 on channel 11, a voice group on its first voice's channel; drums → channel 10; velocity 127, soft hits 71; levels as CC7; swing in the timing; glide as portamento, CC65 and CC5; a time signature meta event for the bar; with a pickup, everything starts that far into the first bar) and hand it to the platform's MIDI playback.
 4. **Samples.** Any GM soundfont. Watch for silent placeholder notes outside an instrument's real range in pre-rendered soundfonts, and for loudness differences between instruments.
 
 Only the `sq1:` text travels over the mesh. No player needs a soundfont to be compliant.
@@ -210,19 +278,22 @@ Only the `sq1:` text travels over the mesh. No player needs a soundfont to be co
 - Attacks run from 1 ms (plucks, percussion) to 250 ms (strings, choir, some pads); releases from 20 ms to 0.9 s. A note shorter than its instrument's attack stops rising where it ends, at a level in proportion, and then releases as usual. (Without that, fast runs on slow-attack instruments pile up into distortion: scheduling the full rise past the note's end cancels its release.)
 - Distinctness was checked offline: each instrument rendered at C4, compared on band spectrum and envelope; the closest pair (soprano vs tenor sax) is still clearly apart, and none are silent.
 - `INSTRUMENT_LEVEL` evens out loudness: a gain per instrument, first measured on a single note, then checked with a perceptual loudness measure (K-weighting, as in LUFS) on a phrase of short and long notes, and adjusted by ear in a listening pass over all 128. 127 of 128 sit within 3 dB of the median; the sweep pad is deliberately quieter. Plucked sounds sit about 1.5 dB under the median, since they sound a little louder than they measure.
-- Mix: voices at their level (scaled by √(2 / n) when n > 2 voices have notes, so a many-voice arrangement sits level with a one- or two-voice tune), drums on their own bus at 0.5 times their level (soft hits through a further 10 dB down), master gain 1.4, then a fixed soft-clip curve (linear to 0.8 of full scale, tanh-rounded to a 0.92 ceiling, no oversampling). No compressor: compressors duck the notes after a loud hit and soften attacks.
+- Mix: voices at their level (scaled by √(2 / n) when n > 2 parts have notes, so a many-voice arrangement sits level with a one- or two-voice tune; a part is a voice, or a voice group (type 6) as one, whose voices each play at 1/√(its voices)), drums on their own bus at 0.5 times their level (soft hits through a further 10 dB down), master gain 1.4, then a fixed soft-clip curve (linear to 0.8 of full scale, tanh-rounded to a 0.92 ceiling, no oversampling). No compressor: compressors duck the notes after a loud hit and soften attacks.
 - Headroom: before a song plays, the composer renders it silently (16 kHz, faster than real time, in slices: 3 s, then 8 s at a time, each with 2 s of lead-in for notes still ringing, so a long piece never becomes one huge render; playback starts after the first slice and glides down if a later one is louder), finds its highest sample before the curve, counts it 12% higher (the low sample rate reads peaks a little low, and drum noise differs each time), and turns the whole song down by one fixed gain so that peak sits at 0.8, where the curve starts to bend. It's never a boost: a song that already fits plays as it is. Fast runs on ringing instruments are what overload: each note keeps ringing as the next starts, so a 32nd-note vibraphone run peaks near 2.0 though a single note peaks near 0.5. Measured at 44.1 kHz with headroom, the four demos and that run spend 0% of their samples in the curve's bend (traveler 1.5% and the run 10% without it). `SQ1.fit(out, song)` does the same for players built on sq1-player.js.
 - Each voice starts its oscillators at its own point in the waveform: voices 1–10 at 0, ½, ¼, ¾, ⅛, ⅝, ⅜, ⅞, 1/16 and 9/16 of a period (the oscillators start that much early, silent until the note begins). Without it, two voices playing the same note at the same moment on the same instrument are identical sample for sample and double the peak, so sharp attacks (pianos, harp) hit the soft clip and click. Any two of voices 1–4 are at least a quarter period apart.
 - Quick brightness envelopes on an unresonant filter are a fade from a bright filter to the dark one, not a moving filter: Firefox updates a filter's frequency in steps every few milliseconds, and a fast sweep ticks on each step. Slow or resonant sweeps still move the filter.
+- Swing and glide: notes and hits start at their swung times (type 8); a gliding note's oscillators start at the earlier note's pitch (as detune; pitched noise as playback rate) and ramp linearly to their own (72 ms + 8 ms a semitone, at most 160 ms or half the note), in place of the instrument's own opening bend; vibrato carries on as usual.
 - Players that loop should let a finished pass's notes finish their release (the composer keeps each pass connected for 3 s after it ends) instead of cutting them off at the loop point.
 - Drums are always synthesized.
 
 ## Reference player API: sq1-player.js
-Plain JavaScript, no dependencies, no DOM; works as a `<script>` (sets `window.SQ1`) or a CommonJS module. Hosted next to the composer. A full sq1 player: the core and all four extensions.
+Plain JavaScript, no dependencies, no DOM; works as a `<script>` (sets `window.SQ1`) or a CommonJS module. Hosted next to the composer. A full sq1 player: the core and all nine extensions.
 - `SQ1.decodeText(text)` → song; `SQ1.encodeText(song)` → text; `SQ1.decodeBytes`, `SQ1.encodeSong` for raw bytes.
 - `SQ1.songLength(song)` → length in grid steps, by the rule above. `SQ1.barSteps(song)` → steps per bar.
 - `SQ1.drumEvents(song, total)` → every drum hit in the first `total` steps as `[step, sound, soft]` (soft 1 or 0), following the running order.
 - `SQ1.leadOf(song)` → for a song with a pickup, the steps of the first bar before the music starts (0 without one). `SQ1.storedOf(song)` and `SQ1.musicalOf(song)` convert between a song written against the bars (an editor's) and the stored one (type 5 above).
+- `SQ1.mixOf(song)` → `{ bus, share }`: the gain for all the voices together (√(2 / parts)) and each voice's share of a voice group, by the mix rule above. `SQ1.spreadChords(notes)` spreads a chord part's notes over voices (type 6), for an encoder. A decoded song has `groups` (lists of voice indices from 0) when it has voice groups.
+- `SQ1.swungStep(song, step)` → a stored step's time in steps, with swing (type 8): a note plays from `swungStep(s)` to `swungStep(s + l)`. `SQ1.swingUnit(song)` → the swung 8th or 16th in steps, 0 where swing does nothing. `SQ1.glideFroms(voice)` → for each of the voice's notes in time order, the pitch it slides in from (type 9), or null. `SQ1.cleanMessage(text)` cleans a message by type 7's rule; `SQ1.MESSAGE_MAX` is 40.
 - `SQ1.levelGain(level)` → the gain for a level (1 for none or full); `SQ1.SOFT_GAIN` the gain of a soft hit; `SQ1.FULL_LEVEL` is 15. Handy for players that schedule drums themselves.
 - `SQ1.play(ctx, song, out?, when?, opts?)` starts one pass on a Web Audio context and returns its end time; call again at that time, with the same `out`, to loop without a gap. `out` defaults to `SQ1.output(ctx)`, the master gain and soft-clip curve above. Playback renders ahead: about 1.5 s before they play, notes and drum hits are rendered a second at a time in an `OfflineAudioContext`, one stem per voice and one for the drums, and played on `ctx` as finished audio through each voice's level. Synthesized live, a dense song can ask more of a phone's real-time audio thread than it has, and it hiccups; rendered ahead, the work only has to keep up on average. The first moments of a pass (with no time to render them first), any chunk this device couldn't render in time, and everything when `opts.live` is set (`SQ1.play(ctx, song, out, when, { live: true })`) or offline rendering isn't available are synthesized live. An `OfflineAudioContext` passed as `ctx` gets everything up front. Start the next pass a second or two before the current one ends, so its opening can be rendered too.
 - `SQ1.fit(out, song)` (async) sets `out.trim` to the song's headroom, so its loudest moment stays below the curve; call it once per song, before `play`. `SQ1.headroom(song)` returns the gain without setting it, `SQ1.peakOf(song, sampleRate?)` the raw peak. Needs `OfflineAudioContext`; without it the gain is 1.
@@ -233,8 +304,8 @@ Plain JavaScript, no dependencies, no DOM; works as a `<script>` (sets `window.S
 - Errors are thrown with plain messages (e.g. a cut-off text).
 
 Song shape (shared by the composer, the player and meshseq.py):
-`{spq, bpm, bar, loop?, pickup?, parts: [{base, voice, notes: [{s, l, p}], end?, level?}, … 2 to 10 voices], drums: {bars, hits: [[step…] × 8], extra: [[[step…] × 8], …], order: [pattern…], soft: [[step…] × 8], extraSoft: [[[step…] × 8], …], level?}}`
-`loop` true when header bit 7 is set (absent otherwise); `pickup` is type 5's q (absent without one); a decoded song counts from the first stored step, an editor's from the first bar line (see `storedOf`); `bar` 0 means 4 beats; `order` [] means the main pattern loops. `soft` and `extraSoft` mirror `hits` and `extra`: a step listed there (and in the hits) is a soft hit. `level` 0–14 where a part is turned down, absent at full level. meshseq.py uses `[s, l, p]` lists for notes.
+`{spq, bpm, bar, loop?, pickup?, groups?, message?, swing?, swing16?, parts: [{base, voice, notes: [{s, l, p}], end?, level?, glide?}, … 2 to 10 voices], drums: {bars, hits: [[step…] × 8], extra: [[[step…] × 8], …], order: [pattern…], soft: [[step…] × 8], extraSoft: [[[step…] × 8], …], level?}}`
+`loop` true when header bit 7 is set (absent otherwise); `pickup` is type 5's q (absent without one); `groups` lists of voice indices from 0 (type 6); `message` the cleaned text (type 7); `swing` 1–100 and `swing16` true when 16ths swing (type 8); a part's `glide` true when it glides (type 9); each absent when not used; a decoded song counts from the first stored step, an editor's from the first bar line (see `storedOf`); `bar` 0 means 4 beats; `order` [] means the main pattern loops. `soft` and `extraSoft` mirror `hits` and `extra`: a step listed there (and in the hits) is a soft hit. `level` 0–14 where a part is turned down, absent at full level. meshseq.py uses `[s, l, p]` lists for notes.
 
 ## Editor (not part of the format)
 The demo page at meshseq.mxdash.net. None of this affects the format; it's listed so the spec and the page stay in step.
@@ -247,13 +318,18 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 
 **Transport** (one row on a laptop-width screen)
 - Play (space) with the position, from the cursor; tempo, grid (8ths, 8th triplets, 16ths, 16th triplets, 32nds, 32nd triplets) and time signature (the choices that fit the grid: 2/4 to 7/4, 3/8 to 15/8, 5/16 to 15/16; 3/4 and 6/8 share one entry). Bar lines, beat shading, the bar range and the drums follow the time signature. Changing it keeps each bar's drum hits in place (hits past the end of a shorter bar are dropped); notes don't move. Changing the grid keeps the number of beats in a bar.
-- Metronome (a lamp; a tick per beat, higher on each bar's first beat), loop with a bar range (repeats just those bars), and "loop for recipient", which sets the loop bit. That one doesn't change the editor's own playback; the preview ticks its loop checkbox when a sequence has the bit.
-- The character count: how much of one message the sequence uses, with a fill bar; red when over, and nothing is ever cut off. The limit (default 130) is editable. Compositions can run to 4096 grid steps (256 bars of 4/4 on a 16th grid), far past one message.
+- Metronome (a lamp; a tick per beat, higher on each bar's first beat) and loop with a bar range (repeats just those bars).
+- Swing (type 8), beside tempo, grid and time: a field showing "off" or the amount (with "16ths" under it when 16ths swing). It opens a panel under it with a slider from straight to triplet, with stops at light (33), medium (50) and triplet (100), and what swings: 8ths (the default) or 16ths. Where it can't act (a triplet grid, or 16ths on an 8th grid) it's greyed out with a note saying why. A drag is one undo step. The panel closes on a click elsewhere or esc; on a phone it sits open in the song tab.
+- The recipient button (an envelope with a small figure) opens a drawer under the transport with what travels for whoever receives it, each with what it adds in bytes when it adds any. Folded, whatever isn't at its default shows beside the button as chips (↻ loops, the message). On a phone the drawer is part of the song tab.
+  - Loop for recipient: sets the loop bit. It doesn't change the editor's own playback; the preview ticks its loop checkbox when a sequence has the bit.
+  - Message (type 7): a line of up to 40 characters, emoji included, cleaned as it's typed in by type 7's rule. It shows, as plain text, in the preview when the sequence plays there and on a shared link's card.
+- The character count: how much of one message the sequence uses, with a fill bar; red when over, and nothing is ever cut off. The limit (default 130) is editable. A small two-way switch to its right (one line: characters left; a list: the feed) turns on the change feed, and on a phone a tap on the count does: the number becomes + or − against the limit (−15 is 15 under), and beside it the last edits each show what they changed in characters and what they were ("+4 swing 50%", "−5 v1 −2 notes", "+3 v2 glide on"; actions with a name are named: "imported ending", "import: grid 1/16", "demo: traveler", "clear all", "rhythm: shuffle", "undo"), red for more and green for fewer, fading after a few seconds. Edits close together, a drag or a typed message, make one line. On a phone the bottom bar shows the signed number, and each change pops up above it briefly. The editor remembers which you chose; with the feed on, the cost notes in the settings are hidden. Compositions can run to 4096 grid steps (256 bars of 4/4 on a 16th grid), far past one message.
 - Demo menu (traveler, special effect, ringtone, rave cave; traveler loads on a first visit), as wide as the name showing; it shows a demo only while the song is exactly that demo. Import .mid (an open-folder icon) and clear all (a page with ✕), which wipes every voice, the drums, tempo and meter (and an imported file's track pickers and report), asks "clear all?" unless the editor holds an untouched demo, and undo restores it.
 
 **Tracks** (left of the timeline)
-- A row per voice: its dot (lit while it sounds), solo, mute, level, and instrument. Click a row to edit that voice; the row being edited also holds transpose (−12 −1 +1 +12, the whole voice) and clear, plus remove for voices 3–10. "+ voice" adds voices 3–10, each with its own colour and starting instrument.
-- The drums row: solo, mute, level, a line saying how the drums are stored (how many patterns, how long, how many slots), and clear drums.
+- A row per voice: its dot (lit while it sounds), solo, mute, ⋯, ✕ (remove; voices 2–10; later voices move up a number) and instrument. On a desktop the rows scroll inside the tracks column, which is as tall as the timeline beside it, so the drums row stays put. Click a row to edit that voice. ⋯ opens the row's settings: level and glide (type 9; when it's on, what it adds: 4 bytes for any number of voices), and for the row being edited transpose (−12 −1 +1 +12, the whole voice), chords and clear. The editor remembers whether it's open. A folded row shows what isn't at its default as chips (−6 dB, glide). "+ voice" adds voices 3–10, each with its own colour and starting instrument.
+- Chords: a voice's "chords…" menu lets it hold chords (notes on top of each other), or groups another voice into it (one lane, with this voice's instrument and level). A chord lane shows as one row with a doubled dot and edits like any voice on the piano roll; it's stored as a voice group (type 6), as many voices as notes sound at once, so it can't take a note that would need an 11th voice. Its row offers ungroup (back to separate voices, one per line, saving the group's 4 bytes) and split off (one line out into a voice of its own). The phone's keyboard view can't show overlapping notes, so it sends a chord lane to the piano roll.
+- The drums row: solo, mute, ⋯ (level), a line saying how the drums are stored (how many patterns, how long, how many slots), and clear drums.
 - Solo and mute only change what you hear. Level (full to −30 dB in 2 dB steps) is saved in the sequence (type 3), goes through undo and changes the playing sound straight away.
 
 **Tool bar** (above the timeline)
@@ -278,8 +354,8 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 
 **Drums** (under the notes, on the same timeline)
 - Written as they play: click a cell for a full hit, again for a soft one (drawn fainter; type 4), again to clear; drag to paint. Click a drum name to hear it. Nothing repeats unless it's written or duplicated, and the drums play only where they're written.
-- The editor works out the stored form itself after every edit: it cuts the drums into equal slots of 1 to 4 bars, one pattern per different slot, the slots in order, with silent slots wherever there's nothing for as long as the voices go on; of the cuts that don't lengthen the sequence and need at most 8 patterns, the shortest text wins. An edit that would need more than 8 patterns at every cut is refused, with a message. A sequence read in (a link, a demo, a file, an older save) has its drums written out the way they play, then cut the same way, so it plays the same and is often shorter.
-- Rhythms: a menu on the drums track of ready-made beats, like an old home organ's rhythm buttons, each two bars with a one-bar fill that can stand in every 4 or 8 bars. A rhythm fills the whole song, or the drums' selection; a song with no notes yet takes the rhythm's time and grid, and rhythms that don't fit a song with notes are greyed out with the reason. Undo brings back what was there.
+- The editor works out the stored form itself after every edit: it cuts the drums into equal slots of 1 to 4 bars, one pattern per different slot, the slots in order, with silent slots wherever there's nothing for as long as the voices go on; of the cuts that don't lengthen the sequence and need at most 8 patterns, the shortest text wins; if none keeps the length, the one that adds the least silence (up to the end of its last slot) does. An edit that would need more than 8 patterns at every cut is refused, with a message. A sequence read in (a link, a demo, a file, an older save) has its drums written out the way they play, then cut the same way, so it plays the same and is often shorter.
+- Rhythms: a menu on the drums track of ready-made beats, like an old home organ's rhythm buttons, each two bars with a one-bar fill that can stand in every 4 or 8 bars. A rhythm fills the whole song, or the drums' selection; a song with no notes yet takes the rhythm's time and grid, and rhythms that don't fit a song with notes are greyed out with the reason. The shuffle, swing, slow rock and jazz waltz are written on the 16th grid with 8th swing at 100 (exactly their triplet timing), so they fit straight songs too; choosing one swings the song, notes included. Undo brings back what was there.
 - The strip above the drums shows the result, a letter per slot (a repeat dimmed), and is the drums' own selection strip: drag across it to select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶, or double-click (double-tap) a lettered block to select that slot. While playing, the playing slot is outlined and the playhead runs from the letters down through the drum rows.
 
 **Playback**
@@ -301,13 +377,13 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 - Ranges: shift (or the select button) picks several; copy, cut, paste, delete, shorter and longer act on the whole range. The copy is shared with the piano roll.
 
 **Output**
-- The encoded sequence panel is outlined in the accent colour: the `sq1:` text, which is what gets copied however the song will travel, and under it one line saying where it can go: green "fits a text message: sends from any meshcore app", amber "too long for a text message: apps that play sq1 can still send it (as a datagram)", or red. Copy (the main action), copy link (`#sq1.` + base64url), decode (paste a string to load it), export .mid (what it plays; inside claude.ai it comes as a .zip). A folded "for developers" section shows the datagram's bytes as hex and how many fit with a given sender name (any name, to see how its length changes the room; 12 characters assumed when it's empty).
+- The encoded sequence panel is outlined in the accent colour: the `sq1:` text, which is what gets copied however the song will travel, and under it one line saying where it can go: green "fits a text message: sends from any meshcore app", amber "too long for a text message: apps that play sq1 can still send it (as a datagram)", or red. Copy (the main action), copy link (`#sq1.` + base64url), decode (paste a string to load it), export .mid (what it plays; inside claude.ai it comes as a .zip), export .wav (the sound, rendered offline with the same synth, mix, headroom and curve as playback: twice through, then one beat into the third pass a 3-second fade, 40 dB down then to silence; mono, 16-bit, 44.1 kHz). A folded "for developers" section shows the datagram's bytes as hex and how many fit with a given sender name (any name, to see how its length changes the room; 12 characters assumed when it's empty).
 - MIDI import: see below. After import the drums are cut again like any other.
 
 ## MIDI → sq1 (lossy, done by the encoder)
 1. One voice per track, up to 10: voice 1 is the busiest track in the upper half by middle pitch, voice 2 the lowest track (the bass), then the rest in file order. Each voice takes its track's first program change, if any. Any voice can be repointed to another track, to "all tracks except drums", or to none. The composer does this by default; meshseq.py does with `--split` (its default stays voice 1 = everything except drums, voice 2 = none, which keeps strings short). Drums come from channel 10.
 2. Starts and ends snap to the grid (halves round up). The composer tries each grid (1/8, 1/8 triplets, 1/16, 1/16 triplets, 1/32, 1/32 triplets) with the same picks and starts on the coarsest that keeps everything in place (preferring grids on which the whole piece fits in the composer's 4096 steps; a longer piece is cut at the last whole bar that fits): no two notes or hits merged by landing on one step, and none moved by more than a 32nd of a beat (played-in timing stays well inside that). Its grid menu lists, for each, what would merge or shift and how many characters it comes to; the editor's grid follows the choice. meshseq.py does the same with `--grid auto` (its default) and prints what coarser grids would merge or shift; a number forces a grid. For the same file and picks both choose the same grid.
-3. Skyline per voice: highest note at each onset; a lower note starting under a sustained higher note is dropped.
+3. Skyline per voice: highest note at each onset; a lower note starting under a sustained higher note is dropped. A voice set to chords instead keeps every note (two at one pitch and step are one, the longer, at the louder velocity) and becomes a voice group (type 6), spread over voices by the rule there; if the chord voices would need more than 10 voices in all, the last one falls back to its top note, and so on. The composer has a "top note / chords" choice beside each voice (top note by default); meshseq.py takes `--chords` with the voice numbers. For the same file and picks both give the same bytes.
 4. Gaps shorter than 2 steps join the previous note.
 5. The first time signature (meta FF 58) sets the bar when nn × 4 × grid / 2^dd is a whole number from 1 to 255; otherwise bars are 4 beats. Leading silence shared by all parts is removed in whole bars, so the music stays on the beat. If the music then starts partway into the first bar, that's a pickup (type 5), unless a busy drum running order would need more than 8 patterns with it; then the silence stays as rests.
 6. Each voice gets the 29-semitone range covering most of its notes; outliers move by octaves.
@@ -323,9 +399,9 @@ The demo page at meshseq.mxdash.net. None of this affects the format; it's liste
 9. meshseq.py cuts whole bars from the end if the text is over the limit (`--no-truncate` keeps everything); a running order is cut with it.
 
 ## Test strings
-`test-vectors.json` has all of these and more (32nd grids, ties and trailing rests, long repeats, the demos, and strings a decoder must reject), with every expected note and drum hit, in a form a test can check automatically. `tests/check_vectors.py` and `tests/check-vectors.js` check the two reference decoders against it. The short list:
+`test-vectors.json` has all of these and more (32nd grids, ties and trailing rests, long repeats, the demos, and strings a decoder must reject), with every expected note and drum hit, in a form a test can check automatically. `tests/check_vectors.py` and `tests/check-vectors.js` check the two reference decoders against it. Conventions a checker needs: a voice is listed when it has notes or a trailing rest (a voice with neither is left out); a field is left out when it's empty or at its default (`ends_at`, `level`, `swung_starts` for a voice without notes, `glide` and `glides_from` for a voice that doesn't glide or has no notes); `patterns` lists the patterns the running order plays (the hits are the same either way); and `swung_starts` are decimals, so compare them within 1e-9, not digit for digit. The short list:
 
-Each decodes as described in the composer, sq1-player.js and meshseq.py. "steps" is the sequence length in grid steps; "hits" counts every drum hit over that length.
+Each decodes as described in the composer, sq1-player.js and meshseq.py. "steps" is the sequence length in grid steps; "hits" counts every drum hit over that length. A `|` in a string is written `\|` in the table (markdown would split the cell there); the string itself has a plain `|`.
 
 | case | text | expect |
 |---|---|---|
@@ -333,7 +409,7 @@ Each decodes as described in the composer, sq1-player.js and meshseq.py. "steps"
 | core, 7/8 (bar byte 14) | `sq1:MoRuVqxj00tc8jXj[CIAnBB8A` | 20 bytes, 14 steps/bar, 150 bpm, 28 steps, 6 notes, 22 hits |
 | 3/4 with an arrangement | `` sq1:*t0C`qb*xtZ.wn#2}JOKK2bcQAXL7F:CCt`AY4CAEARA)A"ClBI `` | 42 bytes, 12 steps/bar, 204 steps, 48 notes, 60 hits, order AAABAAABAAABAAABC (C is silent) |
 | drums only, empty main pattern | `sq1:*t,B$A.F{W$AB8UqEA;vIA|L$A` | 21 bytes, 64 steps, 35 hits, order BBBC. Without the extension: no drums, nothing plays |
-| unknown extension block | `sq1:Mo2vVqxj00tc8jXj[CIAnBB8c)$AqIA` | the 7/8 case plus a type 9 block (3 bytes): must play exactly like the 7/8 case |
+| unknown extension block | `sq1:Mo2vVqxj00tc8jXj[CIAnBB8U<$AqIA` | the 7/8 case plus a type 99 block (3 bytes): must play exactly like the 7/8 case |
 | more voices (type 2) | `sq1:*t#BM5|9v*us_MfTfZa"sBTq(a{A,A` | 24 bytes, 16 steps, voices 1–4 with 3, 1, 1, 1 notes (instruments 81, 38, 4, 89). Without the extension: voices 1 and 2 only |
 | loop flag (header bit 7) | `sq1:Moo5Vqxj00tc8jXj[CIAnBB8A` | the 7/8 case with header byte 2 = `8d`: plays the same and should repeat until stopped. Without the bit: plays once |
 | levels (type 3) | `sq1:*tECM5C!v*hQys]K9L3jr@^QRtuWTX:C,>j"wQtW|~KC$ces` | 39 bytes, 64 steps, voices 1–3 with 16, 8, 2 notes; voice 2 at level 10, voice 3 at 5, drums at 12. Without the extension: all at full level |
@@ -341,5 +417,9 @@ Each decodes as described in the composer, sq1-player.js and meshseq.py. "steps"
 | pickup (type 5) | `sq1:*t0CVqm0*x+B;OMUmfbaYL5FRtnBQA` | 24 bytes, 3/4, 28 steps, 9 notes, 7 hits; pickup 4 (the first bar line 4 steps in). Plays the same without the extension |
 | types 1 and 5 | `sq1:*t?BM5"Q0$u0O95FAwAYGOnn:CAAAGBtWX}4AAAYgAQAJt(F$A` | 41 bytes, 64 steps, 5 notes, 24 hits, pickup 4, stored order AABC (an AAAB order written against the bars, cut at the pickup) |
 | types 1, 3 and 4 | `sq1:*t?BM5s_^~B"uLi"AeH"RtmBY4AeE"jL}}bLJt,7AA` | 34 bytes, 64 steps, order AAAB, B's snare roll starting soft (4 soft hits of 39), drums at level 13 |
+| voice groups (type 6) | `` sq1:*tECM5V/b,RT])pB$PNgvC7F:C]C\|?0XbL7XUJaAk"0Ec7NB~CT/KyN^`hqCU7a"rPmiL1mBdBA `` | 61 bytes, 32 steps, voices 1–6 with 4, 4, 4, 4, 3, 2 notes; voices 3–6 are one group (an electric piano at level 12). Without the extension: six separate voices |
+| message (type 7) | `` sq1:Mo2vVqxj00tc8jXj[CIAnBB85tT/MC,$9tzPVo,Xefh`\|LcgAwkbjL=~x5g `` | 48 bytes: the 7/8 case with the message "happy birthday · bob 🎂" (25 bytes of UTF-8). Without the extension: the same, no message |
+| swing (type 8) | `sq1:*tECM5TtQ&)APDm<rP^)>C2BQ@yA{Bo@%ACt_)B":F.I` | 36 bytes, 16 steps, 12 notes, 20 hits, swing 50 on 8ths: each off-beat 8th a third of a step late, the 16ths between a sixth. Without the extension: straight |
+| glide (type 9) | `sq1:*t#BM5~9v*hQ])uC@Zheqi%z5B;CAA` | 24 bytes, 16 steps, 4 + 6 notes; voice 2 glides into its notes at steps 4, 6 and 14 (step 10 follows a rest, step 12 repeats a pitch). Without the extension: every note starts cleanly |
 
 Byte by byte, the arrangement case: `44 50 1d 0c` header (revision 4, 16th grid, 120 bpm, voice 1 + drums + bar byte + extensions, 1-bar patterns; bar 12 steps), `3d 51 0c` + 12 event bytes (voice 1), `05 01 00 10 01` (main pattern: kick, closed hat), then the extension `01 10` (type 1, 16 bytes): `02` (two extra patterns), `60 15 00 40 05` (B: low and high block), `00` (C: silent), order `02 20 02 20 02 20 02 20 40` (A×3 B, four times, then C).

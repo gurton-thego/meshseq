@@ -14,7 +14,7 @@ SENDING
   As text (default): "sq1:" followed by the payload in basE91. Works in any
   MeshCore client: channels, direct messages, room servers.
   As a channel datagram: the payload bytes in a MeshCore group data packet,
-  inside an envelope laid out like MCO Advanced's: sender name length
+  inside MCO Advanced's envelope, adopted as is: sender name length
   (varuint), sender name, 0x44 (the format byte: sq1, revision 4), payload;
   163 bytes in all. Clients that don't play sq1 never show basE91. Data type
   0xFFFF (the development value) while testing; the permanent one is open.
@@ -146,6 +146,7 @@ USAGE
 
 import copy
 import argparse
+import re
 import math
 import os
 import struct
@@ -161,6 +162,13 @@ MAXEVENTS = 65535  # per voice, after repeats: far beyond any one message
 EXT_LEVELS = 3      # extension block type: part levels
 EXT_SOFT = 4        # extension block type: soft drum hits
 EXT_PICKUP = 5      # extension block type: pickup (steps before the first bar line)
+EXT_GROUPS = 6      # extension block type: voice groups (voices that make one chord part)
+EXT_MESSAGE = 7     # extension block type: a message (a line of text that travels with the song)
+EXT_SWING = 8       # extension block type: swing (the second step of each pair comes late)
+EXT_GLIDE = 9       # extension block type: glide (voices that slide from note to note)
+GLIDE_SEC, GLIDE_PER, GLIDE_MAX = 0.072, 0.008, 0.16  # a glide takes GLIDE_SEC + GLIDE_PER per semitone, at most GLIDE_MAX or half the note
+MIDI_GLIDE_TIME = 8  # portamento time (controller 5) in exported MIDI; synths read it differently, this is short on most
+MESSAGE_MAX = 40    # characters (code points) a message keeps
 FULL_LEVEL = 15     # levels 0-15; each step below full is 2 dB quieter
 SOFT_GAIN = 10 ** (-10 / 20)  # soft drum hits play 10 dB below full
 
@@ -543,7 +551,8 @@ def derive_drums(song, f):
     """The drums `f` (see drum_flat) cut into equal slots of 1 to 4 bars, one pattern per different slot, the slots
     in order: they play exactly as written, with silent slots for as long as the voices go on. Of the cuts that don't
     make the sequence longer and need at most MAXPATS patterns, the one with the shortest payload wins (the shorter
-    slot on a tie). None when no cut fits."""
+    slot on a tie). If none keeps the length, the one that adds the least silence (to the end of its last slot) wins,
+    as in the editor. None when no cut fits at all."""
     d0 = song["drums"]
 
     def make(bars, pats, order):
@@ -565,7 +574,8 @@ def derive_drums(song, f):
     for bars in range(1, 5):
         P = bars * bar
         n = -(-total // P)
-        if n * P > MAX_STEPS or max(v_end, n * P) > longest:
+        over = max(0, max(v_end, n * P) - longest)
+        if n * P > MAX_STEPS:
             continue
         keys, pats, order = {}, [], []
         for i in range(n):
@@ -583,9 +593,9 @@ def derive_drums(song, f):
             size = len(encode_song(stored_of({**song, "drums": d}))[0])
         except ValueError:
             continue
-        if best is None or size < best[0]:
-            best = (size, d)
-    return best[1] if best else None
+        if best is None or (over, size) < (best[0], best[1]):
+            best = (over, size, d)
+    return best[2] if best else None
 
 
 def literalize(song):
@@ -810,6 +820,119 @@ def soft_bytes(index, hits, soft, P):
     return bytes([index]) + pattern_bytes(marked, mask, P) if mask else b""
 
 
+_MSG_SPACE = re.compile("[\t\n\r\v\f\u2028\u2029]")
+_MSG_DROP = re.compile("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def swing_unit(song):
+    """Swing (type 8): how many grid steps the swung 8th (or, with swing16, 16th) is, or 0 where swing does nothing
+    (no swing, a triplet grid, or a grid coarser than what swings)."""
+    spq = song["spq"]
+    d = 4 if song.get("swing16") else 2
+    return spq // d if song.get("swing", 0) > 0 and spq % 3 and spq % d == 0 else 0
+
+
+def swing_of(song):
+    """How late the second 8th (or 16th) of each pair comes, in steps: up to a third of it (the pair splits 2 to 1)."""
+    u = swing_unit(song)
+    return u * min(song["swing"], 100) / 300 if u else 0
+
+
+def swung_step(song, st, lead=None):
+    """A stored step's time, in steps: with swing, the second 8th (or 16th) of each pair, counted from the bar lines
+    (so a pickup counts from where its bar would begin), comes late, and the steps between move in proportion. The
+    player's swungStep does the same, with the same arithmetic."""
+    u = swing_unit(song)
+    if not u:
+        return st
+    sh = swing_of(song)
+    lead = lead_of(song) if lead is None else lead
+    x = ((st + lead) % (2 * u) + 2 * u) % (2 * u)
+    return st + (x * (u + sh) / u if x <= u else u + sh + (x - u) * (u - sh) / u) - x
+
+
+def glide_froms(v):
+    """Glide (type 9): for each of a voice's notes in time order, the pitch it slides in from, or None. In a voice that
+    glides, a note slides from the one before it when that one ends as it starts, or later (legato), at another pitch;
+    after a rest a note starts cleanly. The slide takes GLIDE_SEC + GLIDE_PER a semitone (at most GLIDE_MAX, or half the note). The player's glideFroms does the same."""
+    if not v.get("glide"):
+        return [None] * len(v["notes"])
+    ns = v["notes"]
+    return [ns[i - 1][2] if i and ns[i - 1][0] + ns[i - 1][1] >= n[0] and ns[i - 1][2] != n[2] else None
+            for i, n in enumerate(ns)]
+
+
+def clean_message(t):
+    """A message as every sq1 tool keeps it (the editor's cleanMessage does the same): line breaks and tabs become
+    spaces, other control characters and direction overrides are dropped, runs of spaces become one, and it's trimmed
+    and cut to MESSAGE_MAX characters (code points)."""
+    s = re.sub(" {2,}", " ", _MSG_DROP.sub("", _MSG_SPACE.sub(" ", str(t or "")))).strip()
+    return s[:MESSAGE_MAX].strip()
+
+
+SPREAD_NEW = 1000  # the cost of starting a new voice when spreading chords: more than any move, so only when a note must
+
+
+def spread_chords(notes):
+    """A chord part's notes ([s, l, p] each), spread over one-note-at-a-time voices: a list of note lists.
+
+    Notes that start together are a chord: its notes go to the voices free by then in pitch order (top note to the
+    highest voice, and so on down), so the lines never cross, each line moving as little as it can in that order. A note
+    no voice can take (none free, or the line would span more than 29 semitones) starts a new voice. A note under a
+    same-pitch note that starts later is cut short there. The editor's spreadChords does exactly the same, so both give
+    the same bytes.
+    """
+    ns = sorted(([n[0], n[1], n[2]] for n in notes), key=lambda n: (n[0], -n[2]))
+    held = {}
+    for n in ns:
+        m = held.get(n[2])
+        if m is not None and m[0] + m[1] > n[0]:
+            m[1] = n[0] - m[0]
+        held[n[2]] = n
+    live = [n for n in ns if n[1] > 0]
+    lines = []  # [notes, end, last, lo, hi]
+    a = 0
+    while a < len(live):
+        b = a
+        while b < len(live) and live[b][0] == live[a][0]:
+            b += 1
+        G, s, a = live[a:b], live[a][0], b  # a chord, highest first
+        free = sorted((i for i, v in enumerate(lines) if v[1] <= s), key=lambda i: (-lines[i][2], i))
+        n, m = len(G), len(free)
+
+        def fits(i, j):
+            v = lines[free[j]]
+            return max(v[4], G[i][2]) - min(v[3], G[i][2]) <= 28
+
+        def move(i, j):
+            return abs(G[i][2] - lines[free[j]][2])
+
+        inf = float("inf")  # the cheapest in-order match of the chord's notes to the free voices (both highest first)
+        C = [[(0 if j else i * SPREAD_NEW) for j in range(m + 1)] for i in range(n + 1)]
+        for i in range(1, n + 1):
+            for j in range(1, m + 1):
+                take = C[i - 1][j - 1] + move(i - 1, j - 1) if fits(i - 1, j - 1) else inf
+                C[i][j] = min(take, C[i][j - 1], C[i - 1][j] + SPREAD_NEW)
+        to = [-1] * n
+        i, j = n, m
+        while i > 0:  # ties: leave the lower voice free, then take, then a new voice
+            if j > 0 and C[i][j] == C[i][j - 1]:
+                j -= 1
+            elif j > 0 and fits(i - 1, j - 1) and C[i][j] == C[i - 1][j - 1] + move(i - 1, j - 1):
+                to[i - 1] = free[j - 1]
+                i, j = i - 1, j - 1
+            else:
+                i -= 1
+        for k, x in enumerate(G):
+            if to[k] < 0:
+                lines.append([[], 0, x[2], x[2], x[2]])
+                to[k] = len(lines) - 1
+            v = lines[to[k]]
+            v[0].append(x)
+            v[1], v[2], v[3], v[4] = x[0] + x[1], x[2], min(v[3], x[2]), max(v[4], x[2])
+    return [v[0] for v in lines]
+
+
 def encode_song(song):
     """Returns (payload bytes, truncated flag)."""
     spq = song["spq"]
@@ -845,7 +968,23 @@ def encode_song(song):
             soft_data += soft_bytes(j, h, softs_w[j], plan[0])
     pickup = int(song.get("pickup") or 0)
     has_pickup = 0 < pickup < bar_steps(song)
-    if arr or extra or levels or soft_data or has_pickup:
+    # voice groups: each a mask of the voices in it that have notes; a group needs two
+    group_data = []
+    for ks in song.get("groups") or []:
+        m = n = 0
+        for k in ks:
+            if k < min(MAXVOICES, len(song["parts"])) and voice_events(song["parts"][k]) and not m & (1 << k):
+                m |= 1 << k
+                n += 1
+        if n >= 2:
+            group_data += [m & 0xFF, m >> 8]
+    msg_data = list(clean_message(song.get("message")).encode("utf-8"))  # a message (type 7)
+    swing = max(0, min(100, rnd(song.get("swing") or 0)))  # swing (type 8)
+    glide_mask = 0  # glide (type 9): the voices that slide from note to note
+    for k, v in enumerate(song["parts"]):
+        if v.get("glide") and k < MAXVOICES and voice_events(v) and v["notes"]:
+            glide_mask |= 1 << k
+    if arr or extra or levels or soft_data or has_pickup or group_data or msg_data or swing or glide_mask:
         parts |= 16
     if song.get("loop"):
         parts |= 128
@@ -897,6 +1036,14 @@ def encode_song(song):
         out += bytes([EXT_SOFT] + varint(len(soft_data))) + soft_data
     if has_pickup:
         out += bytes([EXT_PICKUP, 1, pickup])
+    if group_data:
+        out += bytes([EXT_GROUPS] + varint(len(group_data)) + group_data)
+    if msg_data:
+        out += bytes([EXT_MESSAGE] + varint(len(msg_data)) + msg_data)
+    if swing:  # 8th swing unless it says 16ths
+        out += bytes([EXT_SWING, 2, swing, 1] if song.get("swing16") else [EXT_SWING, 1, swing])
+    if glide_mask:
+        out += bytes([EXT_GLIDE, 2, glide_mask & 0xFF, glide_mask >> 8])
     return bytes(out), truncated
 
 
@@ -938,6 +1085,8 @@ def decode_song(b):
         i += 3
         if n & 0x80:
             need(1)
+            if b[i] & 0x80:
+                raise ValueError(DAMAGED_COUNT)
             n = (n & 0x7F) | (b[i] << 7)
             i += 1
         need(n)
@@ -1005,13 +1154,15 @@ def decode_song(b):
     if b[2] & 4:
         read_pattern(song["drums"]["hits"])
     if b[2] & 16:
-        pend_levels, pend_soft = {}, {}  # applied after every block is read: blocks may come in any order
+        pend_levels, pend_soft, pend_groups, pend_glide = {}, {}, [], 0  # applied after every block is read: blocks may come in any order
         while i < len(b):
             need(2)
             typ, n = b[i], b[i + 1]
             i += 2
             if n & 0x80:
                 need(1)
+                if b[i] & 0x80:
+                    raise ValueError(DAMAGED_COUNT)
                 n = (n & 0x7F) | (b[i] << 7)
                 i += 1
             need(n)
@@ -1053,6 +1204,20 @@ def decode_song(b):
                     read_pattern(h)
                     pend_soft[j] = h
                 limit = len(b)
+            elif typ == EXT_GLIDE and n >= 2:
+                pend_glide |= b[i] | (b[i + 1] << 8)  # a voice mask, low byte first
+            elif typ == EXT_SWING and n:
+                if b[i]:
+                    song["swing"] = min(b[i], 100)
+                    if n >= 2 and b[i + 1] == 1:
+                        song["swing16"] = True
+            elif typ == EXT_MESSAGE:
+                m = clean_message(bytes(b[i:end]).decode("utf-8", errors="replace"))
+                if m:
+                    song["message"] = m
+            elif typ == EXT_GROUPS:
+                for j in range(i, end - 1, 2):
+                    pend_groups.append(b[j] | (b[j + 1] << 8))  # a voice mask per group, low byte first
             elif typ == EXT_PICKUP and n:
                 if 1 <= b[i] < bar_steps(song):  # steps before the first bar line; 0 or a whole bar or more means none
                     song["pickup"] = b[i]
@@ -1064,6 +1229,18 @@ def decode_song(b):
                 song["drums"]["level"] = L
             elif k < len(song["parts"]):
                 song["parts"][k]["level"] = L
+        # voice groups: at least two voices that are there; a voice belongs to one group at most
+        in_group, groups = set(), []
+        for m in pend_groups:
+            ks = [k for k in range(MAXVOICES) if m & (1 << k) and k < len(song["parts"]) and song["parts"][k]["notes"] and k not in in_group]
+            if len(ks) >= 2:
+                in_group.update(ks)
+                groups.append(ks)
+        if groups:
+            song["groups"] = groups
+        for k, v in enumerate(song["parts"]):  # glide (type 9)
+            if pend_glide & (1 << k) and v["notes"]:
+                v["glide"] = True
         for j, h in pend_soft.items():
             pat = song["drums"]["hits"] if j == 0 else (song["drums"]["extra"][j - 1] if j - 1 < len(song["drums"]["extra"]) else None)
             if pat is None:
@@ -1099,23 +1276,30 @@ def _vlq(n):
 
 
 def write_midi(path, song, velocity=127):
-    """Voice n on channel n (voice 10 on channel 11), drums on channel 10. `song` is as decoded; with a pickup,
-    everything starts that far into the first bar, so the bars line up in other software."""
+    """Voice n on channel n (voice 10 on channel 11), drums on channel 10; a voice group plays on its first voice's
+    channel. `song` is as decoded; with a pickup, everything starts that far into the first bar, so the bars line up
+    in other software."""
     spq = song["spq"]
     division = spq * 120
     tick = division // spq
     off = lead_of(song)
+    tk = lambda st: off * tick + rnd(swung_step(song, st) * tick)  # a step's tick, swung (type 8)
     total = song_length(song)
     events = []  # (tick, order, bytes)
-    chan = lambda k: k if k < 9 else k + 1  # channel 10 is the drums
+    own = list(range(len(song["parts"])))  # a voice group plays on its first voice's channel
+    for ks in song.get("groups") or []:
+        for k in ks:
+            own[k] = ks[0]
+    chan = lambda k: own[k] if own[k] < 9 else own[k] + 1  # channel 10 is the drums
     for k, v in enumerate(song["parts"]):
         ch = chan(k)
+        o = 2 if v.get("glide") else 0  # a voice that glides keeps its notes overlapping: synths glide on legato
         for s, l, p in v["notes"]:
-            events.append(((off + s) * tick, 1, bytes([0x90 | ch, p, velocity])))
-            events.append(((off + s + l) * tick, 0, bytes([0x80 | ch, p, 0])))
+            events.append((tk(s), 1, bytes([0x90 | ch, p, velocity])))
+            events.append((tk(s + l), o, bytes([0x80 | ch, p, 0])))
     for s, k, soft in drum_events(song, total):  # soft hits: velocity 71, about 10 dB down on a GM synth
-        events.append(((off + s) * tick, 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
-        events.append(((off + s + 1) * tick, 0, bytes([0x89, KIT_GM[k], 0])))
+        events.append((tk(s), 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
+        events.append((tk(s + 1), 0, bytes([0x89, KIT_GM[k], 0])))
     events.sort(key=lambda e: (e[0], e[1]))
 
     trk = bytearray()
@@ -1124,14 +1308,18 @@ def write_midi(path, song, velocity=127):
     if meter:
         trk += b"\x00\xFF\x58\x04" + bytes([meter[0], meter[1], 24, 8])
     for k, v in enumerate(song["parts"]):
-        trk += b"\x00" + bytes([0xC0 | chan(k), v["voice"] & 0x7F])
+        if own[k] == k:
+            trk += b"\x00" + bytes([0xC0 | chan(k), v["voice"] & 0x7F])
     cc7 = lambda L: rnd(127 * math.sqrt(level_gain(L)))  # levels as channel volume (GM applies it as a square law)
     for k, v in enumerate(song["parts"]):
-        if v.get("level") is not None and v["level"] < FULL_LEVEL:
+        if own[k] == k and v.get("level") is not None and v["level"] < FULL_LEVEL:
             trk += b"\x00" + bytes([0xB0 | chan(k), 7, cc7(v["level"])])
     dl = song["drums"].get("level")
     if dl is not None and dl < FULL_LEVEL:
         trk += b"\x00" + bytes([0xB9, 7, cc7(dl)])
+    for k, v in enumerate(song["parts"]):  # glide as portamento: on (controller 65), with a short time (controller 5)
+        if own[k] == k and any(own[j] == k and w.get("glide") for j, w in enumerate(song["parts"])):
+            trk += b"\x00" + bytes([0xB0 | chan(k), 65, 127]) + b"\x00" + bytes([0xB0 | chan(k), 5, MIDI_GLIDE_TIME])
     last = 0
     for t, _, msg in events:
         trk += _vlq(t - last) + msg
@@ -1167,6 +1355,53 @@ def extract_line(midi, spq, pick, min_rest=2):
         if 0 < b[0] - a[1] < min_rest:
             a[1] = b[0]
     return line, len(sel)
+
+
+def extract_chords(midi, spq, pick):
+    """Every note of the picked tracks on the grid, for a chord voice: [[start, end, pitch, velocity], ...]. Two at one
+    pitch and step are one (the longer, at the louder velocity). The editor's extractChords does the same."""
+    step = midi.division / spq
+    sel = [n for n in midi.notes if pick(n)]
+    on = {}
+    for n in sel:
+        s = rnd(n.start / step)
+        e = max(rnd(n.end / step), s + 1)
+        cur = on.get((s, n.pitch))
+        on[(s, n.pitch)] = [s, max(e, cur[1] if cur else 0), n.pitch, max(n.velocity, cur[3] if cur else 0)]
+    return sorted(on.values(), key=lambda n: (n[0], -n[2])), len(sel)
+
+
+def split_chords(song):
+    """Chord voices (a part with "chords": True) become voice groups: each one's notes spread over voices
+    (spread_chords), the first in its place and the rest after every other voice, each with its instrument and level,
+    and its range starting at its lowest note. The editor's splitChords does the same."""
+    if not any(v.get("chords") for v in song["parts"]):
+        return song
+    parts, extra, groups = [], [], []
+    n_parts = len(song["parts"])
+    for k, v in enumerate(song["parts"]):
+        plain = {key: val for key, val in v.items() if key != "chords"}
+        if not v.get("chords"):
+            parts.append(plain)
+            continue
+        lines = spread_chords(v["notes"])
+
+        def line(notes, first):
+            o = dict(plain, notes=notes)
+            if not first:
+                o.pop("end", None)
+            if notes:
+                o["base"] = min(min(n[2] for n in notes), 128 - SPAN)
+            return o
+        parts.append(line(lines[0] if lines else [], True))
+        if len(lines) < 2:
+            continue
+        ks = [k]
+        for L in lines[1:]:
+            ks.append(n_parts + len(extra))
+            extra.append(line(L, False))
+        groups.append(ks)
+    return dict(song, parts=parts + extra, groups=groups)
 
 
 def choose_base(pitches):
@@ -1248,11 +1483,12 @@ def auto_voices(rows):
 
 def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2, bpm=None,
                    voice1=DEFAULT_VOICE, voice2=DEFAULT_VOICE2, report=None, patterns=1, meter=True,
-                   picks=None, instruments=None):
+                   picks=None, instruments=None, chords=()):
     """drums_bars: 0 for no drums, else 1-4. patterns: up to 8 drum patterns in a running order.
     meter: take the bar length from the file's first time signature.
     picks/instruments: one note filter (or None) and one GM program (or None for the default) per
-    voice, for more than two voices; they replace pick1/pick2/voice1/voice2."""
+    voice, for more than two voices; they replace pick1/pick2/voice1/voice2.
+    chords: the voices (0-based) that keep every note, as voice groups, instead of the top note."""
     report = report if report is not None else {}
     if picks is None:
         picks, instruments = [pick1, pick2], [voice1, voice2]
@@ -1269,13 +1505,29 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
             song["bar"] = 0
         report["meter"] = (f"{nn}/{1 << dd}", bool(bar_from_timesig(nn, dd, spq)))
     bar = bar_steps(song)
-    lines = []
-    for k in range(len(song["parts"])):
-        pick = picks[k] if k < len(picks) else None
-        if pick is None:
-            lines.append(([], 0))
-        else:
-            lines.append(extract_line(midi, spq, pick, min_rest))
+    # a voice set to chords keeps every note; if they'd need more than the 10 voices a sequence holds, the last one
+    # falls back to its top note, and so on (the same rule as the editor)
+    n_parts = len(song["parts"])
+    pick_of = lambda k: picks[k] if k < len(picks) else None
+    as_chords = [bool(pick_of(k)) and k in set(chords or ()) for k in range(n_parts)]
+
+    def line_of(k):
+        if pick_of(k) is None:
+            return [], 0
+        return extract_chords(midi, spq, pick_of(k)) if as_chords[k] else extract_line(midi, spq, pick_of(k), min_rest)
+    lines = [line_of(k) for k in range(n_parts)]
+
+    def need():
+        return sum(max(1, len(spread_chords([[s, e - s, p] for s, e, p, _ in lines[k][0]]))) if as_chords[k] else 1
+                   for k in range(n_parts))
+    report["chords_dropped"] = []
+    for k in range(n_parts - 1, -1, -1):
+        if need() <= MAXVOICES:
+            break
+        if as_chords[k]:
+            as_chords[k] = False
+            lines[k] = line_of(k)
+            report["chords_dropped"].append(k)
     step = midi.division / spq
     vel = {}  # (step, sound) -> loudest velocity there
     for n in midi.notes:
@@ -1305,9 +1557,11 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
         if not line:
             continue
         v["base"] = choose_base([n[2] for n in line])
+        if as_chords[k]:
+            v["chords"] = True  # every pitch kept: its voices each keep to 29 semitones
         folded = 0
         for s, e, p, _ in line:
-            q = fold(p, v["base"])
+            q = p if as_chords[k] else fold(p, v["base"])
             folded += q != p
             v["notes"].append([s - offset, e - s, q])
         report[f"voice{k + 1}"] = (len(line), src, folded)
@@ -1334,7 +1588,7 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
         stored_of(song)
     except ValueError:  # too many drum patterns with a pickup: keep the leading rest instead
         song.pop("pickup", None)
-    return song
+    return split_chords(song)
 
 
 # The grids an import can use, coarsest first. Each is tried with the same picks: how many notes and drum hits it keeps
@@ -1432,13 +1686,22 @@ def fit_text(song, limit, datagram=False):
 
 # ---------------------------------------------------------------------- CLI
 
+DAMAGED_COUNT = "this sequence has a length over 16383 bytes, so it may be damaged"
+
+
 def clean_text(t):
     """Text that went through a phone keyboard or a chat app: curly quotes and the ellipsis character go back
     to plain characters, and whitespace and invisible characters (none of which basE91 uses) are dropped."""
     for c in "\u201C\u201D\u201E\u201F\u2033\u02BA":
         t = t.replace(c, '"')
     t = t.replace("\u2026", "...")
-    return "".join(ch for ch in t if not ch.isspace() and ch not in "\u200B\u200C\u200D\u2060\uFEFF")
+    return "".join(ch for ch in t if ch not in TEXT_DROP)
+
+
+# the characters the text form drops (whitespace and invisible ones; none are in basE91). the player's cleanText
+# drops exactly these too
+TEXT_DROP = set("".join(chr(c) for c in [*range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680, *range(0x2000, 0x200E),
+                                         0x2028, 0x2029, 0x202F, 0x205F, 0x2060, 0x3000, 0xFEFF]))
 
 
 def parse_payload_arg(arg):
@@ -1469,6 +1732,11 @@ def level_note(part):
 
 def describe(song, payload):
     lines = []
+    if song.get("message"):
+        lines.append(f"message: \"{song['message']}\" ({len(song['message'].encode('utf-8')) + 2} bytes)")
+    if song.get("swing"):
+        lines.append(f"swing: {song['swing']}%, {'16ths' if song.get('swing16') else '8ths'}"
+                     + (" (no effect on this grid)" if not swing_of(song) else "") + f", {4 if song.get('swing16') else 3} bytes")
     for k, v in enumerate(song["parts"]):
         if not voice_events(v):
             continue
@@ -1479,7 +1747,10 @@ def describe(song, payload):
                      f"{note_name(v['base'])}-{note_name(v['base'] + SPAN - 1)}, "
                      f"{sum(len(t[1]) for t in toks)} bytes"
                      + (f" ({len(reps)} repeats covering {sum(t[2] for t in reps)} events)" if reps else "")
-                     + level_note(v))
+                     + level_note(v) + ("; glides" if v.get("glide") else ""))
+    glides = [k for k, v in enumerate(song["parts"]) if v.get("glide") and voice_events(v)]
+    if glides:
+        lines.append(f"glide: voice{'s' if len(glides) > 1 else ''} {', '.join(str(k + 1) for k in glides)}, 4 bytes")
     plan = drum_plan(song)
     if plan:
         mask = 0
@@ -1570,6 +1841,7 @@ def cmd_encode(args):
         midi = parse_midi(path)
         has_drums = any(n.channel == 9 for n in midi.notes)
         bars = 0 if args.drums == "none" else (2 if has_drums else 0) if args.drums == "auto" else int(args.drums)
+        chords = [k - 1 for k in (args.chords or []) if 1 <= k <= MAXVOICES]
         if args.split:
             keys = auto_voices(midi_rows(midi))
             picks = [(lambda n, k=k: (n.track, n.channel) == k) for k in keys]
@@ -1580,7 +1852,8 @@ def cmd_encode(args):
 
             def build(spq, report):
                 song = song_from_midi(midi, spq, drums_bars=bars, min_rest=args.min_rest, bpm=args.bpm, report=report,
-                                      patterns=args.patterns, meter=not args.no_meter, picks=picks, instruments=instruments)
+                                      patterns=args.patterns, meter=not args.no_meter, picks=picks, instruments=instruments,
+                                      chords=chords)
                 report["split"] = keys
                 return song
         else:
@@ -1590,7 +1863,7 @@ def cmd_encode(args):
                 return song_from_midi(midi, spq, picks[0], picks[1], bars, args.min_rest, args.bpm,
                                       DEFAULT_VOICE if args.voice is None else args.voice,
                                       DEFAULT_VOICE2 if args.voice2 is None else args.voice2,
-                                      report, args.patterns, not args.no_meter)
+                                      report, args.patterns, not args.no_meter, chords=chords)
         grid_lines = []
         if args.grid == "auto":
             trials = grid_trials(midi, build, picks, bars)
@@ -1610,6 +1883,15 @@ def cmd_encode(args):
             song["bar"] = 0 if args.bar == 4 * grid else args.bar
         if args.loop:
             song["loop"] = True
+        if args.message and clean_message(args.message):
+            song["message"] = clean_message(args.message)
+        if args.swing:
+            song["swing"] = max(0, min(100, args.swing))
+            if args.swing16:
+                song["swing16"] = True
+        for k in args.glide or []:
+            if 1 <= k <= len(song["parts"]):
+                song["parts"][k - 1]["glide"] = True
         literalize(song)  # the drums cut the way the composer cuts them
         if args.no_truncate:
             payload, cut = encode_song(stored_of(song))[0], 0
@@ -1635,7 +1917,9 @@ def cmd_encode(args):
         for k in range(1, MAXVOICES + 1):
             if f"voice{k}" in report:
                 kept, src, folded = report[f"voice{k}"]
-                print(f"   voice {k} from {src} source notes: {kept} kept, {folded} moved by an octave")
+                print(f"   voice {k} from {src} source notes: {kept} kept" + (" as chords" if k - 1 in chords and k - 1 not in report.get("chords_dropped", []) else f", {folded} moved by an octave"))
+        if report.get("chords_dropped"):
+            print("   chords for voice " + " and ".join(str(k + 1) for k in reversed(report["chords_dropped"])) + " would need more than 10 voices in all: top note only")
         if "meter" in report:
             name, fits = report["meter"]
             print(f"   time signature {name}" + ("" if fits else " doesn't land on this grid: bars of 4 beats used"))
@@ -1712,6 +1996,16 @@ def main(argv=None):
                    help=f"voice 1 GM instrument (default {DEFAULT_VOICE}, sawtooth lead; with --split, the track's own)")
     p.add_argument("--voice2", type=int,
                    help=f"voice 2 GM instrument (default {DEFAULT_VOICE2}, synth bass 1; with --split, the track's own)")
+    p.add_argument("--swing", type=int, metavar="PERCENT",
+                   help="swing the second 8th of each pair later (16th with --swing16): 0 straight to 100, a triplet feel")
+    p.add_argument("--swing16", action="store_true",
+                   help="with --swing: swing 16th notes instead of 8ths")
+    p.add_argument("--glide", type=int, nargs="+", metavar="VOICE",
+                   help="these voices (1-10) slide from note to note where one note runs into the next")
+    p.add_argument("--message", metavar="TEXT",
+                   help=f"a line of text that travels with the song (up to {MESSAGE_MAX} characters)")
+    p.add_argument("--chords", type=int, nargs="+", metavar="VOICE",
+                   help="these voices (1-10) keep every note, as a voice group, instead of the top note")
     p.add_argument("--split", action="store_true",
                    help="one voice per track, up to 10: the busiest upper track is voice 1, the lowest is voice 2, "
                         "then the rest in file order, each with its own program change. Ignores -t/-c/--t2/--c2. "

@@ -325,13 +325,18 @@ details[open] > summary { margin-bottom: 8px; }
 .region select { min-height: 32px; padding: 2px 8px; border-radius: 10px; }
 #drumGrid { display: block; touch-action: manipulation; cursor: pointer; }
 /* the import options as a little form: a label down the left, then grid, voices and drums each on their own row */
-.import-picks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: center; }
+.import-picks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: center; flex: 1 1 100%; }
 .import-picks[hidden] { display: none; }
 .imp-label { margin: 0; text-align: right; align-self: start; padding-top: 8px; } /* level with the first menu of a stacked row */
 .imp-cell { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .import-picks select { max-width: 100%; }
 /* each voice's menu carries its colour on its left edge, as the track rows and voice chips do */
-#voicePicks select { border-left: 5px solid var(--vc, var(--line)); padding-left: 9px; }
+#voicePicks select[data-src] { border-left: 5px solid var(--vc, var(--line)); padding-left: 9px; }
+#voicePicks.imp-cell { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 6px 14px; }
+#voicePicks .vpick { display: grid; grid-template-columns: 2.2ch minmax(0, 1fr) 8.5em; gap: 6px; align-items: center; min-width: 0; }
+#voicePicks .vnum { font: 600 13px var(--f-mono); color: var(--vc); text-align: right; }
+#voicePicks select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+#voicePicks select[data-mode][hidden] { display: block !important; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .playing .blob, .blob:hover { animation: none; } .playing .blob { background-position: -88px var(--row); } .kb button { transition: none; } }
 
 /* ================================================================ workstation layout
@@ -423,6 +428,71 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .recipient .glyphs { display: inline-flex; gap: 3px; color: var(--muted); }
 .recipient .glyphs svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tseg:last-child { border-right: 0; }
+/* the song drawer's button, with what's set shown beside it */
+.songseg #songMore { display: inline-flex; align-items: center; justify-content: center; min-width: 0; padding-inline: 6px; }
+.songseg #songMore .ico { width: 20px; height: 20px; }
+/* swing: a field beside time, its controls in a panel that drops down from it (on a phone's song tab, always open) */
+.swingbox { position: relative; }
+.swingbtn { width: 54px; font-size: 0.92em !important; padding-inline: 8px !important; text-align: left; overflow: hidden; display: inline-flex; flex-direction: column; justify-content: center; line-height: 1.05; cursor: pointer; white-space: nowrap; }
+.swingbtn[aria-expanded="true"] { border-color: var(--focus); }
+.swingbtn.dead { color: var(--muted); }
+.swingbtn small { font-size: 9.5px; color: var(--muted); letter-spacing: 0.02em; }
+.swingpop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: 330px; padding: 12px 14px 14px;
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); }
+.pocket .swingpop { position: static; width: auto; box-sizing: border-box; box-shadow: none; margin-top: 0; }
+.pocket .swingpop[hidden] { display: flex !important; }
+.sd-item.swingpop { flex: none; max-width: none; } /* not the drawer items' width basis: in a column it would become a height */
+.pocket[data-tab="song"] .transport .lcdbox.swingbox, .pocket .swingpop { min-width: 0; }
+.pocket .swingrow { flex-wrap: wrap; row-gap: 4px; } .pocket .swingrow input[type="range"] { flex: 1 1 140px; }
+.pocket .swingbtn { display: none; }
+.pocket[data-tab="song"] .transport .lcdbox.swingbox { flex: none; width: 100%; max-width: none; box-sizing: border-box; }
+.pocket .swingrow input[type="range"] { flex: 1 1 auto; min-width: 0; }
+.pocket .swingbox > .label { display: none; } /* the panel says "swing" itself */
+.songseg #songMore .chev { font-size: 11px; transition: transform .15s; }
+.songseg #songMore[aria-expanded="true"] { border-color: var(--focus); }
+.songseg #songMore[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.songchips { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 260px; }
+.songchips:empty { display: none; }
+.schip, .trk-chip { font: 500 11.5px var(--f-mono); line-height: 1.5; padding: 0 7px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  background: color-mix(in srgb, var(--vc, var(--note)) 16%, transparent); color: var(--fg); }
+.songdrawer { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: flex-start; padding: 12px 18px 14px; margin-top: -6px;
+  background: var(--panel); border: 1.5px solid var(--line); border-top: 0; border-radius: 0 0 18px 18px; }
+.sd-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sd-label { font-size: 12px; color: var(--muted); }
+.sd-label .cost { color: var(--tie); }
+.sd-message { flex: 1 1 260px; max-width: 420px; }
+.sd-message input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 11px; font: 500 14px var(--f-body, inherit); color: var(--fg);
+  background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; }
+.sd-message input:focus { outline: none; border-color: var(--focus); }
+.sd-swing { flex: 1 1 260px; max-width: 380px; }
+.swingrow { display: flex; align-items: center; gap: 8px; }
+.swingrow .end { font-size: 11.5px; color: var(--muted); }
+.swingrow input { flex: 1; min-width: 0; accent-color: var(--note); }
+.swingon { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.swingon .end { font-size: 11.5px; color: var(--muted); }
+.sd-swing.off .swingon .end { opacity: 0.45; }
+.swingrow output { font: 500 13px var(--f-mono); min-width: 9ch; text-align: right; }
+.sd-note { font-size: 12px; color: var(--muted); }
+.sd-swing.off .swingrow { opacity: 0.45; }
+/* a sequence's message in the preview: someone's words, so set as text, and quoted */
+.listen .songnote { margin: 0; font: 600 15px var(--f-head, inherit); color: var(--fg); overflow-wrap: anywhere; }
+.listen .songnote::before { content: "“"; } .listen .songnote::after { content: "”"; }
+.arrived .listen .songnote { font-size: 18px; }
+/* a track folds to its name, solo, mute and ⋯; ⋯ opens its settings. what isn't at its default shows as a chip */
+.trk-btns button.more { font-size: 15px; letter-spacing: 1px; }
+.trk-btns button.more[aria-expanded="true"] { border-color: var(--focus); }
+.trk-btns button.rm { min-width: 24px; padding: 0 4px; font-size: 12px; color: var(--muted); border-color: transparent; background: transparent; }
+.trk-btns button.rm:hover { color: var(--warn); border-color: var(--warn); }
+.trk-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.trk-chips:empty { display: none; }
+.trk-more { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 7px 8px; align-items: center; }
+.trk-more > .label { margin: 0; font-size: 12px; }
+.trk-more .vt-slot { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.trk-more .vt-slot:empty { display: none; }
+.trk-more select[data-lv] { justify-self: start; width: auto; min-width: 74px; min-height: 28px; font: 500 12.5px var(--f-mono); border-radius: 7px; }
+.trk-more select[data-lv].cut { border-color: var(--tie); color: var(--tie); }
+.trk-more .led.glide { grid-column: 1 / -1; justify-self: start; min-height: 28px; font-size: 12px; padding: 2px 9px 2px 8px; border-radius: 7px; }
+.trk-more .led.glide .cost { color: var(--muted); font-weight: 400; }
 .tseg.grow { flex: 1; padding: 0; }
 .lcdbox { display: flex; flex-direction: column; gap: 2px; }
 .lcdbox .label { margin: 0; font-size: 10.5px; }
@@ -483,6 +553,12 @@ button.big .tglyph { width: 14px; height: 14px; }
 .track.silent .ch { opacity: 0.5; }
 .track select.inst { width: 100%; min-height: 30px; font-size: 13px; padding-block: 2px; border-radius: 10px; }
 .voicetools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.voicetools select { max-width: 100%; }
+/* a chord lane (several voices as one part): its dot doubles */
+.track.chords .ch .dot, .voicechips button.chords .dot { box-shadow: 5px 0 0 var(--vc); margin-right: 5px; }
+.track.chords .tname::after { content: "chords"; display: block; font-size: 10.5px; line-height: 1.1; color: var(--muted); }
+.voicechips button.chords[aria-pressed="true"] .dot { box-shadow: 5px 0 0 var(--vi); }
+.kp .chordnote { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 6px 2px; color: var(--muted); }
 .voicetools button, .trk-tools button { min-height: 26px; padding: 1px 8px; font-size: 12.5px; }
 .voicetools button[id^="t"] { min-width: 34px; padding: 1px 4px; font-family: var(--f-mono); font-size: 12px; }
 .voicetools .label { margin-right: 2px; }
@@ -581,9 +657,38 @@ button.big { border-radius: 14px; }
 button.big { padding: 0 18px; }
 .transport .count { min-width: 0; }
 .transport .count-top { flex-wrap: nowrap; gap: 8px; align-items: baseline; } /* the number sits level with the first line beside it, which finishes its sentence */
+/* feed mode: the number is + / − against the limit, and beside it the last few edits' changes (red adds, green saves) */
+.pk-count b[role="button"] { cursor: pointer; }
+.vseg { flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 9px; }
+.vseg button { min-height: 0; padding: 3px 4px; border-radius: 6px; line-height: 0; gap: 0; justify-content: center; }
+.vseg button .t { display: none; }
+.vseg .ico { width: 15px; height: 15px; }
+.transport .vseg button { min-height: 24px; padding: 2px 4px; }
+.pocket .vseg { display: none; } /* a phone switches by tapping the count */
+.count-feed { display: flex; flex-direction: column; line-height: 1.25; font: 500 11.5px var(--f-mono); width: 22ch; min-width: 0; } /* a fixed width: the panel doesn't jump as lines come and go */
+.count-feed:empty::before { content: "edits show here"; color: var(--muted); font-weight: 400; opacity: 0.7; }
+.count-feed > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; transition: opacity 0.8s; }
+.count-feed > span:nth-child(n+3) { display: none; }
+.pocket .count-feed > span:nth-child(3) { display: block; }
+.count-feed .up { color: var(--warn); } .count-feed .dn { color: var(--ok); } .count-feed .z { color: var(--muted); }
+.count-feed .old { opacity: 0.45; }
+.count-feed .n { display: inline-block; min-width: 3.5ch; }
+.count-feed .what { font-weight: 400; color: var(--muted); }
+.feedmode .cost { display: none; }
+/* the two views share one shape, so switching doesn't jump: the number in a 4-character column, then two short
+   lines in the same type and width (characters left / of the limit, or the last two edits), then the bar */
+.transport .count b { min-width: 3ch; }
+.transport .count-top { gap: 5px; }
+.transport .tseg:has(> #countMode) { gap: 4px; }
+.transport .count-sub, .transport .count-feed { width: 15ch; height: 32px; font: 500 11.5px/16px var(--f-mono); }
+.pk-count { position: relative; }
+.pk-pop { position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; font: 500 12px var(--f-mono); opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap; }
+.pk-pop.up { color: var(--warn); } .pk-pop.dn { color: var(--ok); } .pk-pop.z { color: var(--muted); }
+.pk-pop.on { opacity: 1; }
 .count-sub { display: flex; flex-direction: column; line-height: 1.25; font-size: 11.5px; color: var(--muted); }
 .count.dg .count-of { color: var(--amber); }
-.count-sub input { min-height: 22px !important; padding: 0 6px !important; font-size: 12px !important; width: 54px !important; }
+.count-sub input { min-height: 0 !important; height: 16px; padding: 0 3px !important; font-size: 11.5px !important; width: 4.6ch !important; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.count-sub input::-webkit-inner-spin-button, .count-sub input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; border-radius: 5px !important; vertical-align: baseline; }
 .transport .region { gap: 3px; color: var(--muted); }
 .led.metro { padding-right: 9px; }
 /* ================================================================ the phone ("pocket") layout */
@@ -611,7 +716,10 @@ button.big { padding: 0 18px; }
 .pk-tabs button .ico { width: 17px; height: 17px; }
 .pk-tabs button[aria-pressed="true"] { background: var(--note); color: var(--note-ink); }
 /* each tab shows its part of the page */
-.pocket:not([data-tab="song"]) :is(.transport, .importbar, .panel.result, details.spec-box) { display: none; }
+.pocket:not([data-tab="song"]) :is(.transport, .importbar, .panel.result, details.spec-box, .songdrawer) { display: none; }
+.pocket .songseg { display: none; }
+.pocket[data-tab="song"] .songdrawer { margin-top: 0; border-top: 1.5px solid var(--line); border-radius: 18px; flex-direction: column; gap: 14px; }
+.pocket[data-tab="song"] .songdrawer > .sd-item { flex: none; max-width: none; } /* stacked: their widths (flex-basis) would become heights */
 .pocket:not([data-tab="notes"]) .helpbox { display: none; } /* the keyboard's help goes with the keyboard */
 .pk-only { display: none !important; }
 .pocket .pk-only { display: flex !important; }
@@ -709,6 +817,19 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 ::-webkit-scrollbar-corner { background: transparent; }
 @media (pointer: coarse) { ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-track { background: transparent; } }
+/* side by side, the tracks column is as tall as the timeline beside it and the voices scroll inside it, so the drums
+   row stays at the bottom and the tenth voice is a scroll away, not a page away */
+@media (min-width: 901px) {
+  .ws-body > .tracks { contain: size; }
+  /* no overscroll containment: at either end of the list, the wheel moves on to the page. and no scrollbar-width here:
+     chromium would then drop the themed, always-visible scrollbar below for an overlay one that only shows while scrolling */
+  .ws-body > .tracks .voices { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* a shade at an edge with more voices past it: some browsers (firefox on a mac) only show a scrollbar while scrolling */
+  .ws-body > .tracks .voices.more-below { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), rgb(0 0 0 / 0.25)); mask-image: linear-gradient(#000 calc(100% - 28px), rgb(0 0 0 / 0.25)); }
+  .ws-body > .tracks .voices.more-above { -webkit-mask-image: linear-gradient(rgb(0 0 0 / 0.25), #000 28px); mask-image: linear-gradient(rgb(0 0 0 / 0.25), #000 28px); }
+  .ws-body > .tracks .voices.more-above.more-below { -webkit-mask-image: linear-gradient(rgb(0 0 0 / 0.25), #000 28px, #000 calc(100% - 28px), rgb(0 0 0 / 0.25)); mask-image: linear-gradient(rgb(0 0 0 / 0.25), #000 28px, #000 calc(100% - 28px), rgb(0 0 0 / 0.25)); }
+  .ws-body > .tracks .addrow, .ws-body > .tracks .drumtrack { flex: none; }
+}
 /* narrower screens stack: tracks above the timeline (the phone layout gets its own pass) */
 @media (max-width: 900px) {
   .ws-body { grid-template-columns: minmax(0, 1fr); }
@@ -741,6 +862,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
           <button id="listenClear" type="button">clear</button>
           <button id="listenMore" class="listen-more" type="button" aria-expanded="false" aria-label="more preview options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         </div>
+        <p class="songnote" id="listenNote" hidden></p>
         <p class="msg" id="listenMsg" aria-live="polite"></p>
         <p class="listen-alt"><button id="listenBlank" class="linkish" type="button">or start a blank project</button></p>
       </section>
@@ -770,6 +892,12 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
           <option value="12">1/32 triplets</option>
         </select></label>
       <label class="lcdbox"><span class="label">time</span><select id="meter" class="lcd"></select></label>
+      <div class="lcdbox swingbox"><span class="label">swing</span><button id="swingBtn" class="lcd swingbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="swingPop">straight</button>
+        <div class="sd-item sd-swing swingpop" id="swingPop" role="group" aria-label="swing" hidden><label class="sd-label" for="songSwing">swing <span class="cost" id="swingCost"></span></label>
+      <div class="swingrow"><span class="end">straight</span><input id="songSwing" type="range" min="0" max="100" step="1" list="swingStops" aria-describedby="swingVal"><span class="end">triplet</span><output id="swingVal" for="songSwing">0%</output></div>
+      <datalist id="swingStops"><option value="0"></option><option value="33"></option><option value="50"></option><option value="100"></option></datalist>
+      <div class="swingon"><span class="end">swings the</span><div class="seg small" id="swingOn" role="group" aria-label="what swings: 8th notes or 16th notes"><button type="button" data-sw="8" aria-pressed="true">8ths</button><button type="button" data-sw="16" aria-pressed="false">16ths</button></div></div>
+      <span class="sd-note" id="swingNote" hidden></span></div></div>
     </div>
     <div class="tseg">
       <label class="led metro" title="metronome"><input id="metro" type="checkbox" aria-label="metronome"><i class="lamp"></i><svg class="ico" data-glyph="metro"></svg></label>
@@ -777,16 +905,22 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <label class="led"><input id="loop" type="checkbox"><i class="lamp"></i><svg class="ico" data-glyph="loop"></svg>loop</label>
       <span class="region" title="the bars that loop"><select id="fromBar" aria-label="first bar of the loop"></select>–<select id="toBar" aria-label="last bar of the loop"></select></span>
     </div>
-    <div class="tseg recipient">
-      <label class="led saved" title="saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"><input id="songLoop" type="checkbox"><i class="lamp"></i><span class="glyphs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>loop for recipient</label>
+    <div class="tseg songseg">
+      <button id="songMore" type="button" aria-expanded="false" aria-controls="songDrawer" title="settings saved in the text, for whoever receives it"><svg class="ico" data-glyph="recipient"></svg></button>
+      <span class="songchips" id="songChips"></span>
     </div>
     <div class="tseg">
       <div class="count" id="count">
         <div class="count-top">
           <b id="countNum">0</b>
+          <span class="count-feed" id="countFeed" aria-live="polite" hidden></span>
           <span class="count-sub"><span id="countUnit">characters left</span><span class="count-of"><span id="countOf">of</span> <input id="limit" type="number" min="8" max="240" aria-label="character limit for one message"> <span id="countAfter"></span></span></span>
         </div>
         <div class="count-bar" aria-hidden="true"><i id="countBar"></i></div>
+      </div>
+      <div class="seg vseg" id="countMode" role="group" aria-label="the count: characters left, or each edit's change">
+        <button type="button" data-cmode="classic" data-icon="meter" aria-label="characters left" title="characters left"></button>
+        <button type="button" data-cmode="feed" data-icon="feed" aria-label="change feed: each edit's change in characters" title="change feed: each edit's change in characters"></button>
       </div>
     </div>
     <div class="tseg pk-only" id="pkTheme"><span class="label inline">theme</span></div>
@@ -801,6 +935,15 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <label data-icon="import" class="btn file-btn icon-only">import .mid<input id="midiFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"></label>
       <button data-icon="trash" id="clearAll" class="accent icon-only" type="button">clear all</button>
     </div>
+  </section>
+  <!-- the song drawer: settings saved in the text that are about the whole song, for whoever receives it. each is off
+       until it's used and says what it costs. on a phone it's part of the song tab -->
+  <section class="songdrawer" id="songDrawer" aria-label="song settings, saved in the text" hidden>
+    <div class="sd-item sd-recipient"><span class="sd-label">for whoever receives it</span>
+      <label class="led saved" title="saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"><input id="songLoop" type="checkbox"><i class="lamp"></i><span class="glyphs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>loop for recipient</label>
+    </div>
+    <div class="sd-item sd-message"><label class="sd-label" for="songMsg">message <span class="cost" id="msgCost"></span></label>
+      <input id="songMsg" type="text" autocomplete="off" spellcheck="true" placeholder="a line for whoever receives it" aria-describedby="msgCost"></div>
   </section>
   <div class="importbar" id="importBar">
     <div class="import-head" id="importHead" hidden>
@@ -878,8 +1021,10 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <div class="track drumtrack" data-key="d">
           <div class="trk-top">
             <span class="ch" data-key="d"><i class="dot"></i><span class="tname">drums</span></span>
-            <span class="trk-btns"><button type="button" data-s data-key="d" aria-label="solo drums">S</button><button type="button" data-m data-key="d" aria-label="mute drums">M</button><select data-lv data-key="d" aria-label="drums level, dB below full"></select></span>
+            <span class="trk-btns"><button type="button" data-s data-key="d" aria-label="solo drums">S</button><button type="button" data-m data-key="d" aria-label="mute drums">M</button><button type="button" class="more" data-more data-key="d" aria-expanded="false" aria-label="drum settings">⋯</button></span>
           </div>
+          <div class="trk-chips"></div>
+          <div class="trk-more" hidden><span class="label">level</span><select data-lv data-key="d" aria-label="drums level, dB below full"></select></div>
           <div class="trk-tools">
             <div class="rhythmrow" id="rhythmRow" hidden>
               <select id="rhythm" aria-label="rhythm: a ready-made beat for the whole song, or the drums' selection"><option value="">rhythm…</option></select>
@@ -942,7 +1087,9 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <button id="tUp1" type="button" aria-label="transpose up a semitone">+1</button>
         <button id="tUp12" type="button" aria-label="transpose up an octave">+12</button>
         <button data-icon="erase" id="clear" type="button">clear</button>
-        <button data-icon="x" id="delVoice" type="button">remove</button>
+        <select id="groupVoice" aria-label="chords: let this voice hold chords, or group it with another voice"></select>
+        <button id="ungroup" type="button" title="split the chords back into separate voices, one per line">ungroup</button>
+        <select id="splitLine" aria-label="split one line of the chords off into a voice of its own"></select>
       </div>
     </div>
   </section>
@@ -950,7 +1097,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
   <section class="panel result" aria-labelledby="ioTitle">
     <div class="panel-head">
       <h2 id="ioTitle">encoded sequence</h2>
-      <div class="row"><button id="copyMain" class="primary" type="button">copy</button><button id="copyLink" type="button">copy link</button><button id="decode" type="button">decode</button><button id="exportMid" type="button">export .mid</button></div>
+      <div class="row"><button id="copyMain" class="primary" type="button">copy</button><button id="copyLink" type="button">copy link</button><button id="decode" type="button">decode</button><button id="exportMid" type="button">export .mid</button><button id="exportWav" type="button">export .wav</button></div>
     </div>
     <textarea id="mainOut" rows="3" spellcheck="false" autocomplete="off" aria-labelledby="ioTitle"></textarea>
     <!-- one fact matters to whoever sends it: whether it goes from any app, or only from apps that play sq1 (which send
@@ -972,7 +1119,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 
   <nav class="pocketbar" id="pocketBar" aria-label="transport and sections">
     <div class="pk-row" id="pkRow">
-      <div class="pk-count ok" id="pkCount"><b id="pkCountNum">0</b><span id="pkCountUnit">left</span></div>
+      <div class="pk-count ok" id="pkCount"><b id="pkCountNum" role="button" tabindex="0">0</b><span id="pkCountUnit">left</span><span class="pk-pop" id="pkPop" aria-hidden="true"></span></div>
       <button type="button" class="pk-send" id="pkSend" data-icon="send" aria-label="copy the sequence text">copy</button>
     </div>
     <div class="pk-tabs" id="pkTabs" role="group" aria-label="section">
@@ -995,7 +1142,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <tr><td>drums</td><td><code>1</code> + bitmaps</td><td>which of the 8 kit sounds are used, then one step bitmap per sound (2 bytes per bar on a 16th-note grid). kit: kick, snare, closed hat, open hat, clap, low block, high block, crash</td></tr>
         <tr><td>extensions</td><td>blocks</td><td>optional extras: each block is a type, a length and its data, and a player skips any type it doesn't know. type 1 is a drum arrangement: up to 7 more patterns, then a running order (pattern and run length in one byte per run) that loops. a player without it loops the main pattern. type 2 is more voices: a byte marking which of voices 3–10 are present, then each one laid out like voices 1 and 2. a player without it plays voices 1 and 2. type 3 is levels: one byte per voice (or the drums) turned down, 2 to 30 dB in 2 dB steps. a player without it plays everything at full level. type 4 is soft drum hits: per pattern, a bitmap of which hits play 10 dB softer. a player without it plays them full. type 5 is a pickup: one byte saying how many steps come before the first bar line, for a tune that starts partway into a bar. everything is stored from where the music starts, so it only tells editors where the bars fall. blocks can come in any order, and an extension costs nothing when it isn't used</td></tr>
       </table>
-      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, after the sender's name and a format byte (an envelope laid out like the one mco advanced uses for its formats); while it's being tested it travels as meshcore's development data type, 0xffff.</p>
+      <p>velocity isn't stored per note: notes play at full velocity (127) times their voice's level, and drum hits play full or soft, times the drums' level. as a text message, the bytes are written in basE91 after <code>sq1:</code>. as a channel datagram, the bytes go as they are, after the sender's name and a format byte (mco advanced's envelope for its channel formats, adopted as is); while it's being tested it travels as meshcore's development data type, 0xffff.</p>
       <p>instrument numbers are requests, not promises: a player may use real samples, a simple synth or plain beeps, but pitches, timing and drum hits must play as written. building a client or bot? <a href="sq1-player.js" target="_blank" rel="noopener">sq1-player.js</a> is a small reference decoder and synth with no dependencies.</p>
     </div>
   </details>
@@ -1007,6 +1154,8 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 const $ = (id) => document.getElementById(id);
 // line icons for the equipment: 24-unit strokes, drawn in the text colour
 const GLYPHS = {
+  meter: '<path d="M9 12h11"/><path d="M4.5 12h.01"/>',
+  feed: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   metro: '<path d="M9 3h6l4.5 18h-15z"/><path d="M12 16l5.5-9"/><path d="M7 15h10"/>',
   trimStart: '<path d="M14 4h-3v16h3"/><path d="M3 9l5 6M8 9l-5 6"/><path d="M17 12h4"/>',
   trimEnd: '<path d="M10 4h3v16h-3"/><path d="M16 9l5 6M21 9l-5 6"/><path d="M3 12h4"/>',
@@ -1019,6 +1168,7 @@ const GLYPHS = {
   drum: '<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v9c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 11.5c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>',
   keys: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M7.5 5v14M12 5v14M16.5 5v14"/>',
+  recipient: '<rect x="2.5" y="6" width="12" height="9.5" rx="1.5"/><path d="M2.8 7l5.7 4.6L14.2 7"/><circle cx="18.6" cy="9.2" r="2.1"/><path d="M15.2 18.5c0-2.3 1.5-4 3.4-4s3.4 1.7 3.4 4"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/>',
   knob: '<circle cx="12" cy="13" r="7.5"/><path d="M12 13l4-4"/><path d="M12 2.5v1.5M3 6l1.2 1M21 6l-1.2 1"/>',
@@ -1092,7 +1242,7 @@ let CW = narrow() ? 20 : 22, CH = narrow() ? 14 : 15;
 //   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
 //   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5, EXT_GROUPS = 6, EXT_MESSAGE = 7, MESSAGE_MAX = 40, EXT_SWING = 8, EXT_GLIDE = 9, GLIDE_SEC = 0.072, GLIDE_PER = 0.008, GLIDE_MAX = 0.16;
 // part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
 const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
@@ -1315,7 +1465,18 @@ function encodeSong(song) {
     pats.forEach((h, j) => softData.push(...softBytes(j, h, softs[j], plan.P)));
   }
   const pickup = song.pickup | 0, hasPickup = pickup > 0 && pickup < bar;
-  if (arr || extra || levels.length || softData.length || hasPickup) parts |= 16;
+  // voice groups: each a mask of the voices in it that have notes; a group needs two
+  const groupData = [];
+  for (const ks of song.groups || []) {
+    let m = 0, n = 0;
+    for (const k of ks) if (k < MAXVOICES && voices[k] && voices[k].ev.length && !(m & (1 << k))) { m |= 1 << k; n++; }
+    if (n >= 2) groupData.push(m & 0xFF, m >> 8);
+  }
+  const msgData = song.message ? [...utf8Encode(cleanMessage(song.message))] : []; // a message (type 7)
+  const swing = Math.max(0, Math.min(100, Math.round(song.swing || 0))); // swing (type 8)
+  let glideMask = 0; // glide (type 9): the voices that slide from note to note
+  song.parts.forEach((v, k) => { if (v.glide && k < MAXVOICES && voices[k] && voices[k].ev.length && v.notes.length) glideMask |= 1 << k; });
+  if (arr || extra || levels.length || softData.length || hasPickup || groupData.length || msgData.length || swing || glideMask) parts |= 16;
   if (song.loop) parts |= 128;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
@@ -1343,9 +1504,96 @@ function encodeSong(song) {
   if (levels.length) out.push(EXT_LEVELS, ...varint(levels.length), ...levels);
   if (softData.length) out.push(EXT_SOFT, ...varint(softData.length), ...softData);
   if (hasPickup) out.push(EXT_PICKUP, 1, pickup);
+  if (groupData.length) out.push(EXT_GROUPS, ...varint(groupData.length), ...groupData);
+  if (msgData.length) out.push(EXT_MESSAGE, ...varint(msgData.length), ...msgData);
+  if (swing) out.push(...(song.swing16 ? [EXT_SWING, 2, swing, 1] : [EXT_SWING, 1, swing])); // 8th swing unless it says 16ths
+  if (glideMask) out.push(EXT_GLIDE, 2, glideMask & 0xFF, glideMask >> 8);
   return { bytes: Uint8Array.from(out), voices, truncated };
 }
 
+// ---- glide (type 9): in a voice that glides, a note that starts as the one before it ends (or before) slides in from
+// that note's pitch; a note after a rest starts cleanly. glideFroms gives, for each of a voice's notes in time order, the
+// pitch it slides from, or null
+function glideFroms(v) {
+  if (!v.glide) return v.notes.map(() => null);
+  return v.notes.map((n, i) => { const m = v.notes[i - 1]; return m && m.s + m.l >= n.s && m.p !== n.p ? m.p : null; });
+}
+// ---- swing (type 8): the second 8th of each pair (or, if it says so, each 16th) comes late, by up to a third of
+// that 8th (100: the pair splits 2 to 1, a triplet feel). the steps between move in proportion, so a 16th run under
+// 8th swing swings too. pairs count from the bar lines, so with a pickup (where the stored steps start partway into a
+// bar) they're counted from where that bar would begin. nothing on a triplet grid, or where the grid is coarser than
+// what swings. swungStep gives a stored step's time, in steps: a note or hit plays from swungStep(s) to swungStep(s + l)
+const swingUnit = (song) => { const u = song.spq / (song.swing16 ? 4 : 2); return song.swing > 0 && song.spq % 3 !== 0 && Number.isInteger(u) && u >= 1 ? u : 0; };
+const swingOf = (song) => { const u = swingUnit(song); return u ? u * Math.min(song.swing, 100) / 300 : 0; }; // how late, in steps
+function swungStep(song, st, lead = leadOf(song)) {
+  const u = swingUnit(song); if (!u) return st;
+  const sh = swingOf(song), x = (((st + lead) % (2 * u)) + 2 * u) % (2 * u);
+  return st + (x <= u ? x * (u + sh) / u : u + sh + (x - u) * (u - sh) / u) - x;
+}
+// ---- the message (type 7): a line of text that travels with the song ("happy birthday · bob"), UTF-8, shown by players
+// as plain text. cleanMessage is the same everywhere (meshseq.py's clean_message too): line breaks and tabs become
+// spaces, other control characters and the direction overrides that could make it display misleadingly are dropped,
+// runs of spaces become one, and it's trimmed and cut to MESSAGE_MAX characters (code points)
+function cleanMessage(t) {
+  const s = String(t || "").replace(/[\t\n\r\v\f\u2028\u2029]/g, " ").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/ {2,}/g, " ").trim();
+  return [...s].slice(0, MESSAGE_MAX).join("").trim();
+}
+const utf8Encode = (s) => new TextEncoder().encode(s);
+const utf8Decode = (b) => new TextDecoder("utf-8").decode(new Uint8Array(b)); // a broken sequence reads as U+FFFD, never an error
+// a chord part's notes spread over one-note-at-a-time voices (voice groups, type 6). notes that start together are a
+// chord: its notes go to the voices that are free by then in pitch order (top note to the highest voice, and so on
+// down), so the lines never cross, each line moving as little as it can in that order; a note no voice can take
+// (none free, or the line would span more than 29 semitones) starts a new voice. a note under a same-pitch note that
+// starts later is cut short there. meshseq.py's spread_chords does exactly the same, so both give the same bytes
+const SPREAD_NEW = 1000; // the cost of starting a new voice: more than any move, so only when a note must
+function spreadChords(notes) {
+  const ns = notes.map((n) => ({ s: n.s, l: n.l, p: n.p })).sort((a, b) => a.s - b.s || b.p - a.p), held = new Map();
+  for (const n of ns) { const m = held.get(n.p); if (m && m.s + m.l > n.s) m.l = n.s - m.s; held.set(n.p, n); }
+  const lines = [], live = ns.filter((n) => n.l > 0);
+  for (let a = 0; a < live.length;) {
+    let b = a; while (b < live.length && live[b].s === live[a].s) b++;
+    const G = live.slice(a, b), s = G[0].s; a = b; // a chord, highest first
+    const free = lines.map((v, i) => i).filter((i) => lines[i].end <= s).sort((x, y) => lines[y].last - lines[x].last || x - y);
+    const n = G.length, m = free.length, fits = (i, j) => { const v = lines[free[j]]; return Math.max(v.hi, G[i].p) - Math.min(v.lo, G[i].p) <= 28; };
+    // the cheapest in-order match of the chord's notes to the free voices (both highest first)
+    const C = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (j ? 0 : i * SPREAD_NEW)));
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      const take = fits(i - 1, j - 1) ? C[i - 1][j - 1] + Math.abs(G[i - 1].p - lines[free[j - 1]].last) : Infinity;
+      C[i][j] = Math.min(take, C[i][j - 1], C[i - 1][j] + SPREAD_NEW);
+    }
+    const to = new Array(n).fill(-1);
+    for (let i = n, j = m; i > 0;) { // ties: leave the lower voice free, then take, then a new voice
+      if (j > 0 && C[i][j] === C[i][j - 1]) j--;
+      else if (j > 0 && fits(i - 1, j - 1) && C[i][j] === C[i - 1][j - 1] + Math.abs(G[i - 1].p - lines[free[j - 1]].last)) { to[i - 1] = free[j - 1]; i--; j--; }
+      else i--;
+    }
+    G.forEach((x, i) => {
+      if (to[i] < 0) { lines.push({ notes: [], end: 0, last: x.p, lo: x.p, hi: x.p }); to[i] = lines.length - 1; }
+      const v = lines[to[i]]; v.notes.push(x); v.end = x.s + x.l; v.last = x.p; v.lo = Math.min(v.lo, x.p); v.hi = Math.max(v.hi, x.p);
+    });
+  }
+  return lines.map((v) => v.notes);
+}
+// how loud each voice plays in the mix. more than two parts at once add up, so they're scaled by √(2 / parts); a voice
+// group counts as one part, and its voices share it (each 1 / √(voices in the group)), so a chord sits about level
+// with a single note. a voice group is song.groups (decoded) or a part with chords: true (the editor's chord lane)
+function mixOf(song) {
+  const share = song.parts.map(() => 1), grouped = new Set();
+  let parts = 0;
+  for (const ks of song.groups || []) {
+    const on = ks.filter((k) => song.parts[k] && song.parts[k].notes.length);
+    if (!on.length) continue;
+    parts++;
+    for (const k of on) { share[k] = 1 / Math.sqrt(on.length); grouped.add(k); }
+  }
+  song.parts.forEach((v, k) => {
+    if (grouped.has(k) || !v.notes.length) return;
+    parts++;
+    if (v.chords) share[k] = 1 / Math.sqrt(Math.max(1, spreadChords(v.notes).length));
+  });
+  return { bus: parts > 2 ? Math.sqrt(2 / parts) : 1, share };
+}
 function decodeBytes(b) {
   b = Uint8Array.from(b);
   if (b.length < 3) throw new Error("that's too short to be a sequence.");
@@ -1370,7 +1618,7 @@ function decodeBytes(b) {
     // the range's top note must be a MIDI note (127 or lower); a higher lowest note means the bytes are damaged
     if (v.base > 128 - SPAN) throw new Error("this sequence has a pitch range above the highest midi note, so it may be damaged.");
     let n = b[i + 2]; i += 3;
-    if (n & 0x80) { need(1); n = (n & 0x7F) | (b[i++] << 7); }
+    if (n & 0x80) { need(1); if (b[i] & 0x80) throw new Error(DAMAGED_COUNT); n = (n & 0x7F) | (b[i++] << 7); }
     need(n);
     const ev = [];
     const cutRepeat = () => new Error("this sequence ends in the middle of a repeat, so it may be damaged.");
@@ -1413,12 +1661,12 @@ function decodeBytes(b) {
   };
   if (b[2] & 4) readPattern(song.drums.hits);
   if (b[2] & 16) {
-    const pendLevels = {}, pendSoft = {}; // applied after every block is read: blocks may come in any order
+    const pendLevels = {}, pendSoft = {}, pendGroups = []; let pendGlide = 0; // applied after every block is read: blocks may come in any order
     while (i < b.length) {
       need(2);
       const type = b[i++];
       let n = b[i++];
-      if (n & 0x80) { need(1); n = (n & 0x7F) | (b[i++] << 7); }
+      if (n & 0x80) { need(1); if (b[i] & 0x80) throw new Error(DAMAGED_COUNT); n = (n & 0x7F) | (b[i++] << 7); }
       need(n);
       const end = i + n;
       const bounded = (fn) => { const keep = b; b = b.subarray(0, end); try { fn(); } finally { b = keep; } };
@@ -1441,6 +1689,14 @@ function decodeBytes(b) {
         for (; i < end; i++) pendLevels[b[i] >> 4] = b[i] & 15;
       } else if (type === EXT_SOFT) {
         bounded(() => { while (i < end) { need(1); const j = b[i++], h = emptyHits(); readPattern(h); pendSoft[j] = h; } });
+      } else if (type === EXT_GLIDE && n >= 2) {
+        pendGlide |= b[i] | (b[i + 1] << 8); // a voice mask, low byte first
+      } else if (type === EXT_SWING && n) {
+        if (b[i]) { song.swing = Math.min(b[i], 100); if (n >= 2 && b[i + 1] === 1) song.swing16 = true; }
+      } else if (type === EXT_MESSAGE) {
+        const m = cleanMessage(utf8Decode(b.slice(i, end))); if (m) song.message = m;
+      } else if (type === EXT_GROUPS) {
+        for (; i + 1 < end; i += 2) pendGroups.push(b[i] | (b[i + 1] << 8)); // a voice mask per group, low byte first
       } else if (type === EXT_PICKUP && n) {
         if (b[i] >= 1 && b[i] < barSteps(song)) song.pickup = b[i]; // steps before the first bar line; 0 or a whole bar or more means none
       }
@@ -1451,6 +1707,16 @@ function decodeBytes(b) {
       if (+k === 15) song.drums.level = L;
       else if (+k < song.parts.length) song.parts[+k].level = L;
     }
+    // voice groups: voices that make one chord part. a group names at least two voices that are there, and a voice
+    // belongs to one group at most (a later group naming it again loses it); anything else is ignored
+    const inGroup = new Set(), groups = [];
+    for (const m of pendGroups) {
+      const ks = [];
+      for (let k = 0; k < MAXVOICES; k++) if (m & (1 << k) && k < song.parts.length && song.parts[k].notes.length && !inGroup.has(k)) ks.push(k);
+      if (ks.length >= 2) { ks.forEach((k) => inGroup.add(k)); groups.push(ks); }
+    }
+    if (groups.length) song.groups = groups;
+    song.parts.forEach((v, k) => { if (pendGlide & (1 << k) && v.notes.length) v.glide = true; }); // glide (type 9)
     for (const [j, h] of Object.entries(pendSoft)) {
       const pat = +j === 0 ? song.drums.hits : song.drums.extra[+j - 1];
       if (!pat) continue; // a pattern that doesn't exist
@@ -1542,8 +1808,9 @@ const toHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(
 const toText = (b) => PREFIX + b91encode(b);
 // text that went through a phone keyboard or a chat app: curly quotes and "…" go back to plain characters, and
 // spaces, line breaks and invisible characters (none of which basE91 uses) are dropped
+const DAMAGED_COUNT = "this sequence has a length over 16383 bytes, so it may be damaged."; // a count's second byte keeps its top bit clear
 const cleanText = (t) => String(t).replace(/[\u201C\u201D\u201E\u201F\u2033\u02BA]/g, '"').replace(/\u2026/g, "...")
-  .replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, "");
+  .replace(/[\u0009-\u000D\u001C-\u0020\u0085\u00A0\u1680\u2000-\u200D\u2028-\u2029\u202F\u205F-\u2060\u3000\uFEFF]+/g, ""); // exactly the spec's list (meshseq.py's TEXT_DROP)
 let cleanedNote = "";
 function parsePayload(text) {
   const s = cleanText(text);
@@ -1591,7 +1858,7 @@ function parseMidi(buf) {
         else if (type === 0x2F) break;
         continue;
       }
-      if (b === 0xF0 || b === 0xF7) { j++; j += vlq(); continue; }
+      if (b === 0xF0 || b === 0xF7) { j++; const len = vlq(); j += len; continue; } // (not j += vlq(): that adds to j as it was before vlq moved past the length)
       if (b & 0x80) { status = b; j++; } else if (status === null) throw new Error(`track ${t} is damaged (data without a status byte).`);
       const kind = status & 0xF0, ch = status & 0x0F;
       const n = kind === 0xC0 || kind === 0xD0 ? 1 : 2;
@@ -1641,10 +1908,13 @@ function deriveDrums(x, f) {
   const bar = barSteps(x), vEnd = Math.max(0, x.endAt | 0, ...x.parts.map(voiceLength));
   const total = Math.max(vEnd, end), longest = Math.max(vEnd, Math.ceil(total / bar) * bar);
   const hs = f.hits.map((h) => new Set(h)), ss = f.soft.map((h) => new Set(h));
+  // a cut may not make the sequence longer than what's written, unless no cut that keeps it fits in 8 patterns: then
+  // the one that adds the least silence (up to the end of its last slot) wins. a 113-bar song with 2-bar patterns,
+  // say, becomes 114 bars rather than being refused. (meshseq.py's derive_drums does the same)
   let best = null;
   for (let bars = 1; bars <= 4; bars++) {
-    const P = bars * bar, n = Math.ceil(total / P);
-    if (n * P > MAX_STEPS || Math.max(vEnd, n * P) > longest) continue;
+    const P = bars * bar, n = Math.ceil(total / P), over = Math.max(0, Math.max(vEnd, n * P) - longest);
+    if (n * P > MAX_STEPS) continue;
     const keys = new Map(), pats = [], order = [];
     for (let i = 0; i < n; i++) {
       const hits = emptyHits(), soft = emptyHits();
@@ -1656,7 +1926,7 @@ function deriveDrums(x, f) {
     if (pats.length > MAXPATS) continue;
     const d = make(bars, pats, order);
     let size; try { size = encodeEd({ ...x, drums: d }).bytes.length; } catch { continue; }
-    if (!best || size < best.size) best = { size, d };
+    if (!best || over < best.over || (over === best.over && size < best.size)) best = { over, size, d };
   }
   return best && best.d;
 }
@@ -1672,9 +1942,13 @@ function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); 
 function normSong(x) {
   x.bar = x.bar | 0;
   if (x.loop !== true) delete x.loop;
-  x.parts.forEach((v) => v.notes && fitBase(v));
+  x.parts.forEach((v) => { if (v.notes) fitBase(v); if (v.chords !== true) delete v.chords; if (v.glide !== true) delete v.glide; });
+  delete x.groups; // the editor keeps voice groups as chord lanes (joinChords)
   if (!leadOf(x)) delete x.pickup;
   if (!(Number.isInteger(x.endAt) && x.endAt > 0 && x.endAt <= MAX_STEPS)) delete x.endAt;
+  if (x.message !== undefined) { x.message = cleanMessage(x.message); if (!x.message) delete x.message; }
+  if (x.swing !== undefined) { x.swing = clamp(Math.round(+x.swing || 0), 0, 100); if (!x.swing) delete x.swing; }
+  if (x.swing16 !== true) delete x.swing16;
   x.parts = x.parts.slice(0, MAXVOICES);
   x.active = clamp(x.active | 0, 0, x.parts.length - 1);
   x.drums.extra = Array.isArray(x.drums.extra) ? x.drums.extra.slice(0, MAXPATS - 1) : [];
@@ -1691,8 +1965,41 @@ function normSong(x) {
 // the end marker is stored as a trailing rest in voice 1 (a rest event per whole note or part of one)
 const withEnd = (x) => !(x.endAt > Math.max(drumLength(x), ...x.parts.map(voiceLength))) ? x
   : { ...x, parts: x.parts.map((v, k) => k ? v : { ...v, end: Math.max(v.end || 0, x.endAt) }) };
-const encodeEd = (x) => encodeSong(storedOf(withEnd(x)));
-const decodeEd = (b) => musicalOf(decodeBytes(b));
+// a chord lane (a part with chords: true, which may hold overlapping notes) is stored as a voice group (type 6): its
+// notes spread over voices (spreadChords), the first keeping the lane's place and the rest going after every other
+// voice, all with the lane's instrument and level. decoding joins a group back into one lane
+function splitChords(x) {
+  if (!x.parts.some((v) => v.chords)) return x;
+  const parts = [], extra = [], groups = [];
+  x.parts.forEach((v, k) => {
+    if (!v.chords) { parts.push(v); return; }
+    const { chords, ...plain } = v, lines = spreadChords(v.notes);
+    // each voice's range starts at its lowest note (the voices each span at most 29 semitones), as in meshseq.py
+    const line = (notes, first) => { const o = { ...plain, notes }; if (!first) delete o.end; if (notes.length) o.base = Math.min(Math.min(...notes.map((m) => m.p)), 128 - SPAN); return o; };
+    parts.push(line(lines[0] || [], true));
+    if (lines.length < 2) return;
+    const ks = [k];
+    for (const L of lines.slice(1)) { ks.push(x.parts.length + extra.length); extra.push(line(L, false)); }
+    groups.push(ks);
+  });
+  return { ...x, parts: [...parts, ...extra], groups };
+}
+function joinChords(x) {
+  if (!x.groups) return x;
+  const drop = new Set();
+  for (const [k0, ...rest] of x.groups) {
+    const v = x.parts[k0];
+    v.notes = [...v.notes, ...rest.flatMap((k) => x.parts[k].notes)].sort((a, b) => a.s - b.s || b.p - a.p);
+    v.chords = true; rest.forEach((k) => drop.add(k));
+  }
+  x.parts = x.parts.filter((_, k) => !drop.has(k)); delete x.groups;
+  return x;
+}
+// voices a song takes once its chord lanes are spread: a sequence holds 10
+const voiceCount = (x) => x.parts.reduce((t, v) => t + (v.chords ? Math.max(1, spreadChords(v.notes).length) : 1), 0);
+const TOO_MANY_VOICES = "that would need more than the 10 voices a sequence can hold (in a chord lane, each note sounding at once takes one), so it wasn't made.";
+const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(x))));
+const decodeEd = (b) => joinChords(musicalOf(decodeBytes(b)));
 // the start marker can't sit after a note: if one lands before it (pasted, typed in the keyboard view), the marker moves back
 function fitPickup(x) {
   const lead = leadOf(x); if (!lead) { if (x.pickup) delete x.pickup; return x; }
@@ -1754,6 +2061,7 @@ function change(fn) {
   // more drum patterns than a sequence holds is refused
   try {
     fn();
+    if (voiceCount(song) > MAXVOICES) throw new Error(TOO_MANY_VOICES);
     const d = deriveDrums(song, drumFlat(song)); if (!d) throw new Error(TOO_MANY_PATTERNS);
     song.drums = d; storedOf(song);
   } catch (err) { song = JSON.parse(prev); render(); say(err.message); return false; }
@@ -1761,16 +2069,18 @@ function change(fn) {
   return true;
 }
 
-function resolveInsert(notes, n) {
+// a chord lane (a part with chords: true) may hold notes on top of each other: a new note trims only one at its pitch
+function resolveInsert(notes, n, chords = state.chords) {
   const e = n.s + n.l, out = [];
   for (const m of notes) {
+    if (chords && m.p !== n.p) { out.push(m); continue; }
     const me = m.s + m.l;
     if (me <= n.s || m.s >= e) out.push(m);
     else if (m.s < n.s) out.push({ ...m, l: n.s - m.s });
     else if (me > e) out.push({ s: e, l: me - e, p: m.p });
   }
   out.push(n);
-  return out.sort((a, b) => a.s - b.s);
+  return out.sort((a, b) => a.s - b.s || b.p - a.p);
 }
 function durName(steps, spq = state.spq) {
   if (spq === 4) return { 1: "1/16", 2: "1/8", 3: "1/8.", 4: "1/4", 6: "1/4.", 8: "1/2", 12: "1/2.", 16: "1/1" }[steps] || `${steps} st`;
@@ -1866,6 +2176,7 @@ const nextDur = (l, dir) => dir > 0 ? (DUR.find((d) => d > l) ?? l) : ([...DUR].
 // the whole keyboard for an empty voice, narrowing as notes go in, down to exactly 29 once they span them
 const LOWEST = 12, HIGHEST = 127; // C0 to G9
 function bandOf(notes, skip) {
+  if (notes === state.notes && state.chords) return [LOWEST, HIGHEST]; // a chord lane's voices each keep their own 29
   let lo = Infinity, hi = -Infinity;
   for (const n of notes) if (n !== skip) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); }
   if (lo > hi) return [LOWEST, HIGHEST];
@@ -2019,6 +2330,16 @@ function syncKeys(selP) {
 }
 function renderKeypad(edgeStart) {
   syncTranspose();
+  if (state.chords) { // the note list is one note after another; a chord lane's notes overlap
+    const box = $("tokens"); box.textContent = "";
+    const d = document.createElement("div"); d.className = "chordnote";
+    d.innerHTML = `<span>voice ${song.active + 1} holds chords, which the note list can't show. edit it in the piano roll, or pick another voice.</span>`;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "open the piano roll";
+    b.addEventListener("click", () => { prefs.view = "roll"; prefs.viewPicked = true; render(); });
+    d.appendChild(b); box.appendChild(d);
+    $("kpInfo").textContent = `${state.notes.length} notes · chords · ${GM[state.voice]}`; $("kpPos").textContent = "";
+    return;
+  }
   const toks = tokensOf(state.notes, state.end);
   kpSel = clamp(kpSel, -1, toks.length - 1);
   syncKeys(toks[kpSel] && !toks[kpSel].rest ? toks[kpSel].p : null);
@@ -2221,6 +2542,19 @@ function duplicateSel() {
 }
 function syncControls() {
   $("tempo").value = state.bpm; $("songLoop").checked = !!song.loop;
+  if (document.activeElement !== $("songMsg") && $("songMsg").value !== (song.message || "")) $("songMsg").value = song.message || "";
+  $("msgCost").textContent = song.message ? `· ${utf8Encode(song.message).length + 2} bytes` : ""; // costs show only when something adds bytes
+  // swing (type 8): 8ths or 16ths. it does nothing on a triplet grid, or where the grid is coarser than what swings
+  const sv = song.swing || 0, s16 = !!song.swing16, trip = song.spq % 3 === 0;
+  const can = (n) => !trip && Number.isInteger(song.spq / (n === 16 ? 4 : 2)), dead = !can(s16 ? 16 : 8);
+  if (document.activeElement !== $("songSwing")) $("songSwing").value = sv;
+  $("swingVal").textContent = swingName(sv); $("swingCost").textContent = sv ? (s16 ? "· 4 bytes" : "· 3 bytes") : "";
+  { const b = $("swingBtn"); b.textContent = sv ? `${sv}%` : "off"; if (sv && s16) { const m = document.createElement("small"); m.textContent = "16ths"; b.append(m); } } $("swingBtn").title = sv ? `swing ${swingName(sv)}, on ${s16 ? "16ths" : "8ths"}` : "swing: off (straight)";
+  $("songSwing").disabled = dead && !sv;
+  for (const btn of $("swingOn").children) { const n = +btn.dataset.sw; btn.setAttribute("aria-pressed", String((n === 16) === s16)); btn.disabled = !can(n) && (n === 16) !== s16; }
+  $("swingNote").textContent = trip ? "a triplet grid already swings" : s16 ? "16th swing needs a 16th grid or finer" : "8th swing needs an 8th grid or finer";
+  $("swingNote").hidden = !dead; $("songSwing").closest(".sd-item").classList.toggle("off", dead); $("swingBtn").classList.toggle("dead", dead && !!sv);
+  syncSongDrawer();
   ensureSpqOption(state.spq); $("spq").value = state.spq;
   const mopts = meterOptions(song.spq, barSteps(song)), msel = $("meter"), mkey = mopts.map((o) => o.join(":")).join("|");
   if (msel.dataset.key !== mkey) {
@@ -2250,7 +2584,7 @@ function sizeCanvas(c, w, h) {
   const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return g;
 }
 function roundRect(g, x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
+  r = Math.max(0, Math.min(r, w / 2, h / 2)); // a sliver of a note (or none) gets square corners, never a negative radius
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
@@ -2270,6 +2604,14 @@ const EXTRA_COLORS = [["#3fb8af", "#06201e"], ["#f0a640", "#2a1700"], ["#6aa8ff"
   ["#ff8c6b", "#2d0e05"], ["#d58cf0", "#2a0b33"], ["#e3cf4f", "#262000"], ["#9aa3b5", "#12151c"]];
 const voiceColor = (k) => k >= 2 ? EXTRA_COLORS[(k - 2) % 8][0] : tok(k ? "--note2" : "--note");
 const voiceInk = (k) => k >= 2 ? EXTRA_COLORS[(k - 2) % 8][1] : tok(k ? "--note2-ink" : "--note-ink");
+// the voices column scrolls on a desktop: shade the edge that has more voices past it
+function voiceShade() {
+  const v = $("voiceRows"), more = v.scrollHeight > v.clientHeight + 1;
+  v.classList.toggle("more-above", more && v.scrollTop > 1);
+  v.classList.toggle("more-below", more && v.scrollTop + v.clientHeight < v.scrollHeight - 1);
+}
+$("voiceRows").addEventListener("scroll", voiceShade, { passive: true });
+addEventListener("resize", voiceShade);
 // one row per voice: its dot (lit while it sounds), solo, mute, level and instrument. click a row to edit that voice;
 // the edited voice's row also holds its transpose, clear and remove buttons
 function syncVoices() {
@@ -2281,8 +2623,11 @@ function syncVoices() {
       const row = document.createElement("div"); row.className = "track"; row.dataset.key = k;
       const name = `voice ${k + 1}`;
       row.innerHTML = `<div class="trk-top"><span class="ch" data-key="${k}"><i class="dot"></i><span class="tname">${name}</span></span>
-        <span class="trk-btns"><button type="button" data-s data-key="${k}" aria-label="solo ${name}">S</button><button type="button" data-m data-key="${k}" aria-label="mute ${name}">M</button><select data-lv data-key="${k}" aria-label="${name} level, dB below full"></select></span></div>
-        <select class="inst" data-inst="${k}" aria-label="${name} instrument">${instHTML}</select>`;
+        <span class="trk-btns"><button type="button" data-s data-key="${k}" aria-label="solo ${name}">S</button><button type="button" data-m data-key="${k}" aria-label="mute ${name}">M</button><button type="button" class="more" data-more data-key="${k}" aria-expanded="false" aria-label="${name} settings">⋯</button>${k ? `<button type="button" class="rm" data-rm data-key="${k}" aria-label="remove ${name}" title="remove ${name} (undo brings it back)">✕</button>` : ""}</span></div>
+        <select class="inst" data-inst="${k}" aria-label="${name} instrument">${instHTML}</select>
+        <div class="trk-chips"></div>
+        <div class="trk-more" hidden><span class="label">level</span><select data-lv data-key="${k}" aria-label="${name} level, dB below full"></select>
+          <label class="led saved glide" title="saved in the sequence: a note that starts as the one before it ends slides in from that note's pitch; after a rest, notes start cleanly"><input type="checkbox" data-glide data-key="${k}" aria-label="${name} glide"><i class="lamp"></i>glide<span class="cost"></span></label><div class="vt-slot"></div></div>`;
       levelOptions(row.querySelector("select[data-lv]"));
       box.appendChild(row);
     }
@@ -2290,9 +2635,23 @@ function syncVoices() {
   for (const row of box.children) {
     const k = +row.dataset.key, on = k === song.active;
     row.classList.toggle("sel", on); row.style.setProperty("--vc", voiceColor(k));
+    const ch = !!song.parts[k].chords; row.classList.toggle("chords", ch);
+    row.querySelector(".ch").title = ch ? `voice ${k + 1} holds chords: one part, stored as as many voices as notes sound at once` : "";
     const inst = row.querySelector("select.inst"); if (+inst.value !== song.parts[k].voice) inst.value = song.parts[k].voice;
-    if (on && $("voiceTools").parentNode !== row) row.appendChild($("voiceTools"));
+    // ⋯: the row being edited opens to its settings (level, then transpose, chords, clear, remove); the others fold,
+    // showing what isn't at its default as chips
+    const open = on && !!prefs.trackOpen, more = row.querySelector(".trk-more");
+    if (more.hidden === open) more.hidden = !open;
+    row.querySelector("button[data-more]").setAttribute("aria-expanded", String(open));
+    if (on && $("voiceTools").parentNode !== more.querySelector(".vt-slot")) more.querySelector(".vt-slot").appendChild($("voiceTools"));
+    // glide: one 4-byte block holds every voice that glides
+    const gl = row.querySelector("input[data-glide]"), g = !!song.parts[k].glide; if (gl.checked !== g) gl.checked = g;
+    row.querySelector(".glide .cost").textContent = !g ? "" : song.parts.filter((v) => v.glide).length > 1 ? " · 4 bytes in all" : " · 4 bytes";
+    setChips(row.querySelector(".trk-chips"), open ? [] : partChips(song.parts[k]));
   }
+  const drow = document.querySelector("#mix .drumtrack"), dopen = !!prefs.drumOpen;
+  drow.querySelector(".trk-more").hidden = !dopen; drow.querySelector("button[data-more]").setAttribute("aria-expanded", String(dopen));
+  setChips(drow.querySelector(".trk-chips"), dopen ? [] : partChips(song.drums));
   levelOptions(document.querySelector('#mix .drumtrack select[data-lv]'));
   // the phone's notes tab picks its voice from a row of chips
   const chips = $("voiceChips");
@@ -2302,26 +2661,84 @@ function syncVoices() {
     const add = document.createElement("button"); add.type = "button"; add.className = "add"; add.dataset.add = "1"; add.innerHTML = glyph("plus"); add.setAttribute("aria-label", "add a voice"); chips.appendChild(add);
   }
   for (const c of chips.children) {
-    if (c.dataset.add) { c.disabled = n >= MAXVOICES; continue; }
+    if (c.dataset.add) { c.disabled = voiceCount(song) >= MAXVOICES; continue; }
     const k = +c.dataset.k; c.setAttribute("aria-pressed", String(k === song.active));
-    c.style.setProperty("--vc", voiceColor(k)); c.style.setProperty("--vi", voiceInk(k)); c.title = `voice ${k + 1}: ${GM[song.parts[k].voice]}`;
+    c.style.setProperty("--vc", voiceColor(k)); c.style.setProperty("--vi", voiceInk(k)); c.title = `voice ${k + 1}${song.parts[k].chords ? " (chords)" : ""}: ${GM[song.parts[k].voice]}`;
+    c.classList.toggle("chords", !!song.parts[k].chords);
   }
-  $("addVoice").disabled = n >= MAXVOICES;
-  $("delVoice").hidden = song.active < 1;
+  $("addVoice").disabled = voiceCount(song) >= MAXVOICES;
+  syncGroupTools();
   $("tidyVoices").hidden = !tidyable().length;
-  setLabel($("delVoice"), "remove");
+  // the voices scroll in their column (desktop): keep the one being edited in view when it changes
+  voiceShade();
+  if (syncVoices.shown !== song.active) { syncVoices.shown = song.active; const r = $("voiceRows").children[song.active]; if (r && $("voiceRows").scrollHeight > $("voiceRows").clientHeight) r.scrollIntoView({ block: "nearest" }); }
 }
 
 // the most a meshcore channel datagram carries that every tool will send: the firmware takes 165 (MAX_GROUP_DATA_LENGTH:
 // a 184-byte payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163
 const DATAGRAM_MAX = 163;
-// the datagram also carries the sender's name (an envelope like MCO Advanced's: its length, the name, a format byte), so the
+// the datagram also carries the sender's name (MCO Advanced's envelope, adopted as is: its length, the name, a format byte), so the
 // room for the song depends on who sends it. the editor counts the name given below the hex view, or 12 characters
 const NAME_GUESS = 12;
 function datagramRoom() {
   const n = new TextEncoder().encode(prefs.senderName || "").length || (prefs.senderName ? 0 : NAME_GUESS);
   return DATAGRAM_MAX - (n < 128 ? 1 : 2) - n - 1;
 }
+// ---- the character feed (click the count to switch): the count as + / − against the limit, and a short log of what
+// each edit did to it. edits close together (a drag, a typed message) make one line; the label says what changed
+const feed = { key: null, baseKey: null, base: null, baseLen: 0, len: 0, timer: 0, hint: "", pend: "" };
+// name what's about to happen, for the feed line (an import, a demo, clear all…): better than working it out from what
+// changed. the next redraw takes it: kept if the text changed, dropped if not, so it never labels a later edit
+function feedLabel(text) { feed.hint = text; }
+function feedTrack(key, len) {
+  if (feed.key === null) { feed.key = feed.baseKey = key; feed.base = JSON.parse(snapshot()); feed.baseLen = feed.len = len; return; }
+  if (key === feed.key) { feed.hint = ""; return; }
+  if (feed.hint) { feed.pend = feed.hint; feed.hint = ""; }
+  feed.key = key; feed.len = len; clearTimeout(feed.timer); feed.timer = setTimeout(feedFlush, 500);
+}
+function feedFlush() {
+  const now = JSON.parse(snapshot()), d = feed.len - feed.baseLen, what = feed.pend || feedWhat(feed.base, now);
+  const same = feed.key === feed.baseKey;
+  feed.pend = ""; feed.base = now; feed.baseLen = feed.len; feed.baseKey = feed.key;
+  if (!same) feedLog(d, what);
+}
+function feedWhat(a, b) {
+  const out = [], vn = (k) => `v${k + 1}`, n = (c) => c === 1 ? "note" : `${c} notes`, L = (x) => x ?? FULL_LEVEL;
+  if (a.bpm !== b.bpm) out.push(`tempo ${b.bpm}`);
+  if (a.spq !== b.spq) out.push("grid");
+  if ((a.bar | 0) !== (b.bar | 0)) out.push("time signature");
+  if ((a.pickup || 0) !== (b.pickup || 0)) out.push("start marker");
+  if ((a.endAt || 0) !== (b.endAt || 0)) out.push("end marker");
+  if ((a.message || "") !== (b.message || "")) out.push(b.message ? "message" : "message removed");
+  if ((a.swing || 0) !== (b.swing || 0) || !!a.swing16 !== !!b.swing16) out.push(b.swing ? `swing ${b.swing}%${b.swing16 ? " 16ths" : ""}` : "swing off");
+  if (!!a.loop !== !!b.loop) out.push(b.loop ? "loop on" : "loop off");
+  if (a.parts.length !== b.parts.length) out.push(b.parts.length > a.parts.length ? "voice added" : "voice removed");
+  else b.parts.forEach((v, k) => {
+    const u = a.parts[k], dn = v.notes.length - u.notes.length;
+    if (JSON.stringify(u.notes) !== JSON.stringify(v.notes)) out.push(dn > 0 ? `${vn(k)} +${n(dn)}` : dn < 0 ? `${vn(k)} −${n(-dn)}` : `${vn(k)} notes moved`);
+    if (u.voice !== v.voice) out.push(`${vn(k)} instrument`);
+    if (L(u.level) !== L(v.level)) out.push(`${vn(k)} level`);
+    if (!!u.glide !== !!v.glide) out.push(`${vn(k)} glide ${v.glide ? "on" : "off"}`);
+    if (!!u.chords !== !!v.chords) out.push(`${vn(k)} chords ${v.chords ? "on" : "off"}`);
+  });
+  if (JSON.stringify({ ...a.drums, level: 0 }) !== JSON.stringify({ ...b.drums, level: 0 })) out.push("drums");
+  if (L(a.drums.level) !== L(b.drums.level)) out.push("drums level");
+  return out.length > 2 ? "many changes" : out.length ? out.join(" · ") : "edit";
+}
+function feedLog(d, what) {
+  const cls = d > 0 ? "up" : d < 0 ? "dn" : "z", num = d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0";
+  const box = $("countFeed"), line = document.createElement("span"); line.className = cls;
+  const a = document.createElement("span"); a.className = "n"; a.textContent = num; const w = document.createElement("span"); w.className = "what"; w.textContent = ` ${what}`;
+  line.append(a, w); line.title = `${num} characters: ${what}`; box.prepend(line);
+  while (box.children.length > 3) box.lastChild.remove();
+  setTimeout(() => line.classList.add("old"), 4000);
+  if (prefs.feed) { const pop = $("pkPop"); pop.textContent = num; pop.className = `pk-pop ${cls} on`; clearTimeout(pop.t); pop.t = setTimeout(() => pop.classList.remove("on"), 1600); }
+}
+function toggleFeed() { prefs.feed = !prefs.feed; save("meshseq-prefs", prefs); render(); }
+// desktop: a two-way switch beside the count (a line: characters left; a list: the feed). phone: tap the count
+$("countMode").addEventListener("click", (e) => { const b = e.target.closest("button[data-cmode]"); if (b && (b.dataset.cmode === "feed") !== !!prefs.feed) toggleFeed(); });
+$("pkCountNum").addEventListener("click", toggleFeed);
+$("pkCountNum").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleFeed(); } });
 function render() {
   const notes = viewNotes();
   const vs = viewSong();
@@ -2339,17 +2756,24 @@ function render() {
   const room = datagramRoom(), who = prefs.senderName ? `sent by "${prefs.senderName}"` : `with a ${NAME_GUESS}-character sender name`;
   const used = textLen, over = used > limit, dg = over && total <= room, state3 = dg ? "dg" : over ? "over" : "ok";
   $("count").className = "count " + state3;
-  $("countNum").textContent = dg ? room - total : over ? used - limit : limit - used;
+  const fm = !!prefs.feed, rel = used - limit, signed = rel > 0 ? `+${rel}` : rel < 0 ? `−${-rel}` : "±0";
+  $("countNum").textContent = fm ? signed : dg ? room - total : over ? used - limit : limit - used;
+  $("countFeed").hidden = !fm; $("count").querySelector(".count-sub").hidden = fm; $("app").classList.toggle("feedmode", fm);
+  for (const btn of $("countMode").children) btn.setAttribute("aria-pressed", String((btn.dataset.cmode === "feed") === fm));
+  $("pkCountNum").title = fm ? `characters against the ${limit} limit (+ over, − under). click for characters left` : "click to see each edit's change in characters instead";
+  feedTrack(enc.bytes.join(","), used);
   // the number and the first line make one phrase ("105 characters left"); the second line, with the limit, says of what
-  $("countUnit").textContent = dg ? "datagram bytes left" : over ? "characters over" : "characters left";
-  $("countOf").textContent = dg ? "⚠ over the" : over ? "the" : "of";
-  $("countAfter").textContent = dg ? "text limit" : over ? "limit" : "";
+  // two short lines (they share a narrow column with the feed): "characters left / of 130", "characters over / limit
+  // 130", "datagram bytes / left ⚠ 130" (the ⚠: over the text limit; the title says it in full)
+  $("countUnit").textContent = dg ? "datagram bytes" : over ? "characters over" : "characters left";
+  $("countOf").textContent = dg ? "left ⚠" : over ? "limit" : "of";
+  $("countAfter").textContent = "";
   $("countBar").style.width = `${Math.min(100, (dg ? total / room : used / limit) * 100).toFixed(1)}%`;
   $("count").title = dg ? `${used - limit} characters too long for a text message, but its ${total} bytes fit a channel datagram ${who} (room for ${room}): for clients that send sq1 that way`
     : over ? `too long for a text message, and at ${total} bytes too long for a channel datagram ${who} (${room}) as well`
     : `fits a text message; as a channel datagram ${who} it's ${total} of ${room} bytes`;
   $("pkCount").className = "pk-count " + state3; $("pkCountNum").textContent = $("countNum").textContent;
-  $("pkCountUnit").textContent = dg ? "dg" : over ? "over" : "left";
+  $("pkCountUnit").textContent = fm ? `/${limit}` : dg ? "dg" : over ? "over" : "left";
   $("pkCount").title = $("count").title;
   // what the sender needs to know: where it can go. the text box always holds what to copy
   $("fitLine").className = "fitline " + state3;
@@ -2742,10 +3166,12 @@ function pasteSel() {
     const targets = clip.all ? clip.voices.map((_, i) => i) : [song.active];
     targets.forEach((k, i) => {
       const v = song.parts[k], src = clip.voices[clip.all ? i : 0];
-      v.notes = v.notes.filter((n) => !(n.s >= a && n.s < a + len))
-        .map((n) => n.s < a && n.s + n.l > a ? { ...n, l: a - n.s } : n) // a note held into the pasted stretch stops where it begins
-        .concat(src.map((n) => ({ s: n.s + a, l: n.l, p: fold(n.p, v.base) })))
-        .sort((x, y) => x.s - y.s);
+      let out = v.notes.filter((n) => !(n.s >= a && n.s < a + len))
+        .map((n) => n.s < a && n.s + n.l > a ? { ...n, l: a - n.s } : n); // a note held into the pasted stretch stops where it begins
+      // into a chord lane notes keep their pitch; into a voice they fold into its range, and chords copied from a
+      // chord lane come in one note at a time
+      for (const n of src) out = resolveInsert(out, { s: n.s + a, l: n.l, p: v.chords ? n.p : fold(n.p, v.base) }, !!v.chords);
+      v.notes = out;
     });
   });
   sel.anchor = sel.head = a + len; // paste again to continue right after
@@ -3044,32 +3470,32 @@ kick   x...x...x...xxxx
 clap   x..xx.x.x..xx.x.
 crash  ..............x.
 
-shuffle · 4/4 · 1/8t
-kick   x.....x..... x.....x.....
-snare  ...x.....x.. ...x.....x..
-c.hat  x.xx.xx.xx.x x.xx.xx.xx.x
+shuffle · 4/4 · 1/16 · swing
+kick   x.......x....... x.......x.......
+snare  ....x.......x... ....x.......x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
 fill
-kick   x.....x.x.x.
-snare  ...x.....x.x
-c.hat  x.xx.xx.....
+kick   x.......x.x..x..
+snare  ....x.......x.x.
+c.hat  x.x.x.x.x.......
 
-swing · 4/4 · 1/8t
-kick   x..x..x..x.. x..x..x..x..
-snare  ...x.....x.. ...x.....x..
-c.hat  x..x.xx..x.x x..x.xx..x.x
+swing · 4/4 · 1/16 · swing
+kick   x...x...x...x... x...x...x...x...
+snare  ....x.......x... ....x.......x...
+c.hat  x...x.x.x...x.x. x...x.x.x...x.x.
 fill
-kick   x..x..x..x..
-snare  ...x..x.xx.x
-c.hat  x..x.xx.....
+kick   x...x...x...x...
+snare  ....x...x.x.x.x.
+c.hat  x...x.x.x.......
 
-slow rock · 4/4 · 1/8t
-kick   x.....x..... x.....x.....
-snare  ...x.....x.. ...x.....x..
-c.hat  xooxooxooxoo xooxooxooxoo
+slow rock · 4/4 · 1/16 · swing
+kick   x.......x....... x.......x.......
+snare  ....x.......x... ....x.......x...
+c.hat  xoo.xoo.xoo.xoo. xoo.xoo.xoo.xoo.
 fill
-kick   x.....xxx...
-snare  ...x.....xxx
-c.hat  xooxooxoo...
+kick   x.......xxx.....
+snare  ....x.......xxx.
+c.hat  xoo.xoo.xoo.....
 
 waltz · 3/4 · 1/16
 kick   x........... x...........
@@ -3080,14 +3506,14 @@ kick   x.........o.
 snare  ....o...o...
 c.hat  ....x...x...
 
-jazz waltz · 3/4 · 1/8t
-kick   x........ x........
-snare  ...o..... ...o.....
-c.hat  x..x.xx.. x..x.xx..
+jazz waltz · 3/4 · 1/16 · swing
+kick   x........... x...........
+snare  ....o....... ....o.......
+c.hat  x...x.x.x... x...x.x.x...
 fill
-kick   x........
-snare  ......x.o
-c.hat  x..x.xx..
+kick   x...........
+snare  ........x.o.
+c.hat  x...x.x.x...
 
 6/8 ballad · 6/8 · 1/16
 kick   x........... x...........
@@ -3114,10 +3540,13 @@ function parseRhythms(t) {
   for (const block of t.trim().split(/\n\s*\n/)) {
     try {
       const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
-      const [name, meter, grid] = lines[0].split("·").map((x) => x.trim());
+      // name · meter · grid, and optionally · swing (8ths at 100, a triplet feel), · swing 60, · swing 60 16ths
+      const [name, meter, grid, feel] = lines[0].split("·").map((x) => x.trim());
       const [n, d] = meter.split("/").map(Number), spq = RHYTHM_GRIDS[grid], bar = n * 4 * spq / d;
-      if (!spq || !Number.isInteger(bar)) throw new Error(`can't read "${lines[0]}"`);
+      const sw = feel ? /^swing(?:\s+(\d+))?(?:\s+(8ths|16ths))?$/.exec(feel) : null;
+      if (!spq || !Number.isInteger(bar) || (feel && !sw)) throw new Error(`can't read "${lines[0]}"`);
       const r = { name, meter, grid, spq, bar, main: { hits: emptyHits(), soft: emptyHits() }, fill: null };
+      if (sw) { r.swing = Math.min(100, Math.max(1, sw[1] ? +sw[1] : 100)); r.swing16 = sw[2] === "16ths"; }
       let into = r.main, len = 2 * bar;
       for (const l of lines.slice(1)) {
         if (l === "fill") { into = r.fill = { hits: emptyHits(), soft: emptyHits() }; len = bar; continue; }
@@ -3139,6 +3568,7 @@ const GRID_NAMES = { 2: "1/8", 3: "1/8 triplet", 4: "1/16", 6: "1/16 triplet", 8
 function rhythmFit(r) {
   if (!song.parts.some((v) => v.notes.length)) return { ok: true, retime: song.spq !== r.spq || barSteps(song) !== r.bar };
   if (song.spq % r.spq) return { ok: false, why: `needs a ${r.spq % 3 ? "straight" : "triplet"} grid` };
+  if (r.swing && !swingUnit({ spq: song.spq, swing: r.swing, swing16: r.swing16 })) return { ok: false, why: `needs a ${r.swing16 ? "1/16" : "1/8"} grid or finer` };
   if (barSteps(song) !== r.bar * song.spq / r.spq) return { ok: false, why: `needs ${r.meter}` };
   return { ok: true };
 }
@@ -3146,11 +3576,14 @@ function applyRhythm(r, every) {
   const fit = rhythmFit(r);
   if (!fit.ok) { say(`${r.name} ${fit.why}: the song is in ${meterName(song)} on a ${GRID_NAMES[song.spq] || song.spq} grid.`); return; }
   const [sa, sb] = selRange(), inSel = selDrums() && sb > sa;
-  let span = "";
+  feedLabel(`rhythm: ${r.name}`);
+  let span = "", swung = false;
   const wasPlaying = playing && !playing.src; // browsing rhythms while it plays: start it again with the new beat
   stop();
   const ok = change(() => {
     if (fit.retime) { state.spq = r.spq; song.bar = r.bar === 4 * r.spq ? 0 : r.bar; delete song.pickup; }
+    // a swung rhythm swings the song (its notes too): that's the feel it's written for
+    if (r.swing && (song.swing !== r.swing || !!song.swing16 !== r.swing16)) { song.swing = r.swing; if (r.swing16) song.swing16 = true; else delete song.swing16; swung = true; }
     const f = song.spq / r.spq, bar = barSteps(song), lead = leadOf(song), flat = drumFlat(song);
     let a = sa, b = sb;
     if (!inSel) {
@@ -3173,12 +3606,12 @@ function applyRhythm(r, every) {
   });
   if (fit.retime) buildLengths();
   if (ok && wasPlaying) play();
-  if (ok) say(`${r.name}${r.fill && every ? `, fill every ${every} bars` : ""}, over ${span}${fit.retime ? ` (now ${meterName(song)} on a ${GRID_NAMES[song.spq]} grid)` : ""}. undo brings back what was there.`);
+  if (ok) say(`${r.name}${r.fill && every ? `, fill every ${every} bars` : ""}, over ${span}${fit.retime ? ` (now ${meterName(song)} on a ${GRID_NAMES[song.spq]} grid)` : ""}${swung ? `, and the song swings at ${song.swing}%${song.swing16 ? " on 16ths" : ""}` : ""}. undo brings back what was there.`);
 }
 function buildRhythms() {
   const sel = $("rhythm"), groups = new Map();
   for (const [i, r] of RHYTHMS.entries()) {
-    const g = `${r.meter}${r.spq % 3 ? "" : " · triplet feel"}`;
+    const g = `${r.meter}${r.swing ? " · swing" : r.spq % 3 ? "" : " · triplet feel"}`;
     if (!groups.has(g)) { const og = document.createElement("optgroup"); og.label = g; groups.set(g, og); sel.append(og); }
     const o = document.createElement("option"); o.value = i; o.textContent = r.name; groups.get(g).append(o);
   }
@@ -3435,6 +3868,7 @@ function finishDrag(e, cancelled) {
     if (d.hit) state.notes = state.notes.filter((n) => n !== d.hit);
     else { state.notes = resolveInsert(state.notes, { s: d.c.step, l: Math.min(drawLen, MAX_STEPS - d.c.step), p: d.c.pitch }); preview(d.c.pitch); }
     delete state.end;
+    if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); render(); say(TOO_MANY_VOICES); return; }
     pushUndo(d.prev); render(); return;
   }
   if (cancelled) { song = JSON.parse(d.prev); render(); return; }
@@ -3442,6 +3876,7 @@ function finishDrag(e, cancelled) {
   else state.notes = resolveInsert(state.notes, d.note);
   if (d.type === "resize" || (d.type === "create" && d.note.l !== drawLen)) drawLen = d.note.l; // a click draws the last length used
   delete state.end; // trailing rests are a keyboard-view thing; editing on the roll drops them
+  if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); render(); say(TOO_MANY_VOICES); return; }
   pushUndo(d.prev);
   render();
 }
@@ -3704,7 +4139,10 @@ function tracked(c0) {
   };
   return { c, seal };
 }
-function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0) {
+// how long a glide takes: longer for a bigger leap (about 80 ms for a semitone, up to 160 ms for an octave or more),
+// and never more than half the note
+const glideTime = (semis, dur) => Math.min(GLIDE_MAX, GLIDE_SEC + GLIDE_PER * Math.abs(semis), dur / 2);
+function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0, from = null) {
   const { c, seal } = tracked(c0);
   const R = INSTRUMENTS[prog] || INSTRUMENTS[81];
   const freq = 440 * Math.pow(2, (p - 69) / 12);
@@ -3770,8 +4208,13 @@ function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0) {
 
   // pitch movement shared by all oscillators: bend and vibrato, in cents
   const pitchMods = [];
+  // glide (type 9): a note that slides in starts at the pitch it comes from and gets to its own in glideTime, in place
+  // of the instrument's own bend
+  const glide = from != null && from !== p ? (from - p) * 100 : 0, gT = glide ? glideTime(from - p, dur) : 0;
   const addPitch = (param) => {
-    if (R.bend) { param.setValueAtTime(R.bend[0] * 100, t0); param.setTargetAtTime(0, t0, R.bend[1] / 3); }
+    const base = param.value;
+    if (glide) { param.setValueAtTime(base + glide, t0); param.linearRampToValueAtTime(base, t0 + gT); }
+    else if (R.bend) { param.setValueAtTime(R.bend[0] * 100, t0); param.setTargetAtTime(0, t0, R.bend[1] / 3); }
     pitchMods.push(param);
   };
   let vibGain = null;
@@ -3784,7 +4227,8 @@ function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0) {
 
   if (R.noise) { // pitched noise: the filter (relative to the note) gives it its pitch
     const n = c.createBufferSource(); n.buffer = noiseBuffer(c); n.loop = true;
-    if (R.bend) { n.playbackRate.setValueAtTime(Math.pow(2, R.bend[0] / 12), t0); n.playbackRate.setTargetAtTime(1, t0, R.bend[1] / 3); }
+    if (glide) { n.playbackRate.setValueAtTime(Math.pow(2, glide / 1200), t0); n.playbackRate.exponentialRampToValueAtTime(1, t0 + gT); }
+    else if (R.bend) { n.playbackRate.setValueAtTime(Math.pow(2, R.bend[0] / 12), t0); n.playbackRate.setTargetAtTime(1, t0, R.bend[1] / 3); }
     n.connect(head); n.start(t0); n.stop(stopAt);
   } else {
     const layers = [[1, 1, 0], ...(R.st || [])];
@@ -3861,18 +4305,19 @@ const headReady = (j, all = false) => (all ? j.done : j.slices || j.done) ? Prom
 async function runHead(j, x) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const sr = 16000, stepSec = 60 / x.bpm / x.spq, total = songLength(x), end = total * stepSec + 2; // plus the last release
-  const sounding = x.parts.filter((v) => v.notes.length).length;
-  const notes = x.parts.flatMap((v, k) => v.notes.map((n) => [n.s * stepSec, n.l * stepSec, k, n.p]));
-  const hits = drumEvents(x, total).map(([st, k, soft]) => [st * stepSec, k, soft]);
+  const mixed = mixOf(x);
+  const sw = (st) => swungStep(x, st) * stepSec; // (swing, type 8)
+  const notes = x.parts.flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i]]); });
+  const hits = drumEvents(x, total).map(([st, k, soft]) => [sw(st), k, soft]);
   for (let w0 = 0, w1; OAC && w0 < end && !j.stop; w0 = w1) {
     w1 = Math.min(end, w0 + (w0 ? HEAD_WIN : 3)); // a short first slice: playback waits for it
     const r0 = Math.max(0, w0 - HEAD_PRE);
     const oc = new OAC(1, Math.max(1, Math.ceil((w1 - r0) * sr)), sr);
     const o = oc.createGain(); o.gain.value = MASTER; o.connect(oc.destination);
     // the same mix as a pass plays it (schedulePass), with everyone audible and no metronome
-    const vbus = oc.createGain(); vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(o);
-    const vgs = x.parts.map((v) => { const g = oc.createGain(); g.gain.value = levelGain(v.level); g.connect(vbus); return g; });
-    for (const [t, d, k, p] of notes) if (t >= r0 && t < w1) voiceNote(oc, vgs[k], x.parts[k].voice, p, t - r0, d, 1, voicePhase(k));
+    const vbus = oc.createGain(); vbus.gain.value = mixed.bus; vbus.connect(o);
+    const vgs = x.parts.map((v, k) => { const g = oc.createGain(); g.gain.value = levelGain(v.level) * mixed.share[k]; g.connect(vbus); return g; });
+    for (const [t, d, k, p, fr] of notes) if (t >= r0 && t < w1) voiceNote(oc, vgs[k], x.parts[k].voice, p, t - r0, d, 1, voicePhase(k), fr);
     const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(o);
     const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
     for (const [t, k, soft] of hits) if (t >= r0 && t < w1) drumHit(oc, soft ? softBus : dbus, k, t - r0);
@@ -3966,6 +4411,79 @@ function preview(p, prog = state.voice) {
   voiceNote(c, out, prog, p, c.currentTime + 0.005, 0.3);
   setTimeout(() => { out.disconnect(); out.comp.disconnect(); }, 4000);
 }
+// ---- chips: what a track or the song has that isn't at its default, shown while its settings are folded
+function setChips(box, list) {
+  const html = list.map((c) => `<span class="${box.id === "songChips" ? "schip" : "trk-chip"}"${c.title ? ` title="${c.title.replace(/"/g, "&quot;")}"` : ""}></span>`).join("");
+  const key = JSON.stringify(list);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.innerHTML = html;
+  list.forEach((c, i) => { box.children[i].textContent = c.text; }); // text, never markup (the message is someone's words)
+}
+function partChips(part) {
+  const out = [], L = part.level ?? FULL_LEVEL;
+  if (L < FULL_LEVEL) out.push({ text: `−${2 * (FULL_LEVEL - L)} dB`, title: "level, saved in the sequence" });
+  if (part.glide) out.push({ text: "glide", title: "notes that run into each other slide, saved in the sequence" });
+  return out;
+}
+function songChips() {
+  const out = [];
+  if (song.message) out.push({ text: `“${song.message}”`, title: "the message whoever receives it sees" });
+  if (song.loop) out.push({ text: "↻ loops", title: "whoever receives it hears it repeat until they stop it" });
+  return out;
+}
+// the song drawer: on a desktop it opens from the transport's "song" button; on a phone it's part of the song tab
+function syncSongDrawer() {
+  const pocket = $("app").classList.contains("pocket"), open = pocket ? $("app").dataset.tab === "song" : !!prefs.songOpen;
+  if ($("songDrawer").hidden === open) $("songDrawer").hidden = !open;
+  $("songMore").setAttribute("aria-expanded", String(!pocket && open));
+  setChips($("songChips"), prefs.songOpen ? [] : songChips());
+}
+// the message: typed into the song drawer. each keystroke shows up in the count; the edit goes into undo as one step
+// typing a message is one undo step, taken at the first change (not when the box loses focus: by then another edit,
+// such as the click that took the focus away, may have been made, and one undo would take back both)
+let msgPrev = null, msgPushed = false;
+$("songMsg").addEventListener("focus", () => { msgPrev = snapshot(); msgPushed = false; });
+$("songMsg").addEventListener("input", () => {
+  const box = $("songMsg"), chars = [...box.value];
+  if (chars.length > MESSAGE_MAX) { const at = box.selectionStart; box.value = chars.slice(0, MESSAGE_MAX).join(""); box.setSelectionRange(Math.min(at, box.value.length), Math.min(at, box.value.length)); }
+  const m = cleanMessage(box.value);
+  if (m) song.message = m; else delete song.message;
+  if (!msgPushed && msgPrev && snapshot() !== msgPrev) { pushUndo(msgPrev); msgPushed = true; }
+  render();
+});
+$("songMsg").addEventListener("change", () => {
+  if (msgPushed) say(song.message ? `the message travels with the song: ${utf8Encode(song.message).length + 2} bytes. whoever receives it in an app that shows messages sees it; the text itself is the same either way.` : "no message now.");
+  msgPrev = null; msgPushed = false;
+});
+$("songMsg").addEventListener("keydown", (e) => { if (e.key === "Enter") $("songMsg").blur(); });
+// swing: dragged live (the next pass plays it), one undo step per drag. the named stops are where a groove usually sits
+const swingName = (v) => !v ? "straight" : `${v}%${[[33, "light"], [50, "medium"], [100, "triplet"]].filter(([s]) => Math.abs(v - s) <= 3).map(([, n]) => ` · ${n}`).join("")}`;
+let swingPrev = null;
+$("songSwing").addEventListener("pointerdown", () => { swingPrev = swingPrev || snapshot(); });
+$("songSwing").addEventListener("focus", () => { swingPrev = swingPrev || snapshot(); });
+$("songSwing").addEventListener("input", () => {
+  swingPrev = swingPrev || snapshot();
+  const v = +$("songSwing").value; if (v) song.swing = v; else delete song.swing; render();
+});
+const swingSay = () => song.swing ? `swing ${song.swing}%: the second ${song.swing16 ? "16th" : "8th"} of each pair comes late, notes and drums alike, and the notes in between move with it (${song.swing16 ? 4 : 3} bytes). a player that doesn't know swing plays it straight.` : "straight again.";
+$("songSwing").addEventListener("change", () => {
+  if (swingPrev && snapshot() !== swingPrev) { pushUndo(swingPrev); render(); say(swingSay()); }
+  swingPrev = null;
+});
+// what swings: 8ths (the default; 3 bytes) or 16ths (a byte more)
+$("swingOn").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-sw]"); if (!btn || btn.disabled) return;
+  const on = btn.dataset.sw === "16"; if (on === !!song.swing16) return;
+  change(() => { if (on) song.swing16 = true; else delete song.swing16; });
+  if (song.swing) say(swingSay());
+});
+// the swing panel: opens from its field, closes on a click elsewhere or esc
+function swingOpen(on) { $("swingPop").hidden = !on; $("swingBtn").setAttribute("aria-expanded", String(on)); }
+$("swingBtn").addEventListener("click", () => swingOpen($("swingPop").hidden));
+document.addEventListener("pointerdown", (e) => { if (!$("swingPop").hidden && !e.target.closest(".swingbox")) swingOpen(false); });
+$("swingPop").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); swingOpen(false); $("swingBtn").focus(); } });
+function setListenNote(x) { const n = $("listenNote"), t = x && x.message ? x.message : ""; n.textContent = t; n.hidden = !t; }
+$("songMore").addEventListener("click", () => { prefs.songOpen = !prefs.songOpen; save("meshseq-prefs", prefs); syncSongDrawer(); });
 // mute and solo: playback only, never encoded. keys are voice numbers (0-9) and "d" for the drums
 const mix = { mute: new Set(), solo: new Set() };
 const audible = (key) => !mix.mute.has(key) && (!mix.solo.size || mix.solo.has(key));
@@ -3973,7 +4491,7 @@ function applyMix() {
   if (!playing) return;
   const now = audio.currentTime, set = (gn, v) => gn.gain.setTargetAtTime(v, now, 0.01);
   for (const p of playing.passes) {
-    p.voiceGains.forEach((gn, k) => set(gn, audible(k) ? p.levels[k] : 0));
+    p.voiceGains.forEach((gn, k) => set(gn, audible(p.own[k]) ? p.levels[k] : 0));
     set(p.drumGain, audible("d") ? p.drumLevel : 0);
     set(p.clickGain, $("metro").checked ? 1 : 0);
   }
@@ -3999,6 +4517,12 @@ $("mix").addEventListener("click", (e) => {
     song.active = k; kpSel = -1; kpAnchor = null; kbOct = null; hover = null; render(); return;
   }
   if (b.dataset.key === undefined) return;
+  if (b.dataset.rm !== undefined) { removeVoice(+b.dataset.key); return; }
+  if (b.dataset.more !== undefined) { // ⋯ opens a track's settings; on another voice's row it also picks that voice
+    if (b.dataset.key === "d") prefs.drumOpen = !prefs.drumOpen;
+    else { const k = +b.dataset.key; if (k !== song.active) { song.active = k; kpSel = -1; kpAnchor = null; kbOct = null; hover = null; prefs.trackOpen = true; } else prefs.trackOpen = !prefs.trackOpen; }
+    save("meshseq-prefs", prefs); render(); return;
+  }
   const key = b.dataset.key === "d" ? "d" : +b.dataset.key, set = b.dataset.m !== undefined ? mix.mute : mix.solo;
   set.has(key) ? set.delete(key) : set.add(key);
   syncMix(); applyMix();
@@ -4007,10 +4531,12 @@ $("mix").addEventListener("click", (e) => {
 $("mix").addEventListener("change", (e) => {
   const inst = e.target.closest("select[data-inst]");
   if (inst) { const k = +inst.dataset.inst, v = +inst.value; change(() => { song.parts[k].voice = v; }); preview(song.parts[k].notes[0]?.p ?? 60, v); return; }
+  const gl = e.target.closest("input[data-glide]");
+  if (gl) { const k = +gl.dataset.key, on = gl.checked; change(() => { if (on) song.parts[k].glide = true; else delete song.parts[k].glide; }); return; }
   const lv = e.target.closest("select[data-lv]"); if (!lv) return;
   const key = lv.dataset.key === "d" ? "d" : +lv.dataset.key, L = +lv.value;
   change(() => { const part = key === "d" ? song.drums : song.parts[key]; if (L >= FULL_LEVEL) delete part.level; else part.level = L; });
-  if (playing && !playing.src) for (const p of playing.passes) { if (key === "d") p.drumLevel = levelGain(L); else p.levels[key] = levelGain(L); }
+  if (playing && !playing.src) for (const p of playing.passes) { if (key === "d") p.drumLevel = levelGain(L); else p.own.forEach((o, k) => { if (o === key) p.levels[k] = levelGain(L) * p.share[k]; }); }
   applyMix();
 });
 $("metro").addEventListener("change", applyMix);
@@ -4037,7 +4563,10 @@ function cueLight(run, t, key, sec) {
 function schedulePass(start, from = 0) {
   // the listen box plays its own song (playing.src); the editor plays exactly what its text would carry
   // (the editor's own song plays on its musical timeline, so bars, the metronome and the playhead line up; it starts at the marker)
-  const dec = playing.src || decodeEd(encodeEd(song).bytes), lead = playing.src ? 0 : leadOf(dec);
+  // (a chord lane plays as the voices it's stored as; own[k] is the editor's part each voice belongs to, for mute,
+  // solo, levels and the lights)
+  const dec = playing.src || musicalOf(decodeBytes(encodeEd(song).bytes)), lead = playing.src ? 0 : leadOf(dec);
+  const own = dec.parts.map((_, k) => k); for (const ks of dec.groups || []) for (const k of ks) own[k] = ks[0];
   const run = playing, lights = !playing.src; // the mixer shows the editor's channels, not the preview box's
   if (!songLength(dec)) return null;
   // with loop on, play just the bar range; otherwise from the cursor to the end. either way the first pass starts at
@@ -4047,38 +4576,40 @@ function schedulePass(start, from = 0) {
   const [r0, b] = looping ? regionSteps(dec) : [0, total], a0 = from > r0 && from < b ? from : r0;
   const a = Math.max(a0, lead);
   const c = audio, g = c.createGain(); g.connect(playing.out);
-  // more than two voices at once add up: scale them by √(2 / voices) so a big arrangement sits level with a small one
-  const sounding = dec.parts.filter((v) => v.notes.length).length, vbus = c.createGain();
-  vbus.gain.value = sounding > 2 ? Math.sqrt(2 / sounding) : 1; vbus.connect(g);
-  // each voice's saved level (an extension), times mute / solo
-  const levels = dec.parts.map((v) => levelGain(v.level)), drumLevel = levelGain(dec.drums.level);
-  const voiceGains = dec.parts.map((_, k) => { const vg = c.createGain(); vg.gain.value = audible(k) ? levels[k] : 0; vg.connect(vbus); return vg; });
+  // more than two parts at once add up: they're scaled by √(2 / parts), a chord lane counting as one (see mixOf)
+  const mixed = mixOf(dec), vbus = c.createGain();
+  vbus.gain.value = mixed.bus; vbus.connect(g);
+  // each voice's saved level (an extension) and its share of a chord lane, times mute / solo
+  const levels = dec.parts.map((v, k) => levelGain(v.level) * mixed.share[k]), drumLevel = levelGain(dec.drums.level);
+  const voiceGains = dec.parts.map((_, k) => { const vg = c.createGain(); vg.gain.value = audible(own[k]) ? levels[k] : 0; vg.connect(vbus); return vg; });
   const drumGain = c.createGain(); drumGain.gain.value = audible("d") ? drumLevel : 0; drumGain.connect(g);
   const clickGain = c.createGain(); clickGain.gain.value = $("metro").checked ? 1 : 0; clickGain.connect(g);
   const stepSec = 60 / dec.bpm / dec.spq, P = patSteps(dec);
+  // swing (type 8): a step's time, in steps. the editor's song counts from its bar lines already; the preview's is stored
+  const sw = (st) => swungStep(dec, st, playing.src ? leadOf(dec) : 0), at = (st) => start + (sw(st) - sw(a)) * stepSec;
   // notes and drum hits are rendered ahead of time, a second at a time, in an offline context (see renderAhead), and
   // played back as finished audio: one stem per voice plus one for the drums, so mute, solo and levels still act at
   // once. the audio thread then only plays buffers back, which a phone keeps up with however busy the song is;
   // synthesized live, a dense song can ask more of a phone's audio thread than it has, and it hiccups.
   // the metronome and the mixer lights stay live: they're cheap, and the lights only need a timer
   const events = [], notes = [], nv = dec.parts.length;
-  dec.parts.forEach((v, k) => { for (const n of v.notes) if (n.s >= a && n.s < b) {
-    const t = start + (n.s - a) * stepSec, d = Math.min(n.l, b - n.s) * stepSec, R = INSTRUMENTS[v.voice] || INSTRUMENTS[81];
-    notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0), play: (cx, out, tt) => voiceNote(cx, out, v.voice, n.p, tt, d, 1, voicePhase(k)) });
-    if (lights) events.push([t, () => cueLight(run, t, k, d)]);
-  } });
+  dec.parts.forEach((v, k) => { const froms = glideFroms(v); v.notes.forEach((n, i) => { if (n.s >= a && n.s < b) {
+    const t = at(n.s), d = swingOf(dec) ? at(Math.min(n.s + n.l, b)) - t : Math.min(n.l, b - n.s) * stepSec, R = INSTRUMENTS[v.voice] || INSTRUMENTS[81];
+    notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0), play: (cx, out, tt) => voiceNote(cx, out, v.voice, n.p, tt, d, 1, voicePhase(k), n.s > a ? froms[i] : null) });
+    if (lights) events.push([t, () => cueLight(run, t, own[k], d)]);
+  } }); });
   const bar = barSteps(dec), beat = beatSteps(dec);
   for (let st = a; st < b; st++) if ((st % bar) % beat === 0) { const t = start + (st - a) * stepSec; events.push([t, () => clickAt(c, clickGain, t, st % bar === 0)]); }
   const dbus = c.createGain(); dbus.gain.value = DRUM_LEVEL; dbus.connect(drumGain);
   const softBus = c.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus); // soft hits (an extension)
   for (const [st, k, soft] of drumEvents(dec, b)) if (st >= a) {
-    const t = start + (st - a) * stepSec;
+    const t = at(st);
     notes.push({ t, ch: soft ? "soft" : "d", end: t + 1.3, play: (cx, out, tt) => drumHit(cx, out, k, tt) });
     if (lights) events.push([t, () => cueLight(run, t, "d", 0.1)]);
   }
   events.sort((x, y) => x[0] - y[0]); notes.sort((x, y) => x.t - y.t);
   const live = { d: dbus, soft: softBus }; voiceGains.forEach((vg, k) => { live[k] = vg; });
-  const pass = { start, stepSec, total: b - a, offset: a, P, end: start + (b - a) * stepSec, gain: g, events, next: 0, voiceGains, drumGain, clickGain, levels, drumLevel,
+  const pass = { start, stepSec, total: b - a, offset: a, P, end: at(b), gain: g, events, next: 0, voiceGains, drumGain, clickGain, levels, drumLevel, own, share: mixed.share,
     ahead: { notes, i: 0, at: start, busy: false, nv, live, run } };
   playing.passes.push(pass);
   pump(pass);
@@ -4299,14 +4830,14 @@ $("listenPlay").addEventListener("click", () => {
   setTransport($("listenPlay"), "stop");
   $("app").classList.add("playing");
   requestAnimationFrame(tick);
-  msg.className = "msg good"; msg.textContent = `playing: ${describeSong(x)}.${cleanedNote}`;
+  msg.className = "msg good"; msg.textContent = `playing: ${describeSong(x)}.${cleanedNote}`; setListenNote(x);
 });
 $("listenOpen").addEventListener("click", () => {
   const msg = $("listenMsg");
   let x;
   try { x = listenSong(); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
   stop();
-  change(() => { song = normSong(musicalOf(x)); });
+  feedLabel("opened from preview"); change(() => { song = normSong(joinChords(clone(musicalOf(x)))); }); // a voice group comes in as a chord lane
   buildLengths(); kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
   setScrollX(0);
   msg.className = "msg good"; msg.textContent = "opened in the editor below.";
@@ -4315,7 +4846,7 @@ $("listenOpen").addEventListener("click", () => {
 // empty the preview box: the text, its message, a loop it ticked, and a sequence still playing from it
 $("listenClear").addEventListener("click", () => {
   if (playing && playing.src) stop();
-  $("listenIn").value = ""; $("listenMsg").textContent = ""; $("listenMsg").className = "msg"; $("listenLoop").checked = false;
+  $("listenIn").value = ""; $("listenMsg").textContent = ""; $("listenMsg").className = "msg"; $("listenLoop").checked = false; setListenNote(null);
   if (location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch {} } // so a reload doesn't bring a shared link back
   $("listenIn").focus();
 });
@@ -4341,7 +4872,7 @@ function fromHash() {
     const x = decodeBytes(parsePayload(t));
     $("listenLoop").checked = !!x.loop; headJob(x);
     $("listenMsg").className = "msg good";
-    $("listenMsg").textContent = `${describeSong(x)}. press listen to hear it.`;
+    $("listenMsg").textContent = `${describeSong(x)}. press listen to hear it.`; setListenNote(x);
   } catch (err) { $("listenMsg").className = "msg err"; $("listenMsg").textContent = `this link's sequence didn't decode: ${err.message}`; }
   arrive(true);
 }
@@ -4363,7 +4894,7 @@ $("listenPaste").addEventListener("click", async () => {
     $("listenPlay").click();
   } catch {
     $("listenIn").focus();
-    const m = $("listenMsg"); m.className = "msg";
+    const m = $("listenMsg"); m.className = "msg"; setListenNote(null);
     m.textContent = "this browser didn't hand over the clipboard: paste into the box (ctrl+v, or press and hold on a phone), then listen.";
   }
 });
@@ -4396,7 +4927,7 @@ $("tempo").addEventListener("change", () => {
   change(() => { state.bpm = v; });
 });
 $("spq").addEventListener("change", () => {
-  const v = +$("spq").value; stop();
+  const v = +$("spq").value; stop(); feedLabel(`grid ${GRID_NAMES[v] || v}`);
   // a custom bar keeps its number of beats on the new grid (as near as the grid allows)
   change(() => {
     const old = song.spq, bar = song.bar, lead = leadOf(song); state.spq = v;
@@ -4413,7 +4944,7 @@ function canMove(ks, inSel, k) {
   for (const j of ks) {
     const v = song.parts[j]; let lo = Infinity, hi = -Infinity;
     for (const n of v.notes) { const hit = inSel(n), p = hit ? n.p + k : n.p; any = any || hit; lo = Math.min(lo, p); hi = Math.max(hi, p); }
-    if (v.notes.length && (lo < 0 || hi > 127 || hi - lo > SPAN - 1)) return false;
+    if (v.notes.length && (lo < 0 || hi > 127 || (!v.chords && hi - lo > SPAN - 1))) return false;
   }
   return any;
 }
@@ -4426,6 +4957,7 @@ const stepName = (k) => `${k > 0 ? "up" : "down"} ${Math.abs(k) === 12 ? "an oct
 const canShift = (k) => canMove([song.active], () => true, k);
 function transpose(k) {
   if (!canShift(k)) return;
+  feedLabel(`v${song.active + 1} ${k > 0 ? "+" : "−"}${Math.abs(k)} st`);
   movePitches([song.active], () => true, k);
   say(`moved voice ${song.active + 1} ${stepName(k)}.`);
 }
@@ -4460,7 +4992,7 @@ function moveSelTime(d) {
     for (const j of ks) {
       const v = song.parts[j], moving = v.notes.filter((n) => n.s >= a && n.s < b);
       let out = v.notes.filter((n) => !(n.s >= a && n.s < b));
-      for (const n of moving) { out = resolveInsert(out, { ...n, s: n.s + d }); count++; }
+      for (const n of moving) { out = resolveInsert(out, { ...n, s: n.s + d }, v.chords); count++; }
       v.notes = out;
     }
     if (dr && flatCount(dr)) { count += flatCount(dr); flatClear(f, a, b); flatClear(f, a + d, b + d); flatPut(f, dr, a + d); if (!writeFlat(f)) throw new Error(TOO_MANY_PATTERNS); }
@@ -4482,18 +5014,18 @@ $("tDown12").addEventListener("click", () => transpose(-12));
 $("tDown1").addEventListener("click", () => transpose(-1));
 $("tUp1").addEventListener("click", () => transpose(1));
 $("tUp12").addEventListener("click", () => transpose(12));
-function undo() { if (!undoStack.length) return; keepSaved = false; redoStack.push(snapshot()); song = JSON.parse(undoStack.pop()); buildLengths(); render(); }
-function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); song = JSON.parse(redoStack.pop()); buildLengths(); render(); }
+function undo() { if (!undoStack.length) return; keepSaved = false; feedLabel("undo"); redoStack.push(snapshot()); song = JSON.parse(undoStack.pop()); buildLengths(); render(); }
+function redo() { if (!redoStack.length) return; feedLabel("redo"); undoStack.push(snapshot()); song = JSON.parse(redoStack.pop()); buildLengths(); render(); }
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
-$("clear").addEventListener("click", () => { stop(); change(() => { state.notes = []; delete state.end; }); $("status").textContent = `cleared voice ${song.active + 1}. undo brings the notes back.`; });
+$("clear").addEventListener("click", () => { stop(); feedLabel(`v${song.active + 1} cleared`); change(() => { state.notes = []; delete state.end; }); $("status").textContent = `cleared voice ${song.active + 1}. undo brings the notes back.`; });
 buildRhythms();
 $("rhythmRow").hidden = !RHYTHMS_ON;
 $("rhythm").addEventListener("change", () => { const r = RHYTHMS[$("rhythm").value]; if (r) applyRhythm(r, r.fill ? +$("rhythmFill").value : 0); syncRhythms(); });
 $("rhythmFill").addEventListener("change", () => { const r = RHYTHMS[$("rhythm").value]; if (r) applyRhythm(r, +$("rhythmFill").value); });
 $("clearDrums").addEventListener("click", () => {
   if (!flatEnd(drumFlat(song))) { say("there are no drums to clear."); return; }
-  change(() => { song.drums = deriveDrums(song, { hits: emptyHits(), soft: emptyHits() }); });
+  feedLabel("drums cleared"); change(() => { song.drums = deriveDrums(song, { hits: emptyHits(), soft: emptyHits() }); });
   say("cleared the drums. undo brings them back.");
 });
 $("songLoop").addEventListener("change", () => {
@@ -4502,7 +5034,7 @@ $("songLoop").addEventListener("change", () => {
   say(on ? "whoever receives this sequence hears it repeat until they stop it (a header bit: no extra characters)." : "whoever receives this sequence hears it once, unless they choose to loop it.");
 });
 $("meter").addEventListener("change", () => {
-  const v = +$("meter").value; stop();
+  const v = +$("meter").value; stop(); feedLabel("time signature");
   change(() => setMeter(v));
   $("status").textContent = `bars are now ${meterName(song)}: ${barSteps(song)} grid steps. drum hits past the end of a shorter bar are dropped; notes stay where they are.`;
 });
@@ -4513,19 +5045,82 @@ $("follow").checked = prefs.follow !== false;
 $("follow").addEventListener("change", () => { prefs.follow = $("follow").checked; save("meshseq-prefs", prefs); });
 $("selDup").addEventListener("click", duplicateSel);
 $("addVoice").addEventListener("click", () => {
-  if (song.parts.length >= MAXVOICES) return;
+  if (voiceCount(song) >= MAXVOICES) { say("a sequence holds 10 voices, and the chord lanes take the rest: each note sounding at once in one takes a voice."); return; }
   change(() => { song.parts.push(emptyVoice(song.parts.length)); song.active = song.parts.length - 1; });
   kpSel = -1; kpAnchor = null; kbOct = null; buildLengths();
   say(`added voice ${song.active + 1} (${GM[state.voice]}). voices 3 and up are an extension: players that don't know it play voices 1 and 2 and the drums, so keep the essentials there.`);
 });
-$("delVoice").addEventListener("click", () => {
-  const k = song.active; if (k < 1) return;
+// remove a voice (voice 1 stays): the ✕ on its row
+function removeVoice(k) {
+  if (k < 1 || k >= song.parts.length) return;
+  feedLabel(`v${k + 1} removed`);
   stop();
-  change(() => { song.parts.splice(k, 1); song.active = Math.min(k, song.parts.length - 1); });
+  change(() => { const a = song.active; song.parts.splice(k, 1); song.active = a === k ? Math.min(k, song.parts.length - 1) : a > k ? a - 1 : a; });
   mix.mute.clear(); mix.solo.clear();
   kpSel = -1; kpAnchor = null; kbOct = null;
   const moved = k < song.parts.length;
   say(`removed voice ${k + 1}${moved ? `; later voices moved up a number${k === 1 ? ", so voice 3 is now voice 2, which every player plays" : ""}` : ""}. undo brings it back.`);
+}
+// ---- chords: a voice can hold chords (a chord lane), and voices can be grouped into one. the lane is stored as a
+// voice group: as many voices as notes sound at once, each with the lane's instrument and level, the first in the
+// lane's place and the rest after every other voice (see splitChords). ungroup splits a lane back into its voices
+const lineName = (L, j) => { let lo = 127, hi = 0; for (const n of L) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); } return `line ${j + 1}: ${nn(lo)}${hi > lo ? `–${nn(hi)}` : ""}, ${L.length} note${L.length === 1 ? "" : "s"}`; };
+function syncGroupTools() {
+  const k = song.active, v = song.parts[k], gv = $("groupVoice"), sl = $("splitLine");
+  if (!v) return;
+  const lines = v.chords ? spreadChords(v.notes) : null;
+  gv.hidden = !!v.chords; $("ungroup").hidden = !v.chords; sl.hidden = !v.chords || lines.length < 2;
+  const opts = (el, list) => { const html = list.map(([val, t]) => `<option value="${val}">${t}</option>`).join(""); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.value = ""; fitSelect(el); };
+  if (!v.chords) opts(gv, [["", "chords…"], ["self", "let it hold chords"], ...song.parts.map((w, j) => j === k ? null : [j, `group with voice ${j + 1}${w.chords ? " (chords)" : ""}`]).filter(Boolean)]);
+  else opts(sl, [["", "split off…"], ...lines.map((L, j) => [j, lineName(L, j)])]);
+  $("ungroup").title = v.chords ? `split the chords into ${lines.length} separate voice${lines.length === 1 ? "" : "s"}, one per line (saves the group's 4 bytes; they play louder, as separate parts)` : "";
+}
+const coreNote = (ks) => ks.some((k) => k < 2) ? " voices 1 and 2 are what every player plays: a player that doesn't know groups plays a chord lane there as its first line." : "";
+$("groupVoice").addEventListener("change", () => {
+  const k = song.active, val = $("groupVoice").value; if (val === "") return;
+  feedLabel(val === "self" ? `v${k + 1} chords on` : `v${+val + 1} into v${k + 1}`);
+  if (val === "self") {
+    if (change(() => { state.chords = true; delete state.end; })) say(`voice ${k + 1} can hold chords now: draw notes on top of each other. each note sounding at once takes a voice when it's stored (10 in all), and the group adds 4 bytes.${coreNote([k])}`);
+    return;
+  }
+  const j = +val, a = song.parts[k], b = song.parts[j];
+  stop();
+  const ok = change(() => {
+    a.notes = resolveInsertAll(a.notes, b.notes); a.chords = true; delete a.end;
+    song.parts.splice(j, 1); song.active = j < k ? k - 1 : k;
+  });
+  if (!ok) return;
+  mix.mute.clear(); mix.solo.clear(); kpSel = -1; kpAnchor = null;
+  say(`grouped voice ${j + 1} into voice ${k + 1}: one chord lane, now voice ${song.active + 1}, with ${GM[a.voice]} and voice ${k + 1}'s level.${j < song.parts.length ? " the voices after it moved up a number." : ""}${coreNote([k, j])} undo takes it back.`);
+});
+// one chord lane from two voices: a note at the same pitch as one already there trims it, as drawing it would
+function resolveInsertAll(into, add) { let out = into.slice(); for (const n of add) out = resolveInsert(out, { ...n }, true); return out; }
+$("ungroup").addEventListener("click", () => {
+  const k = song.active, v = song.parts[k]; if (!v.chords) return;
+  const lines = spreadChords(v.notes);
+  stop(); feedLabel(`v${k + 1} ungrouped`);
+  change(() => {
+    const { chords, end, ...plain } = v;
+    const parts = (lines.length ? lines : [[]]).map((L, i) => fitBase({ ...plain, notes: L, ...(i === 0 && end ? { end } : {}) }));
+    song.parts.splice(k, 1, ...parts);
+  });
+  mix.mute.clear(); mix.solo.clear(); kpSel = -1; kpAnchor = null;
+  say(lines.length > 1 ? `ungrouped voice ${k + 1} into voices ${k + 1}–${k + lines.length}, one per line: 4 bytes less, and they now play as ${lines.length} parts (louder than the group did). undo groups them again.`
+    : `voice ${k + 1} is a single voice again.`);
+});
+$("splitLine").addEventListener("change", () => {
+  const k = song.active, v = song.parts[k], j = $("splitLine").value; if (j === "" || !v.chords) return;
+  const L = spreadChords(v.notes)[+j]; if (!L) return;
+  feedLabel(`v${k + 1} line split off`);
+  const take = new Set(L.map((n) => `${n.s}:${n.p}`));
+  stop();
+  change(() => {
+    v.notes = v.notes.filter((n) => !take.has(`${n.s}:${n.p}`));
+    const { chords, end, ...plain } = v;
+    song.parts.splice(k + 1, 0, fitBase({ ...plain, notes: L.map((n) => ({ ...n })) }));
+  });
+  mix.mute.clear(); mix.solo.clear();
+  say(`split line ${+j + 1} off into voice ${k + 2} (${L.length} notes), with the same instrument and level.${k + 2 < song.parts.length ? " the voices after it moved down a number." : ""} undo puts it back.`);
 });
 // housekeeping: drop the voices that hold no notes (an import cut down to a clip often leaves some), and let the rest
 // move up, so notes left in voice 2 alone end up in voice 1. one voice always stays
@@ -4536,6 +5131,7 @@ function tidyable() {
 $("tidyVoices").addEventListener("click", () => {
   const drop = new Set(tidyable()), gone = [...drop].map((k) => k + 1);
   if (!gone.length) return;
+  feedLabel("clean up");
   stop();
   const keep = song.parts[song.active];
   change(() => { song.parts = song.parts.filter((v, k) => !drop.has(k)); song.active = Math.max(0, song.parts.indexOf(keep)); });
@@ -4549,7 +5145,7 @@ function disarmClear() { clearTimeout(clearArm); clearArm = 0; setLabel($("clear
 $("clearAll").addEventListener("click", () => {
   if (!clearArm && !currentDemo()) { setLabel($("clearAll"), "clear all?"); $("clearAll").classList.add("danger"); $("clearAll").classList.remove("icon-only"); clearArm = setTimeout(disarmClear, 4000); return; }
   disarmClear(); stop(); resetImport();
-  change(() => { song = emptySong(); });
+  feedLabel("clear all"); change(() => { song = emptySong(); });
   drumEdit = 0; kpSel = -1; kpAnchor = null; kbOct = null; sel.anchor = sel.head = 0; buildLengths();
   setScrollX(0);
   say("cleared everything: every voice, the drums, tempo and time signature. undo brings it all back.");
@@ -4557,7 +5153,7 @@ $("clearAll").addEventListener("click", () => {
 $("example").addEventListener("change", (e) => {
   const ex = EXAMPLES[e.target.value];
   if (!ex) return;
-  stop(); resetImport(); change(() => { song = normSong(ex()); }); buildLengths(); kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
+  stop(); resetImport(); feedLabel(`demo: ${e.target.value}`); change(() => { song = normSong(ex()); }); buildLengths(); kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
   setScrollX(0);
 });
 
@@ -4596,7 +5192,7 @@ $("decode").addEventListener("click", () => {
   const msg = $("loadMsg");
   try {
     const bytes = parsePayload($("mainOut").value);
-    const dec = decodeEd(bytes);
+    const dec = decodeEd(bytes); feedLabel("decoded");
     stop();
     change(() => { song = normSong(dec); });
     buildLengths(); kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
@@ -4608,23 +5204,29 @@ $("decode").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- MIDI export
 // the same file meshseq.py writes: voice 1 on channel 1, voice 2 on channel 2, drums on channel 10, velocity 127
+const MIDI_GLIDE_TIME = 8; // portamento time (controller 5) for a voice that glides; synths read it differently, this is short on most
 function songToMidi(x) {
   // with a pickup, everything starts that much into the first bar, so the bars line up in other software
   const div = x.spq * 120, tick = 120, off = leadOf(x) * tick, total = songLength(x) + leadOf(x), ev = [];
-  const chan = (k) => k < 9 ? k : k + 1; // channel 10 is the drums
-  x.parts.forEach((v, k) => { const ch = chan(k); for (const n of v.notes) { ev.push([off + n.s * tick, 1, [0x90 | ch, n.p, 127]], [off + (n.s + n.l) * tick, 0, [0x80 | ch, n.p, 0]]); } });
+  const own = x.parts.map((_, k) => k); for (const ks of x.groups || []) for (const k of ks) own[k] = ks[0]; // a voice group: one channel
+  const chan = (k) => own[k] < 9 ? own[k] : own[k] + 1; // channel 10 is the drums
+  const tk = (st) => off + Math.round(swungStep(x, st) * tick); // a step's tick, swung (type 8)
+  // a voice that glides (type 9) keeps its notes overlapping where one runs into the next: synths glide on legato
+  x.parts.forEach((v, k) => { const ch = chan(k), o = v.glide ? 2 : 0; for (const n of v.notes) { ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [tk(n.s + n.l), o, [0x80 | ch, n.p, 0]]); } });
   // soft hits: velocity 71 is about 10 dB down on a General MIDI synth (loudness follows velocity squared)
-  for (const [st, k, soft] of drumEvents(x, songLength(x))) ev.push([off + st * tick, 1, [0x99, KIT_GM[k], soft ? 71 : 127]], [off + (st + 1) * tick, 0, [0x89, KIT_GM[k], 0]]);
+  for (const [st, k, soft] of drumEvents(x, songLength(x))) ev.push([tk(st), 1, [0x99, KIT_GM[k], soft ? 71 : 127]], [tk(st + 1), 0, [0x89, KIT_GM[k], 0]]);
   ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const vlq = (n) => { const o = [n & 0x7F]; n >>= 7; while (n) { o.unshift((n & 0x7F) | 0x80); n >>= 7; } return o; };
   const us = Math.round(60000000 / x.bpm), trk = [0, 0xFF, 0x51, 3, us >> 16, (us >> 8) & 255, us & 255];
   const m = meterOf(barSteps(x), x.spq);
   if (m) trk.push(0, 0xFF, 0x58, 4, m[0], m[1], 24, 8);
-  x.parts.forEach((v, k) => trk.push(0, 0xC0 | chan(k), v.voice & 0x7F));
+  x.parts.forEach((v, k) => { if (own[k] === k) trk.push(0, 0xC0 | chan(k), v.voice & 0x7F); });
   // levels as channel volume (controller 7), which General MIDI synths also apply as a square law
   const cc7 = (L) => Math.round(127 * Math.sqrt(levelGain(L)));
-  x.parts.forEach((v, k) => { if (v.level != null && v.level < FULL_LEVEL) trk.push(0, 0xB0 | chan(k), 7, cc7(v.level)); });
+  x.parts.forEach((v, k) => { if (own[k] === k && v.level != null && v.level < FULL_LEVEL) trk.push(0, 0xB0 | chan(k), 7, cc7(v.level)); });
   if (x.drums.level != null && x.drums.level < FULL_LEVEL) trk.push(0, 0xB9, 7, cc7(x.drums.level));
+  // glide as portamento: on (controller 65), with a short time (controller 5)
+  x.parts.forEach((v, k) => { if (own[k] === k && x.parts.some((w, j) => own[j] === k && w.glide)) trk.push(0, 0xB0 | chan(k), 65, 127, 0, 0xB0 | chan(k), 5, MIDI_GLIDE_TIME); });
   let last = 0;
   for (const [t, , msg] of ev) { trk.push(...vlq(t - last), ...msg); last = t; }
   trk.push(...vlq(Math.max(last, total * tick) - last), 0xFF, 0x2F, 0);
@@ -4673,6 +5275,70 @@ $("exportMid").addEventListener("click", async () => {
   msg.className = "msg good"; msg.textContent = `exported ${name}: what the text plays, each voice on its own channel (voice 1 on channel 1 and so on) and drums on channel 10.`;
 });
 
+// ---- audio export: the song as it sounds here, twice through, then the third time in with a fade. rendered offline
+// (faster than real time) with the same voices, drums, mix, headroom and soft-clip curve as playback, so the file is
+// what the editor plays. the synth is mono, so the file is too (16-bit, 44.1 kHz)
+const WAV_RATE = 44100, WAV_FADE = 3; // the fade: 3 s, starting one beat into the third pass
+async function renderAudio(x) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) throw new Error("this browser can't render audio offline, so it can't export a .wav.");
+  const stepSec = 60 / x.bpm / x.spq, pass = songLength(x) * stepSec, beat = 60 / x.bpm;
+  const fadeAt = 2 * pass + Math.min(beat, pass / 2), end = fadeAt + WAV_FADE; // a pass shorter than a beat fades sooner
+  const j = headJob(x); await headReady(j, true); // the song's headroom, as playback uses it
+  const oc = new OAC(1, Math.ceil(end * WAV_RATE), WAV_RATE);
+  const out = masterOut(oc); out.trim.gain.value = headGain(j.peak);
+  out.gain.setValueAtTime(MASTER, fadeAt); // even in decibels (40 dB down by the end), then a short last step to silence
+  out.gain.exponentialRampToValueAtTime(MASTER * 0.01, end - 0.12); out.gain.linearRampToValueAtTime(0, end);
+  const mixed = mixOf(x), sw = (st) => swungStep(x, st) * stepSec;
+  const notes = x.parts.flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i]]); });
+  const hits = drumEvents(x, songLength(x)).map(([st, k, soft]) => [sw(st), k, soft]);
+  const vbus = oc.createGain(); vbus.gain.value = mixed.bus; vbus.connect(out);
+  const vgs = x.parts.map((v, k) => { const g = oc.createGain(); g.gain.value = levelGain(v.level) * mixed.share[k]; g.connect(vbus); return g; });
+  const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(out);
+  const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
+  for (let at = 0; at < end; at += pass) { // as many passes as the fade needs: a short song keeps looping under it
+    for (const [t, d, k, p, fr] of notes) if (at + t < end) voiceNote(oc, vgs[k], x.parts[k].voice, p, at + t, d, 1, voicePhase(k), fr);
+    for (const [t, k, soft] of hits) if (at + t < end) drumHit(oc, soft ? softBus : dbus, k, at + t);
+  }
+  return (await oc.startRendering()).getChannelData(0);
+}
+function wavBytes(d, rate) { // 16-bit mono PCM
+  const b = new ArrayBuffer(44 + d.length * 2), v = new DataView(b), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + d.length * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, d.length * 2, true);
+  for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, d[i])) * 32767), true);
+  return new Uint8Array(b);
+}
+$("exportWav").addEventListener("click", async () => {
+  const msg = $("loadMsg"), btn = $("exportWav");
+  let dec;
+  try { dec = decodeBytes(encodeEd(song).bytes); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
+  if (!songLength(dec)) { msg.className = "msg err"; msg.textContent = "add some notes or drum hits first."; return; }
+  const stem = (imported ? imported.name.replace(/\.midi?$/i, "") : "meshseq").replace(/[^\w .-]+/g, "_") || "meshseq";
+  const name = `${stem}.meshseq.wav`;
+  btn.disabled = true; msg.className = "msg"; msg.textContent = "rendering the audio…";
+  let data;
+  try { data = wavBytes(await renderAudio(dec), WAV_RATE); }
+  catch (err) { btn.disabled = false; msg.className = "msg err"; msg.textContent = err.message || "this browser couldn't render the audio."; return; }
+  btn.disabled = false;
+  const secs = (data.length - 44) / 2 / WAV_RATE, size = data.length > 1e6 ? `${(data.length / 1e6).toFixed(1)} MB` : `${Math.round(data.length / 1e3)} kB`;
+  const done = `${name}: ${secs.toFixed(1)} s, ${size}. twice through, then the third time in with a fade.`;
+  // inside claude.ai the page can't start a download itself: it asks the viewer to save it (in a .zip if .wav isn't allowed)
+  const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+  if (dl) {
+    try { await dl.save({ filename: name, data }); msg.className = "msg good"; msg.textContent = `saved ${done}`; return; }
+    catch (err) { if (err && err.code === "declined") return; }
+    try { await dl.save({ filename: `${stem}.meshseq.zip`, data: zipOne(name, data) }); msg.className = "msg good"; msg.textContent = `saved ${name} inside a .zip (this view can't save .wav files directly). ${done.slice(name.length + 2)}`; }
+    catch (err) { if (err && err.code === "declined") return; msg.className = "msg err"; msg.textContent = "this view can't save files. open the page at meshseq.mxdash.net to export."; }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([data], { type: "audio/wav" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  msg.className = "msg good"; msg.textContent = `exported ${done}`;
+});
+
 function summarize(x) {
   const bits = x.parts.map((v, k) => v.notes.length ? `voice ${k + 1}: ${v.notes.length} notes on ${GM[v.voice]}` : null).filter(Boolean);
   const plan = drumPlan(x);
@@ -4699,6 +5365,16 @@ function extractLine(midi, spq, pick, minRest = 2) {
   }
   for (let k = 0; k + 1 < line.length; k++) { const gap = line[k + 1][0] - line[k][1]; if (gap > 0 && gap < minRest) line[k][1] = line[k + 1][0]; }
   return { line, src: sel.length };
+}
+// chords: every note of the picked tracks, on the grid (two at one pitch and step are one, the longer, at the louder
+// velocity); the lane spreads them over voices when it's stored. meshseq.py's extract_chords does the same
+function extractChords(midi, spq, pick) {
+  const step = midi.division / spq, sel = midi.notes.filter(pick), on = new Map();
+  for (const n of sel) {
+    const st = Math.round(n.start / step), e = Math.max(Math.round(n.end / step), st + 1), key = st * 128 + n.pitch, cur = on.get(key);
+    on.set(key, [st, Math.max(e, cur ? cur[1] : 0), n.pitch, Math.max(n.vel, cur ? cur[3] : 0)]);
+  }
+  return { line: [...on.values()].sort((a, b) => a[0] - b[0] || b[2] - a[2]), src: sel.length };
 }
 // Drum hits [[step, sound, soft]] cut into pattern-length windows, the same rules as meshseq.py's arrange_drums.
 // A soft hit and a full hit on the same step count as different.
@@ -4755,7 +5431,7 @@ function autoVoices(rows) {
   return [lead, bass, ...rest.filter((r) => r !== lead)].slice(0, MAXVOICES).map((r) => r.key);
 }
 // picks: one per voice, a note filter or null; instruments: one per voice, null for the default
-function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
+function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1, chords = []) {
   const x = emptySong(); x.spq = spq;
   x.bpm = clamp(Math.round(midi.tempos.length ? 60000000 / midi.tempos[0][1] : 120), 40, 295);
   let used = 2; picks.forEach((p, k) => { if (p) used = Math.max(used, k + 1); });
@@ -4769,7 +5445,14 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
     report.meter = { name: `${nn}/${1 << dd}`, fits };
   }
   const bar = barSteps(x);
-  const lines = x.parts.map((_, k) => picks[k] ? extractLine(midi, spq, picks[k]) : { line: [], src: 0 });
+  // a voice set to chords keeps every note, as a chord lane; if the chord lanes would need more than the 10 voices a
+  // sequence holds, the last one falls back to its top note, and so on (the same rule as meshseq.py)
+  const asChords = x.parts.map((_, k) => !!(picks[k] && chords[k]));
+  const lineOf = (k) => !picks[k] ? { line: [], src: 0 } : asChords[k] ? extractChords(midi, spq, picks[k]) : extractLine(midi, spq, picks[k]);
+  const lines = x.parts.map((_, k) => lineOf(k));
+  const need = () => lines.reduce((t, l, k) => t + (asChords[k] ? Math.max(1, spreadChords(l.line.map(([st, e, p]) => ({ s: st, l: e - st, p }))).length) : 1), 0);
+  report.chordsDropped = [];
+  for (let k = x.parts.length - 1; k >= 0 && need() > MAXVOICES; k--) if (asChords[k]) { asChords[k] = false; lines[k] = lineOf(k); report.chordsDropped.push(k); }
   const step = midi.division / spq, hitMap = new Map(); // "step:sound" -> [step, sound, loudest velocity there]
   if (bars) for (const n of midi.notes) if (n.ch === 9 && GM_TO_KIT[n.pitch] !== undefined) {
     const st = Math.round(n.start / step), k = GM_TO_KIT[n.pitch], key = `${st}:${k}`, cur = hitMap.get(key);
@@ -4793,8 +5476,9 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1) {
   lines.forEach(({ line, src }, k) => {
     if (!line.length) return;
     const v = x.parts[k]; v.base = chooseBase(line.map((n) => n[2]));
+    if (asChords[k]) v.chords = true; // a chord lane keeps every pitch (its voices each keep to 29 semitones)
     let folded = 0;
-    v.notes = line.map(([st, e, p]) => { const q = fold(p, v.base); if (q !== p) folded++; return { s: st - offset, l: e - st, p: q }; })
+    v.notes = line.map(([st, e, p]) => { const q = asChords[k] ? p : fold(p, v.base); if (q !== p) folded++; return { s: st - offset, l: e - st, p: q }; })
       .filter((n) => n.s < limit).map((n) => ({ ...n, l: Math.min(n.l, limit - n.s) }));
     report.voices[k] = { kept: line.length, src, folded };
   });
@@ -4830,9 +5514,10 @@ function pickFor(value) {
 const IMPORT_GRIDS = [[2, "1/8"], [3, "1/8 triplets"], [4, "1/16"], [6, "1/16 triplets"], [8, "1/32"], [12, "1/32 triplets"]];
 function importTrial(spq) {
   const midi = imported.midi, pick = $("drumImport").value, bars = parseInt(pick, 10), arrange = pick.endsWith("a");
-  const values = [...$("voicePicks").children].map((sel) => sel.value);
+  const values = [...$("voicePicks").querySelectorAll("select[data-src]")].map((sel) => sel.value);
+  const chords = [...$("voicePicks").querySelectorAll("select[data-mode]")].map((sel) => sel.value === "chords");
   const instruments = values.map((v, k) => midi.programs[v] !== undefined ? midi.programs[v] : k < 2 ? song.parts[k].voice : null);
-  const { song: x, report } = songFromMidi(midi, spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1);
+  const { song: x, report } = songFromMidi(midi, spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1, chords);
   literalize(x);
   const notes = report.voices.reduce((t, r) => t + (r ? r.kept : 0), 0);
   const hits = report.drums ? report.hits : 0; // every hit at this grid (two on one step are one), before any cut
@@ -4869,7 +5554,8 @@ function gridTrials(choose) {
 function applyImport(choose = false) {
   const trials = gridTrials(choose), t = trials.find((x) => x.spq === +$("gridImport").value);
   applyTrial(t, trials);
-  for (const sel of [$("gridImport"), $("drumImport"), ...$("voicePicks").children]) fitSelect(sel); // as wide as the choice showing
+  for (const sel of [$("gridImport"), $("drumImport")]) fitSelect(sel); // as wide as the choice showing (the voices' menus fill their grid cells)
+  for (const m of $("voicePicks").querySelectorAll("select[data-mode]")) m.hidden = m.previousElementSibling.value === "none";
 }
 function applyTrial(t, trials) {
   const msg = $("importMsg"), { x, report, bars } = t;
@@ -4882,7 +5568,7 @@ function applyTrial(t, trials) {
   }
   kpSel = -1; kpAnchor = null; kbOct = null; drumEdit = 0; sel.anchor = sel.head = 0;
   setScrollX(0);
-  const bits = report.voices.map((r, k) => r ? `voice ${k + 1}: ${r.kept} notes from ${r.src}${r.folded ? ` (${r.folded} moved by an octave)` : ""}` : null).filter(Boolean);
+  const bits = report.voices.map((r, k) => r ? `voice ${k + 1}: ${r.kept} notes from ${r.src}${x.parts[k].chords ? ` as chords (${Math.max(1, spreadChords(x.parts[k].notes).length)} voices)` : ""}${r.folded ? ` (${r.folded} moved by an octave)` : ""}` : null).filter(Boolean);
   const gname = IMPORT_GRIDS.find((g) => g[0] === t.spq)[1], good = trials.find((u) => u.fits);
   const issues = [t.lost ? `${t.lost} note${t.lost > 1 ? "s" : ""} or hits landed on a step with another and were merged` : "", t.moved ? `${t.moved} moved noticeably to fit it` : ""].filter(Boolean);
   bits.unshift(issues.length ? `grid ${gname}: ${issues.join(", and ")}${good ? ` (grid ${IMPORT_GRIDS.find((g) => g[0] === good.spq)[1]} keeps everything in place)` : ""}`
@@ -4893,6 +5579,7 @@ function applyTrial(t, trials) {
   if (report.drums) bits.push(report.drums.patterns > 1
     ? `drums: ${report.drums.patterns} ${bars}-bar patterns in a ${x.drums.order.length}-slot running order (${report.drums.matched} of ${report.drums.windows} stretches matched one exactly)`
     : `drums: the most common ${bars}-bar pattern (${report.drums.matched} of ${report.drums.windows} matched it)`);
+  if (report.chordsDropped && report.chordsDropped.length) bits.push(`chords for voice${report.chordsDropped.length > 1 ? "s" : ""} ${report.chordsDropped.map((k) => k + 1).reverse().join(" and ")} would need more than 10 voices in all, so ${report.chordsDropped.length > 1 ? "they keep" : "it keeps"} the top note only`);
   if (imported.dropped) bits.push(`${imported.dropped} more track${imported.dropped > 1 ? "s" : ""} didn't fit in 10 voices`);
   msg.className = "msg good";
   msg.textContent = `imported ${imported.name}. ${bits.join("; ")}.`;
@@ -4920,16 +5607,23 @@ $("midiFile").addEventListener("change", (e) => {
       const n = clamp(rows.length, 2, MAXVOICES);
       for (let k = 0; k < n; k++) {
         const sel = document.createElement("select"); sel.setAttribute("aria-label", `where voice ${k + 1} comes from`);
-        const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = `${k + 1}  ${text}`; sel.appendChild(o); };
+        const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; sel.appendChild(o); };
         sel.style.setProperty("--vc", voiceColor(k));
         opt("none", "none"); opt("all", "all tracks except drums");
         for (const r of rows) opt(r.key, `${rowNames.get(r.key)} · ${r.count} notes`);
-        sel.value = auto[k] || "none";
-        sel.addEventListener("change", () => { if (imported) applyImport(); });
-        box.appendChild(sel);
+        sel.value = auto[k] || "none"; sel.dataset.src = "";
+        sel.addEventListener("change", () => { if (imported) { feedLabel(`import: v${k + 1} ${sel.value === "none" ? "none" : sel.value === "all" ? "all tracks" : "track"}`); applyImport(); } });
+        // the top note at each moment (a voice plays one note at a time), or every note, as a chord lane
+        const mode = document.createElement("select"); mode.dataset.mode = ""; mode.setAttribute("aria-label", `voice ${k + 1}: the top note only, or chords`);
+        mode.innerHTML = '<option value="top">top note</option><option value="chords">chords</option>';
+        mode.addEventListener("change", () => { if (imported) { feedLabel(`import: v${k + 1} ${mode.value === "chords" ? "chords" : "top note"}`); applyImport(); } });
+        const num = document.createElement("span"); num.className = "vnum"; num.textContent = k + 1; num.style.setProperty("--vc", voiceColor(k)); num.setAttribute("aria-hidden", "true");
+        const pair = document.createElement("span"); pair.className = "vpick"; pair.append(num, sel, mode);
+        box.appendChild(pair);
       }
       $("drumImport").value = midi.notes.some((n) => n.ch === 9) ? "2a" : "0";
       $("importPicks").hidden = false; $("importHead").hidden = false; foldImport(false);
+      feedLabel(`imported ${file.name.replace(/\.midi?$/i, "")}`);
       applyImport(true); // a new file: the grid that keeps everything
     } catch (err) { msg.className = "msg err"; msg.textContent = err.message; }
     e.target.value = "";
@@ -4937,8 +5631,8 @@ $("midiFile").addEventListener("change", (e) => {
   reader.onerror = () => { msg.className = "msg err"; msg.textContent = "the file couldn't be read."; };
   reader.readAsArrayBuffer(file);
 });
-$("drumImport").addEventListener("change", () => { if (imported) applyImport(); });
-$("gridImport").addEventListener("change", () => { if (imported) applyImport(); });
+$("drumImport").addEventListener("change", () => { if (imported) { feedLabel("import: drums"); applyImport(); } });
+$("gridImport").addEventListener("change", () => { if (imported) { feedLabel(`import: grid ${GRID_NAMES[+$("gridImport").value] || ""}`); applyImport(); } });
 // the import options fold away (the file stays, ready to re-pick) or close (done with the file)
 function foldImport(on) {
   $("importBar").classList.toggle("folded", on);
@@ -5121,5 +5815,4 @@ fromHash();
 sayHello(); // after fromHash: a link floats the preview instead
 })();
 </script>
-
 </body></html>

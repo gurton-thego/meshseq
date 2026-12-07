@@ -3,10 +3,10 @@
 
 EXPERIMENTAL, like the sq1 codec. A test tool, not part of the format.
 
-A channel datagram carries the sq1 bytes as they are (no basE91), inside a small envelope laid out like the one MCO
-Advanced uses for its formats: the sender's name, a format byte (0x44: sq1, revision 4), then the song. While
-testing, the data type is 0xFFFF, MeshCore's development value; which data type sq1 settles on is still open (pass
---data-type to try another). See "Datagram form" in SPEC.md.
+A channel datagram carries the sq1 bytes as they are (no basE91), inside the envelope MCO Advanced uses for its
+channel formats, adopted as is (docs/CHANNEL_APP_DATA.md in HDDen/meshcore-open): the sender's name, a format byte
+(0x44: sq1, revision 4), then the song. While testing, the data type is 0xFFFF, MeshCore's development value; which
+data type sq1 settles on is still open (pass --data-type to try another). See "Datagram form" in SPEC.md.
 
 NEEDS
   - Python 3.8+ and the MeshCore library, 2.3.15 or later:   pip install meshcore
