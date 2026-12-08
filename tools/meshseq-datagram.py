@@ -5,8 +5,8 @@ EXPERIMENTAL, like the sq1 codec. A test tool, not part of the format.
 
 A channel datagram carries the sq1 bytes as they are (no basE91), inside the envelope MCO Advanced uses for its
 channel formats, adopted as is (docs/CHANNEL_APP_DATA.md in HDDen/meshcore-open): the sender's name, a format byte
-(0x44: sq1, revision 4), then the song. While testing, the data type is 0xFFFF, MeshCore's development value; which
-data type sq1 settles on is still open (pass --data-type to try another). See "Datagram form" in SPEC.md.
+(0x44: sq1, revision 4), then the song. The data type is 0x0180, registered to meshseq; listen also accepts 0xFFFF,
+MeshCore's development value, which meshseq used before 0.9.1. See "Datagram form" in SPEC.md.
 
 NEEDS
   - Python 3.8+ and the MeshCore library, 2.3.15 or later:   pip install meshcore
@@ -47,8 +47,8 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshseq  # noqa: E402  (the codec: decoding, describing, the text form)
 
-DATA_TYPE = meshseq.DATAGRAM_TYPE  # 0xFFFF while testing
-ACCEPT = {meshseq.DATAGRAM_TYPE}  # the test value (and --data-type, if given)
+DATA_TYPE = meshseq.DATAGRAM_TYPE  # 0x0180, registered to meshseq
+ACCEPT = {meshseq.DATAGRAM_TYPE, meshseq.DATAGRAM_TYPE_DEV}  # and 0xFFFF from before 0.9.1 (and --data-type, if given)
 SITE = "https://meshseq.mxdash.net/#sq1."
 
 

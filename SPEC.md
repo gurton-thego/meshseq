@@ -48,7 +48,7 @@ The datagram carries the envelope that [MCO Advanced](https://github.com/HDDen/m
 | `format` | 1 byte | `0x44`: sq1 (high nibble 4), codec revision 4 (low nibble, which byte 0 of the body repeats) |
 | `body` | the rest | the sq1 payload, byte for byte as the text form carries it before basE91 |
 
-- **Data type, while testing:** `0xFFFF`, MeshCore's development value. Which data type sq1 datagrams settle on is still open; whatever it is, the envelope stays, so moving is a change of data type only.
+- **Data type:** `0x0180`, registered to meshseq in MeshCore's [number allocations](https://github.com/meshcore-dev/MeshCore/blob/main/docs/number_allocations.md). Before 0.9.1, sq1 datagrams were sent as `0xFFFF`, MeshCore's development value, with the same envelope; a receiver may accept that too.
 - **Revision:** a decoder keys on the format byte. A future sq1 revision that older decoders must not read would take a new revision nibble (and its own first byte, as in the text form).
 - **Size:** `application_data` (envelope and all) up to 163 bytes. The firmware takes 165 (`MAX_GROUP_DATA_LENGTH`: a 184-byte packet payload, less a cipher block and the type and length header), but meshcore_py refuses more than 163, so 163 is what every tool can send. The song's own budget depends on the name: 163 − 1 − name bytes − 1, so 158 bytes for "bob" and 149 for a 12-character name. That's about half again as much as fits a 130-character text message.
 - **Who checks the size:** only the sending app knows the name for certain, so it has the last word: a song that doesn't fit with the sender's name goes as `sq1:` text if that fits, or isn't sent. The editor estimates with a name length it's told, or 12 characters.
@@ -58,7 +58,7 @@ The datagram carries the envelope that [MCO Advanced](https://github.com/HDDen/m
 ### Which form to send
 Both carry the same bytes, so any player plays either. Send a datagram on a channel where that suits, and text everywhere else: in direct messages and rooms, for clients that don't play sq1 (their users can paste the text into the demo page), and for links. A client that plays sq1 should do both: play sq1 datagrams, and recognise `sq1:` text in channel and direct messages. A sequence over 130 characters that fits a datagram can only go as one; the editor marks it "datagram bytes left" in amber, and meshseq.py's `--datagram` fits a MIDI import to that size. `tools/meshseq-datagram.py` sends and listens for sq1 datagrams through a companion radio, for testing.
 
-Example: the 7/8 test string below, sent by "bob": data type `ff ff`, then `03 62 6f 62` (name), `44` (sq1, revision 4), then its 20 payload bytes `44 6e 0d 0e 3c …`.
+Example: the 7/8 test string below, sent by "bob": data type `80 01` (0x0180, low byte first), then `03 62 6f 62` (name), `44` (sq1, revision 4), then its 20 payload bytes `44 6e 0d 0e 3c …`.
 
 ## Header (3 bytes, plus 1 for a custom bar)
 | byte | meaning |

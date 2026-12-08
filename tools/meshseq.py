@@ -17,7 +17,7 @@ SENDING
   inside MCO Advanced's envelope, adopted as is: sender name length
   (varuint), sender name, 0x44 (the format byte: sq1, revision 4), payload;
   163 bytes in all. Clients that don't play sq1 never show basE91. Data type
-  0xFFFF (the development value) while testing; the permanent one is open.
+  0x0180, registered to meshseq in MeshCore's number allocations.
   --datagram fits that size for a sender name (--name, else 12 characters).
 
 PAYLOAD (sq1, codec revision 4)
@@ -207,7 +207,8 @@ GM_TO_KIT = {
 }
 DEFAULT_TEXT_LIMIT = 130  # characters in a channel message, prefix included
 DATAGRAM_MAX = 163  # bytes in a MeshCore channel datagram that every tool sends (firmware 165, meshcore_py 163)
-DATAGRAM_TYPE = 0xFFFF  # the development value, while testing
+DATAGRAM_TYPE = 0x0180  # registered to meshseq (MeshCore docs/number_allocations.md)
+DATAGRAM_TYPE_DEV = 0xFFFF  # the development value, used before 0.9.1; still accepted when listening
 SQ1_FORMAT_BYTE = 0x44  # the envelope's format byte: sq1, revision 4
 DEFAULT_NAME_BYTES = 12  # the sender name length the size estimate assumes when it isn't given
 

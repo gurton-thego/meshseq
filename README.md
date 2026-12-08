@@ -46,7 +46,7 @@ Every level should offer looping. Extensions (the drum arrangement, voices 3–1
 - **Native, no web view:** turn the song into a MIDI file (about 50 lines) and use the platform's MIDI playback.
 - **Zero code:** turn a message into a link that opens the demo page with it ready to play, `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url. See SPEC.md for the details.
 
-**Sending and receiving:** play sq1 datagrams ([MCO Advanced's envelope](https://github.com/HDDen/meshcore-open/blob/HEAD/docs/CHANNEL_APP_DATA.md), adopted as is, with format byte `0x44`; data type `0xFFFF` while testing, the permanent one still open) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
+**Sending and receiving:** play sq1 datagrams ([MCO Advanced's envelope](https://github.com/HDDen/meshcore-open/blob/HEAD/docs/CHANNEL_APP_DATA.md), adopted as is, with format byte `0x44`; data type `0x0180`, registered to meshseq) and recognise `sq1:` text in messages, so both forms play. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
 
 **Test vectors:** [`test-vectors.json`](test-vectors.json) lists strings with every expected note, drum hit and length, plus strings a decoder must reject. If you're writing a decoder, please try building it from SPEC.md and the vectors before reading the reference code. Anywhere you have to guess, or get a different answer, is a gap in the spec, and an issue about it is very welcome.
 

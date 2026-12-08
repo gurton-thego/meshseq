@@ -3,6 +3,17 @@
 meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
 At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
 
+## 0.9.1 (2026-12-07)
+
+sq1 datagrams get their own data type. The sq1 format is unchanged: every string encodes and decodes exactly as in
+0.9.0, and the test vectors are the same.
+
+- Datagrams are now sent as data type 0x0180, registered to meshseq in MeshCore's number allocations
+  (docs/number_allocations.md), in place of the development value 0xFFFF. The envelope is unchanged.
+- `meshseq-datagram.py` sends 0x0180 and listens for both 0x0180 and 0xFFFF, so it still hears 0.9.0 senders.
+  `meshseq.py` shows the datagram under 0x0180.
+- Docs: SPEC.md, the README and the editor's format notes name 0x0180.
+
 ## 0.9.0 (2026-12-07)
 
 Four new extension blocks (types 6-9: voice groups, a message, swing and glide) and an editor reworked around them.
