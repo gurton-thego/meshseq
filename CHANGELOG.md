@@ -3,6 +3,39 @@
 meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
 At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
 
+## 0.10.0 (2026-12-08)
+
+One last format addition before the freeze: fast arps (type 10). It's backward compatible: a player that doesn't know
+type 10 plays the chords held, and every existing string plays exactly as before. The editor's other arps (up, down,
+up·down) aren't a format change at all: the text carries them as plain notes.
+
+### Format
+- Extension type 10, fast arp: per voice group, a voice in it and a step time in ms (0: 20 ms, 50 a second). The
+  group's held notes cycle in one voice, lowest first, a step at a time, like a tracker's arpeggio; a stretch starts
+  over wherever a note starts or what's held changes. Without it: the chords play held. 4 bytes for one group.
+
+### Player (sq1-player.js)
+- Decodes type 10 into a part's `fast` and plays it as one note per stretch whose pitch jumps at each step, without a
+  new attack. New: `SQ1.heldSegments`, `SQ1.playParts`, `SQ1.FAST_MS`.
+
+### Editor
+- Arp: a voice or chord lane can arpeggiate (up, down, up·down; 1/4 to 1/32T; 1-3 octaves). The held notes stay in
+  the editor to edit; the text carries the run as one plain voice, so every player plays it exactly. A chord lane with
+  an arp takes one voice instead of one per note, and is often shorter than the held chords. The piano roll draws the
+  run over the held notes.
+- Chip, on a chord lane, is the fast arp (type 10), with a speed of 10-120 ms a step. .wav export includes it; .mid
+  export writes it as one note per chord with pitch bend steps (range ±24), so GM synths step without re-attacking.
+- Glide is greyed out on a chip lane (it doesn't apply there), and encoders leave fast arp voices out of the glide
+  block, in JS and meshseq.py alike.
+- Voice settings are tighter: glide sits beside level. The message field uses the mono font of the other fields, and says "40 characters max." when empty.
+
+### meshseq.py
+- Reads and writes type 10; `--fast-arp VOICE…` (chord voices, see `--chords`) and `--fast-ms`; MIDI export writes
+  it as the editor does (pitch bend steps), byte for byte.
+
+### Tests
+- Two vectors for type 10 (46 in all); vectors give a fast arp group's held stretches as `fast_arp`.
+
 ## 0.9.1 (2026-12-07)
 
 sq1 datagrams get their own data type. The sq1 format is unchanged: every string encodes and decodes exactly as in

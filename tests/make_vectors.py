@@ -57,6 +57,11 @@ def expected(song, payload):
         out["swing"] = song["swing"]  # extension 8: 1-100 as stored (no effect on a triplet grid)
         if song.get("swing16"):
             out["swing16"] = True  # 16ths swing, not 8ths
+    fast = [{"group": ks[0] + 1, "ms": song["parts"][ks[0]]["fast"],
+             "held": M.held_segments([n for k in ks for n in song["parts"][k]["notes"]])}
+            for ks in song.get("groups") or [] if song["parts"][ks[0]].get("fast")]
+    if fast:
+        out["fast_arp"] = fast  # extension 10: per group, ms per step and each held stretch as [start, length, pitches low to high]
     return out
 
 
@@ -226,6 +231,22 @@ s = dict(GROUPS, parts=[dict(v, glide=True) if k in GROUPS["groups"][0] else v f
 V.append(vec("extension 9: glide on a voice group", "the voice-groups case with the chord part gliding: each voice of the group glides on "
              "its own line (mask 0x003c)", build(s)))
 
+# extension 10: fast arp. a chord part cycled very fast; a stretch starts over where a note starts (the struck-again
+# A minor) or the held notes change (C lets go of the F chord halfway)
+s = M.empty_song(); s["parts"][1]["notes"] = []
+s["parts"][0]["notes"] = [[0, 8, 72], [8, 8, 76], [16, 16, 79], [32, 16, 77], [48, 16, 76]]
+s["parts"][1] = {"base": 48, "voice": 80, "chords": True, "fast": 20, "notes":
+                 [[0, 16, 60], [0, 16, 64], [0, 16, 67], [16, 8, 57], [16, 8, 60], [16, 8, 64], [24, 8, 57], [24, 8, 60], [24, 8, 64],
+                  [32, 16, 53], [32, 16, 57], [32, 8, 60], [48, 16, 55], [48, 16, 59], [48, 16, 62]]}
+FAST = M.split_chords(s)
+V.append(vec("extension 10: fast arp", "voices 2-4 are a voice group cycled through its held notes a step every 20 ms (a 4-byte block: the group's "
+             "voice 2, then 20). held gives each stretch a player cycles, lowest note first: the A minor struck again at step 24 starts a new "
+             "stretch, and the F chord's C letting go at step 40 leaves F and A. Without the extension: the chords play held", build(FAST)))
+fb = M.b91decode(M.clean_text(build(FAST))[4:])
+assert fb[-4:] == bytes([10, 2, 1, 20])
+V.append(vec("extension 10: default speed, and a voice outside a group", "the previous case with the block's speed byte 0 (which means 20 ms) "
+             "and a second entry naming voice 1, which isn't in a group, so it's ignored", hexs=(fb[:-4] + bytes([10, 4, 1, 0, 0, 50])).hex()))
+
 # edge cases a clean-room decoder found the spec quiet on (see the spec's notes on malformed blocks and ties)
 s = M.empty_song()
 s["parts"][0]["notes"] = [[0, 2, 72], [2, 2, 76], [4, 4, 79]]
@@ -295,7 +316,7 @@ V += [
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
                 "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
-                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
+                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null), and fast_arp (extension 10: per group, its first voice, ms per step, and held: each stretch the player cycles, as [start step, length, pitches low to high]). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)

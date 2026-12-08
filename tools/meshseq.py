@@ -167,6 +167,9 @@ EXT_MESSAGE = 7     # extension block type: a message (a line of text that trave
 EXT_SWING = 8       # extension block type: swing (the second step of each pair comes late)
 EXT_GLIDE = 9       # extension block type: glide (voices that slide from note to note)
 GLIDE_SEC, GLIDE_PER, GLIDE_MAX = 0.072, 0.008, 0.16  # a glide takes GLIDE_SEC + GLIDE_PER per semitone, at most GLIDE_MAX or half the note
+EXT_FAST = 10       # extension block type: fast arp (a voice group cycled through its held notes, like a tracker's arpeggio)
+FAST_MS = 20        # fast arp: the step time when the block says 0 (50 steps a second, a tracker's PAL tick)
+MIDI_BEND_RANGE = 24  # a fast arp's pitch bend range in exported MIDI, in semitones
 MIDI_GLIDE_TIME = 8  # portamento time (controller 5) in exported MIDI; synths read it differently, this is short on most
 MESSAGE_MAX = 40    # characters (code points) a message keeps
 FULL_LEVEL = 15     # levels 0-15; each step below full is 2 dB quieter
@@ -852,6 +855,41 @@ def swung_step(song, st, lead=None):
     return st + (x * (u + sh) / u if x <= u else u + sh + (x - u) * (u - sh) / u) - x
 
 
+def held_segments(notes):
+    """Fast arp (type 10): notes ([s, l, p]) cut into stretches where the same pitches are held, as [s, l, pitches
+    lowest first]; a stretch starts over wherever a note starts. The player's heldSegments does the same."""
+    ev = sorted([(n[0], 1, n[2]) for n in notes] + [(n[0] + n[1], -1, n[2]) for n in notes], key=lambda e: e[0])
+    held, segs, i = {}, [], 0
+    while i < len(ev):
+        t, struck = ev[i][0], False
+        while i < len(ev) and ev[i][0] == t:
+            _, d, p = ev[i]
+            held[p] = held.get(p, 0) + d
+            struck = struck or d > 0
+            i += 1
+        cur = sorted(p for p, c in held.items() if c > 0)
+        if segs and not struck and segs[-1][1] == cur:
+            continue
+        segs.append((t, cur))
+    return [[t, segs[j + 1][0] - t, cur] for j, (t, cur) in enumerate(segs[:-1]) if cur]
+
+
+def play_parts(song):
+    """The parts as they play: a fast arp group (type 10) becomes its first voice playing one note per held stretch,
+    [s, l, lowest, (ms, semitones above it)], and its other voices go quiet. The player's playParts does the same."""
+    fast = [ks for ks in song.get("groups") or [] if song["parts"][ks[0]].get("fast")]
+    if not fast:
+        return song["parts"]
+    parts = list(song["parts"])
+    for ks in fast:
+        v0 = {key: val for key, val in song["parts"][ks[0]].items() if key != "glide"}
+        segs = held_segments([n for k in ks for n in song["parts"][k]["notes"]])
+        parts[ks[0]] = dict(v0, notes=[[s, l, c[0], (v0["fast"], [p - c[0] for p in c])] for s, l, c in segs])
+        for k in ks[1:]:
+            parts[k] = dict(song["parts"][k], notes=[])
+    return parts
+
+
 def glide_froms(v):
     """Glide (type 9): for each of a voice's notes in time order, the pitch it slides in from, or None. In a voice that
     glides, a note slides from the one before it when that one ends as it starts, or later (legato), at another pitch;
@@ -970,7 +1008,7 @@ def encode_song(song):
     pickup = int(song.get("pickup") or 0)
     has_pickup = 0 < pickup < bar_steps(song)
     # voice groups: each a mask of the voices in it that have notes; a group needs two
-    group_data = []
+    group_data, fast_data, fast_voices = [], [], set()
     for ks in song.get("groups") or []:
         m = n = 0
         for k in ks:
@@ -979,13 +1017,18 @@ def encode_song(song):
                 n += 1
         if n >= 2:
             group_data += [m & 0xFF, m >> 8]
+            # fast arp (type 10): the group's lowest voice and the step time in ms
+            f = next((song["parts"][k].get("fast") for k in ks if k < len(song["parts"]) and song["parts"][k].get("fast")), None)
+            if f:
+                fast_data += [(m & -m).bit_length() - 1, max(1, min(255, rnd(f)))]
+                fast_voices.update(k for k in range(MAXVOICES) if m & (1 << k))
     msg_data = list(clean_message(song.get("message")).encode("utf-8"))  # a message (type 7)
     swing = max(0, min(100, rnd(song.get("swing") or 0)))  # swing (type 8)
     glide_mask = 0  # glide (type 9): the voices that slide from note to note
     for k, v in enumerate(song["parts"]):
-        if v.get("glide") and k < MAXVOICES and voice_events(v) and v["notes"]:
+        if v.get("glide") and k not in fast_voices and k < MAXVOICES and voice_events(v) and v["notes"]:  # not in a fast arp
             glide_mask |= 1 << k
-    if arr or extra or levels or soft_data or has_pickup or group_data or msg_data or swing or glide_mask:
+    if arr or extra or levels or soft_data or has_pickup or group_data or msg_data or swing or glide_mask or fast_data:
         parts |= 16
     if song.get("loop"):
         parts |= 128
@@ -1045,6 +1088,8 @@ def encode_song(song):
         out += bytes([EXT_SWING, 2, swing, 1] if song.get("swing16") else [EXT_SWING, 1, swing])
     if glide_mask:
         out += bytes([EXT_GLIDE, 2, glide_mask & 0xFF, glide_mask >> 8])
+    if fast_data:
+        out += bytes([EXT_FAST] + varint(len(fast_data)) + fast_data)
     return bytes(out), truncated
 
 
@@ -1155,7 +1200,7 @@ def decode_song(b):
     if b[2] & 4:
         read_pattern(song["drums"]["hits"])
     if b[2] & 16:
-        pend_levels, pend_soft, pend_groups, pend_glide = {}, {}, [], 0  # applied after every block is read: blocks may come in any order
+        pend_levels, pend_soft, pend_groups, pend_glide, pend_fast = {}, {}, [], 0, []  # applied after every block is read: blocks may come in any order
         while i < len(b):
             need(2)
             typ, n = b[i], b[i + 1]
@@ -1205,6 +1250,9 @@ def decode_song(b):
                     read_pattern(h)
                     pend_soft[j] = h
                 limit = len(b)
+            elif typ == EXT_FAST:
+                for j in range(i, end - 1, 2):
+                    pend_fast.append((b[j], b[j + 1]))  # a voice of the group, then ms per step
             elif typ == EXT_GLIDE and n >= 2:
                 pend_glide |= b[i] | (b[i + 1] << 8)  # a voice mask, low byte first
             elif typ == EXT_SWING and n:
@@ -1242,6 +1290,10 @@ def decode_song(b):
         for k, v in enumerate(song["parts"]):  # glide (type 9)
             if pend_glide & (1 << k) and v["notes"]:
                 v["glide"] = True
+        for k, ms in pend_fast:  # fast arp (type 10): on the group holding the voice it names, kept on its first voice
+            g = next((ks for ks in groups if k in ks), None)
+            if g and not song["parts"][g[0]].get("fast"):
+                song["parts"][g[0]]["fast"] = ms or FAST_MS
         for j, h in pend_soft.items():
             pat = song["drums"]["hits"] if j == 0 else (song["drums"]["extra"][j - 1] if j - 1 < len(song["drums"]["extra"]) else None)
             if pat is None:
@@ -1292,12 +1344,41 @@ def write_midi(path, song, velocity=127):
         for k in ks:
             own[k] = ks[0]
     chan = lambda k: own[k] if own[k] < 9 else own[k] + 1  # channel 10 is the drums
-    for k, v in enumerate(song["parts"]):
+    # a fast arp (type 10): one held note whose pitch bend jumps to each step's offset (bend range ±24 semitones on its
+    # channel), so a GM synth steps the pitch without a new attack; a chord wider than 24 semitones: a note per step
+    arp_ticks = lambda ms: max(1, rnd(ms / 1000 * song["bpm"] / 60 * spq * tick))
+    bend_chans = set()
+
+    def bend(ch, semis):
+        b = max(0, min(16383, 8192 + rnd(semis / MIDI_BEND_RANGE * 8192)))
+        return bytes([0xE0 | ch, b & 0x7F, b >> 7])
+    for k, v in enumerate(play_parts(song)):
         ch = chan(k)
         o = 2 if v.get("glide") else 0  # a voice that glides keeps its notes overlapping: synths glide on legato
-        for s, l, p in v["notes"]:
-            events.append((tk(s), 1, bytes([0x90 | ch, p, velocity])))
-            events.append((tk(s + l), o, bytes([0x80 | ch, p, 0])))
+        for n in v["notes"]:
+            s, l, p = n[0], n[1], n[2]
+            if len(n) < 4:
+                events.append((tk(s), 1, bytes([0x90 | ch, p, velocity])))
+                events.append((tk(s + l), o, bytes([0x80 | ch, p, 0])))
+                continue
+            ms, offs = n[3]  # a fast arp (type 10)
+            t, t1, dt, i = tk(s), tk(s + l), arp_ticks(ms), 0
+            if max(offs) <= MIDI_BEND_RANGE:
+                bend_chans.add(ch)
+                events.append((t, 1, bytes([0x90 | ch, p, velocity])))
+                events.append((t1, 0, bytes([0x80 | ch, p, 0])))
+                while t < t1:
+                    if not i or offs[i % len(offs)] != offs[(i - 1) % len(offs)]:
+                        events.append((t, 0.5, bend(ch, offs[i % len(offs)])))
+                    t += dt
+                    i += 1
+                continue
+            while t < t1:
+                q = p + offs[i % len(offs)]
+                events.append((t, 1, bytes([0x90 | ch, q, velocity])))
+                events.append((min(t + dt, t1), 0, bytes([0x80 | ch, q, 0])))
+                t += dt
+                i += 1
     for s, k, soft in drum_events(song, total):  # soft hits: velocity 71, about 10 dB down on a GM synth
         events.append((tk(s), 1, bytes([0x99, KIT_GM[k], 71 if soft else velocity])))
         events.append((tk(s + 1), 0, bytes([0x89, KIT_GM[k], 0])))
@@ -1318,6 +1399,9 @@ def write_midi(path, song, velocity=127):
     dl = song["drums"].get("level")
     if dl is not None and dl < FULL_LEVEL:
         trk += b"\x00" + bytes([0xB9, 7, cc7(dl)])
+    for ch in sorted(bend_chans):  # a fast arp's channel: bend range ±24 semitones (RPN 0, then the null RPN)
+        for cc, val in ((101, 0), (100, 0), (6, MIDI_BEND_RANGE), (38, 0), (101, 127), (100, 127)):
+            trk += b"\x00" + bytes([0xB0 | ch, cc, val])
     for k, v in enumerate(song["parts"]):  # glide as portamento: on (controller 65), with a short time (controller 5)
         if own[k] == k and any(own[j] == k and w.get("glide") for j, w in enumerate(song["parts"])):
             trk += b"\x00" + bytes([0xB0 | chan(k), 65, 127]) + b"\x00" + bytes([0xB0 | chan(k), 5, MIDI_GLIDE_TIME])
@@ -1391,6 +1475,7 @@ def split_chords(song):
             o = dict(plain, notes=notes)
             if not first:
                 o.pop("end", None)
+                o.pop("fast", None)
             if notes:
                 o["base"] = min(min(n[2] for n in notes), 128 - SPAN)
             return o
@@ -1749,6 +1834,9 @@ def describe(song, payload):
                      f"{sum(len(t[1]) for t in toks)} bytes"
                      + (f" ({len(reps)} repeats covering {sum(t[2] for t in reps)} events)" if reps else "")
                      + level_note(v) + ("; glides" if v.get("glide") else ""))
+    for ks in song.get("groups") or []:
+        if song["parts"][ks[0]].get("fast"):
+            lines.append(f"fast arp: voices {', '.join(str(k + 1) for k in ks)}, a step every {song['parts'][ks[0]]['fast']} ms, 4 bytes")
     glides = [k for k, v in enumerate(song["parts"]) if v.get("glide") and voice_events(v)]
     if glides:
         lines.append(f"glide: voice{'s' if len(glides) > 1 else ''} {', '.join(str(k + 1) for k in glides)}, 4 bytes")
@@ -1893,6 +1981,9 @@ def cmd_encode(args):
         for k in args.glide or []:
             if 1 <= k <= len(song["parts"]):
                 song["parts"][k - 1]["glide"] = True
+        for k in args.fast_arp or []:  # a chord voice's group: k is its first voice
+            if any(ks[0] == k - 1 for ks in song.get("groups") or []):
+                song["parts"][k - 1]["fast"] = max(1, min(255, args.fast_ms))
         literalize(song)  # the drums cut the way the composer cuts them
         if args.no_truncate:
             payload, cut = encode_song(stored_of(song))[0], 0
@@ -2003,6 +2094,10 @@ def main(argv=None):
                    help="with --swing: swing 16th notes instead of 8ths")
     p.add_argument("--glide", type=int, nargs="+", metavar="VOICE",
                    help="these voices (1-10) slide from note to note where one note runs into the next")
+    p.add_argument("--fast-arp", type=int, nargs="+", metavar="VOICE",
+                   help="these chord voices (see --chords) cycle through their notes very fast, like a tracker's arpeggio")
+    p.add_argument("--fast-ms", type=int, default=FAST_MS, metavar="MS",
+                   help=f"with --fast-arp: milliseconds per step, 1-255 (default {FAST_MS}: 50 a second)")
     p.add_argument("--message", metavar="TEXT",
                    help=f"a line of text that travels with the song (up to {MESSAGE_MAX} characters)")
     p.add_argument("--chords", type=int, nargs="+", metavar="VOICE",

@@ -41,6 +41,9 @@ function describe(song, rev) {
   if (song.message) out.message = song.message; // extension 7
   if (song.swing) out.swing = song.swing; // extension 8
   if (song.swing16) out.swing16 = true;
+  const fast = (song.groups || []).filter((ks) => song.parts[ks[0]].fast).map((ks) => ({ group: ks[0] + 1, ms: song.parts[ks[0]].fast,
+    held: SQ1.heldSegments(ks.flatMap((k) => song.parts[k].notes)).map((g) => [g.s, g.l, g.set]) }));
+  if (fast.length) out.fast_arp = fast; // extension 10
   return out;
 }
 // the same JSON text for equal values, whatever order the keys were written in

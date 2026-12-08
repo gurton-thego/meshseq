@@ -461,7 +461,7 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .sd-label { font-size: 12px; color: var(--muted); }
 .sd-label .cost { color: var(--tie); }
 .sd-message { flex: 1 1 260px; max-width: 420px; }
-.sd-message input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 11px; font: 500 14px var(--f-body, inherit); color: var(--fg);
+.sd-message input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 11px; font: 500 14px var(--f-mono); color: var(--fg);
   background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; }
 .sd-message input:focus { outline: none; border-color: var(--focus); }
 .sd-swing { flex: 1 1 260px; max-width: 380px; }
@@ -485,14 +485,21 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .trk-btns button.rm:hover { color: var(--warn); border-color: var(--warn); }
 .trk-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .trk-chips:empty { display: none; }
-.trk-more { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 7px 8px; align-items: center; }
+.trk-more { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+.trk-more .lvrow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
 .trk-more > .label { margin: 0; font-size: 12px; }
-.trk-more .vt-slot { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.trk-more .vt-slot { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
 .trk-more .vt-slot:empty { display: none; }
 .trk-more select[data-lv] { justify-self: start; width: auto; min-width: 74px; min-height: 28px; font: 500 12.5px var(--f-mono); border-radius: 7px; }
 .trk-more select[data-lv].cut { border-color: var(--tie); color: var(--tie); }
-.trk-more .led.glide { grid-column: 1 / -1; justify-self: start; min-height: 28px; font-size: 12px; padding: 2px 9px 2px 8px; border-radius: 7px; }
+.trk-more .led.glide { justify-self: start; min-height: 28px; font-size: 12px; padding: 2px 9px 2px 8px; border-radius: 7px; }
 .trk-more .led.glide .cost { color: var(--muted); font-weight: 400; }
+.trk-more .led.glide:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.trk-more > .label.arp { align-self: start; padding-top: 5px; }
+.trk-more .arpctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.trk-more select[data-arp] { width: auto; min-height: 28px; font: 500 12.5px var(--f-mono); border-radius: 7px; padding-block: 0; padding-inline: 8px 2px; }
+.trk-more .arpctl .cost { flex-basis: 100%; font-size: 11.5px; color: var(--muted); }
+.trk-more .arpctl .cost:empty { display: none; }
 .tseg.grow { flex: 1; padding: 0; }
 .lcdbox { display: flex; flex-direction: column; gap: 2px; }
 .lcdbox .label { margin: 0; font-size: 10.5px; }
@@ -943,7 +950,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <label class="led saved" title="saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"><input id="songLoop" type="checkbox"><i class="lamp"></i><span class="glyphs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>loop for recipient</label>
     </div>
     <div class="sd-item sd-message"><label class="sd-label" for="songMsg">message <span class="cost" id="msgCost"></span></label>
-      <input id="songMsg" type="text" autocomplete="off" spellcheck="true" placeholder="a line for whoever receives it" aria-describedby="msgCost"></div>
+      <input id="songMsg" type="text" autocomplete="off" spellcheck="true" placeholder="40 characters max." aria-describedby="msgCost"></div>
   </section>
   <div class="importbar" id="importBar">
     <div class="import-head" id="importHead" hidden>
@@ -1242,7 +1249,7 @@ let CW = narrow() ? 20 : 22, CH = narrow() ? 14 : 15;
 //   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
 //   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5, EXT_GROUPS = 6, EXT_MESSAGE = 7, MESSAGE_MAX = 40, EXT_SWING = 8, EXT_GLIDE = 9, GLIDE_SEC = 0.072, GLIDE_PER = 0.008, GLIDE_MAX = 0.16;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5, EXT_GROUPS = 6, EXT_MESSAGE = 7, MESSAGE_MAX = 40, EXT_SWING = 8, EXT_GLIDE = 9, EXT_FAST = 10, FAST_MS = 20, GLIDE_SEC = 0.072, GLIDE_PER = 0.008, GLIDE_MAX = 0.16;
 // part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
 const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
@@ -1466,17 +1473,22 @@ function encodeSong(song) {
   }
   const pickup = song.pickup | 0, hasPickup = pickup > 0 && pickup < bar;
   // voice groups: each a mask of the voices in it that have notes; a group needs two
-  const groupData = [];
+  const groupData = [], fastData = [], fastVoices = new Set();
   for (const ks of song.groups || []) {
     let m = 0, n = 0;
     for (const k of ks) if (k < MAXVOICES && voices[k] && voices[k].ev.length && !(m & (1 << k))) { m |= 1 << k; n++; }
-    if (n >= 2) groupData.push(m & 0xFF, m >> 8);
+    if (n >= 2) {
+      groupData.push(m & 0xFF, m >> 8);
+      // fast arp (type 10): the group's lowest voice and the step time in ms
+      const f = ks.map((k) => song.parts[k]).find((v) => v && v.fast);
+      if (f) { fastData.push(Math.log2(m & -m), Math.max(1, Math.min(255, Math.round(+f.fast || FAST_MS)))); for (let k = 0; k < MAXVOICES; k++) if (m & (1 << k)) fastVoices.add(k); }
+    }
   }
   const msgData = song.message ? [...utf8Encode(cleanMessage(song.message))] : []; // a message (type 7)
   const swing = Math.max(0, Math.min(100, Math.round(song.swing || 0))); // swing (type 8)
   let glideMask = 0; // glide (type 9): the voices that slide from note to note
-  song.parts.forEach((v, k) => { if (v.glide && k < MAXVOICES && voices[k] && voices[k].ev.length && v.notes.length) glideMask |= 1 << k; });
-  if (arr || extra || levels.length || softData.length || hasPickup || groupData.length || msgData.length || swing || glideMask) parts |= 16;
+  song.parts.forEach((v, k) => { if (v.glide && !fastVoices.has(k) && k < MAXVOICES && voices[k] && voices[k].ev.length && v.notes.length) glideMask |= 1 << k; }); // glide doesn't apply in a fast arp
+  if (arr || extra || levels.length || softData.length || hasPickup || groupData.length || msgData.length || swing || glideMask || fastData.length) parts |= 16;
   if (song.loop) parts |= 128;
   const out = [(REV << 4) | song.spq, clamp(Math.round(song.bpm), 40, 295) - 40, parts];
   if (parts & 8) out.push(bar);
@@ -1508,6 +1520,7 @@ function encodeSong(song) {
   if (msgData.length) out.push(EXT_MESSAGE, ...varint(msgData.length), ...msgData);
   if (swing) out.push(...(song.swing16 ? [EXT_SWING, 2, swing, 1] : [EXT_SWING, 1, swing])); // 8th swing unless it says 16ths
   if (glideMask) out.push(EXT_GLIDE, 2, glideMask & 0xFF, glideMask >> 8);
+  if (fastData.length) out.push(EXT_FAST, ...varint(fastData.length), ...fastData);
   return { bytes: Uint8Array.from(out), voices, truncated };
 }
 
@@ -1578,6 +1591,35 @@ function spreadChords(notes) {
 // how loud each voice plays in the mix. more than two parts at once add up, so they're scaled by √(2 / parts); a voice
 // group counts as one part, and its voices share it (each 1 / √(voices in the group)), so a chord sits about level
 // with a single note. a voice group is song.groups (decoded) or a part with chords: true (the editor's chord lane)
+// ---- fast arp (type 10): a voice group whose notes, where they sound together, are cycled very fast in one voice,
+// lowest first, a step every `fast` ms, like a tracker's arpeggio effect. heldSegments cuts notes into stretches where
+// the same pitches are held; a stretch starts over wherever a note starts. playParts gives the parts as they play:
+// each fast group becomes its first voice playing one note per stretch, with arp: { ms, offs } (semitones above it)
+function heldSegments(notes) {
+  const ev = []; for (const n of notes) ev.push([n.s, 1, n.p], [n.s + n.l, -1, n.p]);
+  ev.sort((x, y) => x[0] - y[0]);
+  const held = new Map(), segs = [];
+  for (let i = 0; i < ev.length; ) {
+    const t = ev[i][0]; let struck = false;
+    for (; i < ev.length && ev[i][0] === t; i++) { const [, d, p] = ev[i]; held.set(p, (held.get(p) || 0) + d); if (d > 0) struck = true; }
+    const set = [...held].filter(([, c]) => c > 0).map(([p]) => p).sort((x, y) => x - y), key = set.join();
+    const last = segs[segs.length - 1];
+    if (last && !struck && last.key === key) continue;
+    segs.push({ t, set, key });
+  }
+  return segs.slice(0, -1).map((g, i) => ({ s: g.t, l: segs[i + 1].t - g.t, set: g.set })).filter((g) => g.set.length);
+}
+function playParts(song) {
+  const fast = (song.groups || []).filter((ks) => song.parts[ks[0]] && song.parts[ks[0]].fast);
+  if (!fast.length) return song.parts;
+  const parts = song.parts.slice();
+  for (const ks of fast) {
+    const { glide, ...v0 } = song.parts[ks[0]], ms = +v0.fast || FAST_MS;
+    parts[ks[0]] = { ...v0, notes: heldSegments(ks.flatMap((k) => song.parts[k].notes)).map((g) => ({ s: g.s, l: g.l, p: g.set[0], arp: { ms, offs: g.set.map((p) => p - g.set[0]) } })) };
+    for (const k of ks.slice(1)) parts[k] = { ...song.parts[k], notes: [] };
+  }
+  return parts;
+}
 function mixOf(song) {
   const share = song.parts.map(() => 1), grouped = new Set();
   let parts = 0;
@@ -1585,6 +1627,7 @@ function mixOf(song) {
     const on = ks.filter((k) => song.parts[k] && song.parts[k].notes.length);
     if (!on.length) continue;
     parts++;
+    if (song.parts[ks[0]].fast) { for (const k of on) { share[k] = k === ks[0] ? 1 : 0; grouped.add(k); } continue; } // one note at a time
     for (const k of on) { share[k] = 1 / Math.sqrt(on.length); grouped.add(k); }
   }
   song.parts.forEach((v, k) => {
@@ -1661,7 +1704,7 @@ function decodeBytes(b) {
   };
   if (b[2] & 4) readPattern(song.drums.hits);
   if (b[2] & 16) {
-    const pendLevels = {}, pendSoft = {}, pendGroups = []; let pendGlide = 0; // applied after every block is read: blocks may come in any order
+    const pendLevels = {}, pendSoft = {}, pendGroups = []; let pendGlide = 0; const pendFast = []; // applied after every block is read: blocks may come in any order
     while (i < b.length) {
       need(2);
       const type = b[i++];
@@ -1689,6 +1732,8 @@ function decodeBytes(b) {
         for (; i < end; i++) pendLevels[b[i] >> 4] = b[i] & 15;
       } else if (type === EXT_SOFT) {
         bounded(() => { while (i < end) { need(1); const j = b[i++], h = emptyHits(); readPattern(h); pendSoft[j] = h; } });
+      } else if (type === EXT_FAST) {
+        for (; i + 1 < end; i += 2) pendFast.push([b[i], b[i + 1]]); // a voice of the group, then ms per step
       } else if (type === EXT_GLIDE && n >= 2) {
         pendGlide |= b[i] | (b[i + 1] << 8); // a voice mask, low byte first
       } else if (type === EXT_SWING && n) {
@@ -1717,6 +1762,8 @@ function decodeBytes(b) {
     }
     if (groups.length) song.groups = groups;
     song.parts.forEach((v, k) => { if (pendGlide & (1 << k) && v.notes.length) v.glide = true; }); // glide (type 9)
+    // fast arp (type 10): on the group that holds the voice it names (kept on the group's first voice); else ignored
+    for (const [k, ms] of pendFast) { const g = groups.find((ks) => ks.includes(k)); if (g && !song.parts[g[0]].fast) song.parts[g[0]].fast = ms || FAST_MS; }
     for (const [j, h] of Object.entries(pendSoft)) {
       const pat = +j === 0 ? song.drums.hits : song.drums.extra[+j - 1];
       if (!pat) continue; // a pattern that doesn't exist
@@ -1942,7 +1989,11 @@ function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); 
 function normSong(x) {
   x.bar = x.bar | 0;
   if (x.loop !== true) delete x.loop;
-  x.parts.forEach((v) => { if (v.notes) fitBase(v); if (v.chords !== true) delete v.chords; if (v.glide !== true) delete v.glide; });
+  x.parts.forEach((v) => { if (v.notes) fitBase(v); if (v.chords !== true) delete v.chords; if (v.glide !== true) delete v.glide;
+    const a = v.arp;
+    if (chipArp(a)) { if (!(Number.isInteger(a.ms) && a.ms >= 1 && a.ms <= 255)) a.ms = FAST_MS; delete a.rate; delete a.oct; if (!v.chords) delete v.arp; }
+    else if (!(a && ARP_PATS.some(([p]) => p === a.pat) && ARP_RATES.some(([r]) => r === a.rate) && [1, 2, 3].includes(a.oct))) delete v.arp;
+    delete v.fast; });
   delete x.groups; // the editor keeps voice groups as chord lanes (joinChords)
   if (!leadOf(x)) delete x.pickup;
   if (!(Number.isInteger(x.endAt) && x.endAt > 0 && x.endAt <= MAX_STEPS)) delete x.endAt;
@@ -1965,6 +2016,62 @@ function normSong(x) {
 // the end marker is stored as a trailing rest in voice 1 (a rest event per whole note or part of one)
 const withEnd = (x) => !(x.endAt > Math.max(drumLength(x), ...x.parts.map(voiceLength))) ? x
   : { ...x, parts: x.parts.map((v, k) => k ? v : { ...v, end: Math.max(v.end || 0, x.endAt) }) };
+// ---- arpeggio. up, down and up·down are an editor feature, not part of the format: a part with arp keeps what's held in it (a chord lane's
+// chords, or a voice's notes) for editing, and what's stored is those notes taken one at a time, as one plain voice:
+// the text carries the run itself, so every player plays it exactly. the pattern starts over wherever a note starts
+// or the held notes change; each arp note lasts until the next (legato, so a voice that glides slides along the run)
+// chip is the format's fast arp (type 10): a chord lane stays a voice group, cycled through its held notes every ms
+const ARP_PATS = [["up", "up"], ["down", "down"], ["updown", "up·down"], ["chip", "chip"]];
+const ARP_MS = [10, 15, 20, 30, 40, 60, 80, 120];
+const chipArp = (a) => !!a && a.pat === "chip";
+const ARP_RATES = [[4, "1/4"], [8, "1/8"], [12, "1/8T"], [16, "1/16"], [24, "1/16T"], [32, "1/32"], [48, "1/32T"]];
+const arpRates = (spq) => ARP_RATES.filter(([r]) => Number.isInteger(spq * 4 / r));
+// the rate an arp plays at on this grid: its own if the grid has it, else the one nearest it (chip: every grid step)
+function arpRate(a, spq) {
+  if (a.pat === "chip") return 4 * spq;
+  const ok = arpRates(spq); if (ok.some(([r]) => r === a.rate)) return a.rate;
+  return ok.reduce((b, [r]) => Math.abs(Math.log(r / a.rate)) < Math.abs(Math.log(b / a.rate)) ? r : b, ok[0][0]);
+}
+const arpLabel = (a, spq) => a.pat === "chip" ? `chip ${a.ms} ms` : `${ARP_PATS.find(([p]) => p === a.pat)[1]} ${ARP_RATES.find(([r]) => r === arpRate(a, spq))[1]}${a.oct > 1 ? ` ${a.oct} oct` : ""}`;
+function arpNotes(notes, a, spq) {
+  const step = spq * 4 / arpRate(a, spq), oct = a.oct > 1 ? Math.min(3, a.oct) : 1;
+  const ev = []; for (const n of notes) ev.push([n.s, 1, n.p], [n.s + n.l, -1, n.p]);
+  ev.sort((x, y) => x[0] - y[0]);
+  const held = new Map(), segs = [];
+  for (let i = 0; i < ev.length; ) {
+    const t = ev[i][0]; let struck = false;
+    for (; i < ev.length && ev[i][0] === t; i++) { const [, d, p] = ev[i]; held.set(p, (held.get(p) || 0) + d); if (d > 0) struck = true; }
+    const set = [...held].filter(([, c]) => c > 0).map(([p]) => p).sort((x, y) => x - y), key = set.join();
+    const last = segs[segs.length - 1];
+    if (last && !struck && last.key === key) continue;
+    segs.push({ t, set, key });
+  }
+  const out = [];
+  segs.forEach((g, i) => {
+    if (!g.set.length || i + 1 >= segs.length) return;
+    const b = segs[i + 1].t, up = [];
+    for (let o = 0; o < oct; o++) for (const p of g.set) if (p + 12 * o < 128) up.push(p + 12 * o);
+    const seq = a.pat === "down" ? up.slice().reverse() : a.pat === "updown" && up.length > 2 ? [...up, ...up.slice(1, -1).reverse()] : up;
+    for (let t = g.t, q = 0; t < b; t += step, q++) out.push({ s: t, l: Math.min(step, b - t), p: seq[q % seq.length] });
+  });
+  return out;
+}
+// one part's run, as stored: one voice, so notes above its 29 semitones move down by octaves (folded: how many did)
+function bakeArp(v, spq) {
+  const notes = arpNotes(v.notes, v.arp, spq); let folded = 0;
+  if (!notes.length) return { notes, base: v.base, folded };
+  const base = Math.min(Math.min(...notes.map((n) => n.p)), 128 - SPAN);
+  for (const n of notes) if (n.p >= base + SPAN) { folded++; while (n.p >= base + SPAN) n.p -= 12; }
+  return { notes, base, folded };
+}
+function bakeArps(x) {
+  if (!x.parts.some((v) => v.arp)) return x;
+  return { ...x, parts: x.parts.map((v) => {
+    if (!v.arp) return v;
+    if (chipArp(v.arp)) { const { arp, ...plain } = v; return { ...plain, fast: arp.ms }; } // stays a group: type 10
+    const { arp, chords, ...plain } = v, b = bakeArp(v, x.spq); return { ...plain, notes: b.notes, base: b.base };
+  }) };
+}
 // a chord lane (a part with chords: true, which may hold overlapping notes) is stored as a voice group (type 6): its
 // notes spread over voices (spreadChords), the first keeping the lane's place and the rest going after every other
 // voice, all with the lane's instrument and level. decoding joins a group back into one lane
@@ -1975,7 +2082,7 @@ function splitChords(x) {
     if (!v.chords) { parts.push(v); return; }
     const { chords, ...plain } = v, lines = spreadChords(v.notes);
     // each voice's range starts at its lowest note (the voices each span at most 29 semitones), as in meshseq.py
-    const line = (notes, first) => { const o = { ...plain, notes }; if (!first) delete o.end; if (notes.length) o.base = Math.min(Math.min(...notes.map((m) => m.p)), 128 - SPAN); return o; };
+    const line = (notes, first) => { const o = { ...plain, notes }; if (!first) { delete o.end; delete o.fast; } if (notes.length) o.base = Math.min(Math.min(...notes.map((m) => m.p)), 128 - SPAN); return o; };
     parts.push(line(lines[0] || [], true));
     if (lines.length < 2) return;
     const ks = [k];
@@ -1991,14 +2098,15 @@ function joinChords(x) {
     const v = x.parts[k0];
     v.notes = [...v.notes, ...rest.flatMap((k) => x.parts[k].notes)].sort((a, b) => a.s - b.s || b.p - a.p);
     v.chords = true; rest.forEach((k) => drop.add(k));
+    if (v.fast) { v.arp = { pat: "chip", ms: v.fast }; delete v.fast; } // a fast arp (type 10) is a chip arp on the lane
   }
   x.parts = x.parts.filter((_, k) => !drop.has(k)); delete x.groups;
   return x;
 }
 // voices a song takes once its chord lanes are spread: a sequence holds 10
-const voiceCount = (x) => x.parts.reduce((t, v) => t + (v.chords ? Math.max(1, spreadChords(v.notes).length) : 1), 0);
+const voiceCount = (x) => x.parts.reduce((t, v) => t + (v.chords && (!v.arp || chipArp(v.arp)) ? Math.max(1, spreadChords(v.notes).length) : 1), 0); // a baked arp is one voice
 const TOO_MANY_VOICES = "that would need more than the 10 voices a sequence can hold (in a chord lane, each note sounding at once takes one), so it wasn't made.";
-const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(x))));
+const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(bakeArps(x)))));
 const decodeEd = (b) => joinChords(musicalOf(decodeBytes(b)));
 // the start marker can't sit after a note: if one lands before it (pasted, typed in the keyboard view), the marker moves back
 function fitPickup(x) {
@@ -2626,8 +2734,9 @@ function syncVoices() {
         <span class="trk-btns"><button type="button" data-s data-key="${k}" aria-label="solo ${name}">S</button><button type="button" data-m data-key="${k}" aria-label="mute ${name}">M</button><button type="button" class="more" data-more data-key="${k}" aria-expanded="false" aria-label="${name} settings">⋯</button>${k ? `<button type="button" class="rm" data-rm data-key="${k}" aria-label="remove ${name}" title="remove ${name} (undo brings it back)">✕</button>` : ""}</span></div>
         <select class="inst" data-inst="${k}" aria-label="${name} instrument">${instHTML}</select>
         <div class="trk-chips"></div>
-        <div class="trk-more" hidden><span class="label">level</span><select data-lv data-key="${k}" aria-label="${name} level, dB below full"></select>
-          <label class="led saved glide" title="saved in the sequence: a note that starts as the one before it ends slides in from that note's pitch; after a rest, notes start cleanly"><input type="checkbox" data-glide data-key="${k}" aria-label="${name} glide"><i class="lamp"></i>glide<span class="cost"></span></label><div class="vt-slot"></div></div>`;
+        <div class="trk-more" hidden><span class="label">level</span><span class="lvrow"><select data-lv data-key="${k}" aria-label="${name} level, dB below full"></select>
+          <label class="led saved glide" title="saved in the sequence: a note that starts as the one before it ends slides in from that note's pitch; after a rest, notes start cleanly"><input type="checkbox" data-glide data-key="${k}" aria-label="${name} glide"><i class="lamp"></i>glide<span class="cost"></span></label></span>
+          <span class="label arp">arp</span><span class="arpctl"><select data-arp="pat" data-key="${k}" aria-label="${name} arpeggio" title="play what's held one note at a time, stored as one voice (an editor feature: the text carries the notes)"><option value="">off</option>${ARP_PATS.map(([p, t]) => `<option value="${p}">${t}</option>`).join("")}</select><select data-arp="rate" data-key="${k}" aria-label="${name} arpeggio rate"></select><select data-arp="oct" data-key="${k}" aria-label="${name} arpeggio octaves"><option value="1">1 oct</option><option value="2">2 oct</option><option value="3">3 oct</option></select><select data-arp="ms" data-key="${k}" aria-label="${name} chip arp speed, ms per step" title="how long each step lasts: 20 ms is 50 steps a second, a tracker's tick">${ARP_MS.map((m) => `<option value="${m}">${m} ms</option>`).join("")}</select><span class="cost"></span></span><div class="vt-slot"></div></div>`;
       levelOptions(row.querySelector("select[data-lv]"));
       box.appendChild(row);
     }
@@ -2645,8 +2754,12 @@ function syncVoices() {
     row.querySelector("button[data-more]").setAttribute("aria-expanded", String(open));
     if (on && $("voiceTools").parentNode !== more.querySelector(".vt-slot")) more.querySelector(".vt-slot").appendChild($("voiceTools"));
     // glide: one 4-byte block holds every voice that glides
-    const gl = row.querySelector("input[data-glide]"), g = !!song.parts[k].glide; if (gl.checked !== g) gl.checked = g;
-    row.querySelector(".glide .cost").textContent = !g ? "" : song.parts.filter((v) => v.glide).length > 1 ? " · 4 bytes in all" : " · 4 bytes";
+    // (a chip arp steps cleanly: glide doesn't apply there, and isn't stored)
+    const gl = row.querySelector("input[data-glide]"), g = !!song.parts[k].glide, chip = chipArp(song.parts[k].arp); if (gl.checked !== g) gl.checked = g;
+    gl.disabled = chip; gl.closest(".glide").title = chip ? "glide doesn't apply to a chip arp: its steps jump cleanly" : GLIDE_TITLE;
+    const gliders = song.parts.filter((v) => v.glide && !chipArp(v.arp)).length;
+    row.querySelector(".glide .cost").textContent = !g || chip ? "" : gliders > 1 ? " · 4 bytes in all" : " · 4 bytes";
+    syncArp(row, k, open);
     setChips(row.querySelector(".trk-chips"), open ? [] : partChips(song.parts[k]));
   }
   const drow = document.querySelector("#mix .drumtrack"), dopen = !!prefs.drumOpen;
@@ -2719,6 +2832,7 @@ function feedWhat(a, b) {
     if (u.voice !== v.voice) out.push(`${vn(k)} instrument`);
     if (L(u.level) !== L(v.level)) out.push(`${vn(k)} level`);
     if (!!u.glide !== !!v.glide) out.push(`${vn(k)} glide ${v.glide ? "on" : "off"}`);
+    if (JSON.stringify(u.arp || null) !== JSON.stringify(v.arp || null)) out.push(v.arp ? `${vn(k)} arp ${arpLabel(v.arp, b.spq)}` : `${vn(k)} arp off`);
     if (!!u.chords !== !!v.chords) out.push(`${vn(k)} chords ${v.chords ? "on" : "off"}`);
   });
   if (JSON.stringify({ ...a.drums, level: 0 }) !== JSON.stringify({ ...b.drums, level: 0 })) out.push("drums");
@@ -3252,9 +3366,10 @@ function drawGrid(steps, notes, seqEnd) {
     g.globalAlpha = 1;
   }
   const mono = tok("--f-mono"), col = voiceColor(me), ink = voiceInk(me);
+  const arpOn = !!(song.parts[me] && song.parts[me].arp && !chipArp(song.parts[me].arp)); // held notes dim under the run they play
   for (const n of notes) {
     const x = n.s * CW + 1, y = (view.hi - n.p) * CH + 1, w = n.l * CW - 2, h = CH - 2;
-    g.fillStyle = col; roundRect(g, x, y, w, h, h / 2); g.fill();
+    g.fillStyle = col; roundRect(g, x, y, w, h, h / 2); if (arpOn) g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1;
     if ((drag && n === drag.note) || (sb > sa && n.s >= sa && n.s < sb)) { g.strokeStyle = tok("--focus"); g.lineWidth = 2; g.stroke(); }
     const pieces = splitSteps(n.l);
     if (pieces.length > 1) {
@@ -3263,6 +3378,16 @@ function drawGrid(steps, notes, seqEnd) {
       g.globalAlpha = 1;
     }
     if (w >= 32) { g.fillStyle = ink; g.font = `500 10px ${mono}`; g.textBaseline = "middle"; g.fillText(nn(n.p), x + 6, y + h / 2 + 0.5); }
+  }
+  if (arpOn) { // the run it plays, as stored: bars over what's held
+    g.fillStyle = col;
+    for (const n of bakeArp(song.parts[me], song.spq).notes) {
+      if (n.s + n.l < s0 || n.s > s1) continue;
+      const x = n.s * CW + 1, w = Math.max(2, n.l * CW - 2);
+      if (n.p > view.hi || n.p < view.lo) { g.globalAlpha = 0.5; g.fillRect(x, n.p > view.hi ? 0 : Hh - 3, w, 3); continue; }
+      g.globalAlpha = 1; roundRect(g, x + 1, (view.hi - n.p) * CH + CH / 2 - 3, Math.max(2, w - 2), 6, 3); g.fill();
+    }
+    g.globalAlpha = 1;
   }
   if ($("loop").checked) { // dim what's outside the looping bars
     const [a, b] = regionSteps(song);
@@ -4142,7 +4267,7 @@ function tracked(c0) {
 // how long a glide takes: longer for a bigger leap (about 80 ms for a semitone, up to 160 ms for an octave or more),
 // and never more than half the note
 const glideTime = (semis, dur) => Math.min(GLIDE_MAX, GLIDE_SEC + GLIDE_PER * Math.abs(semis), dur / 2);
-function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0, from = null) {
+function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0, from = null, arp = null) {
   const { c, seal } = tracked(c0);
   const R = INSTRUMENTS[prog] || INSTRUMENTS[81];
   const freq = 440 * Math.pow(2, (p - 69) / 12);
@@ -4210,10 +4335,13 @@ function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0, from = null)
   const pitchMods = [];
   // glide (type 9): a note that slides in starts at the pitch it comes from and gets to its own in glideTime, in place
   // of the instrument's own bend
-  const glide = from != null && from !== p ? (from - p) * 100 : 0, gT = glide ? glideTime(from - p, dur) : 0;
+  const glide = !arp && from != null && from !== p ? (from - p) * 100 : 0, gT = glide ? glideTime(from - p, dur) : 0;
+  // fast arp (type 10): the pitch steps through the held notes every arp.ms, in place of the bend, without a new attack
+  const arpAt = (fn) => { const dt = Math.max(0.001, arp.ms / 1000); for (let i = 0, t = t0; t < stopAt && i < 20000; i++, t += dt) fn(arp.offs[i % arp.offs.length], t); };
   const addPitch = (param) => {
     const base = param.value;
-    if (glide) { param.setValueAtTime(base + glide, t0); param.linearRampToValueAtTime(base, t0 + gT); }
+    if (arp) arpAt((o, t) => param.setValueAtTime(base + o * 100, t));
+    else if (glide) { param.setValueAtTime(base + glide, t0); param.linearRampToValueAtTime(base, t0 + gT); }
     else if (R.bend) { param.setValueAtTime(R.bend[0] * 100, t0); param.setTargetAtTime(0, t0, R.bend[1] / 3); }
     pitchMods.push(param);
   };
@@ -4227,7 +4355,8 @@ function voiceNote(c0, out, prog, p, t0, dur, level = 1, phase = 0, from = null)
 
   if (R.noise) { // pitched noise: the filter (relative to the note) gives it its pitch
     const n = c.createBufferSource(); n.buffer = noiseBuffer(c); n.loop = true;
-    if (glide) { n.playbackRate.setValueAtTime(Math.pow(2, glide / 1200), t0); n.playbackRate.exponentialRampToValueAtTime(1, t0 + gT); }
+    if (arp) arpAt((o, t) => n.playbackRate.setValueAtTime(Math.pow(2, o / 12), t));
+    else if (glide) { n.playbackRate.setValueAtTime(Math.pow(2, glide / 1200), t0); n.playbackRate.exponentialRampToValueAtTime(1, t0 + gT); }
     else if (R.bend) { n.playbackRate.setValueAtTime(Math.pow(2, R.bend[0] / 12), t0); n.playbackRate.setTargetAtTime(1, t0, R.bend[1] / 3); }
     n.connect(head); n.start(t0); n.stop(stopAt);
   } else {
@@ -4307,7 +4436,7 @@ async function runHead(j, x) {
   const sr = 16000, stepSec = 60 / x.bpm / x.spq, total = songLength(x), end = total * stepSec + 2; // plus the last release
   const mixed = mixOf(x);
   const sw = (st) => swungStep(x, st) * stepSec; // (swing, type 8)
-  const notes = x.parts.flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i]]); });
+  const notes = playParts(x).flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i], n.arp]); });
   const hits = drumEvents(x, total).map(([st, k, soft]) => [sw(st), k, soft]);
   for (let w0 = 0, w1; OAC && w0 < end && !j.stop; w0 = w1) {
     w1 = Math.min(end, w0 + (w0 ? HEAD_WIN : 3)); // a short first slice: playback waits for it
@@ -4317,7 +4446,7 @@ async function runHead(j, x) {
     // the same mix as a pass plays it (schedulePass), with everyone audible and no metronome
     const vbus = oc.createGain(); vbus.gain.value = mixed.bus; vbus.connect(o);
     const vgs = x.parts.map((v, k) => { const g = oc.createGain(); g.gain.value = levelGain(v.level) * mixed.share[k]; g.connect(vbus); return g; });
-    for (const [t, d, k, p, fr] of notes) if (t >= r0 && t < w1) voiceNote(oc, vgs[k], x.parts[k].voice, p, t - r0, d, 1, voicePhase(k), fr);
+    for (const [t, d, k, p, fr, ar] of notes) if (t >= r0 && t < w1) voiceNote(oc, vgs[k], x.parts[k].voice, p, t - r0, d, 1, voicePhase(k), fr, ar);
     const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(o);
     const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
     for (const [t, k, soft] of hits) if (t >= r0 && t < w1) drumHit(oc, soft ? softBus : dbus, k, t - r0);
@@ -4419,10 +4548,34 @@ function setChips(box, list) {
   box.dataset.key = key; box.innerHTML = html;
   list.forEach((c, i) => { box.children[i].textContent = c.text; }); // text, never markup (the message is someone's words)
 }
+// a row's arp controls: the pattern, then (when it's on) the rate this grid allows and the octaves; what it adds in
+// characters over the held notes shows only when it adds some (an arp often costs less than the chords)
+const GLIDE_TITLE = "saved in the sequence: a note that starts as the one before it ends slides in from that note's pitch; after a rest, notes start cleanly";
+function syncArp(row, k, open) {
+  const v = song.parts[k], a = v.arp, ctl = row.querySelector(".arpctl"), pat = ctl.querySelector('[data-arp="pat"]');
+  const rate = ctl.querySelector('[data-arp="rate"]'), oct = ctl.querySelector('[data-arp="oct"]'), cost = ctl.querySelector(".cost");
+  if (pat.value !== (a ? a.pat : "")) pat.value = a ? a.pat : "";
+  const rk = song.spq + "|" + (a ? a.rate : "");
+  if (rate.dataset.k !== rk) { rate.dataset.k = rk; rate.innerHTML = arpRates(song.spq).map(([r, t]) => `<option value="${r}">${t}</option>`).join(""); }
+  const msSel = ctl.querySelector('[data-arp="ms"]'), chip = chipArp(a);
+  rate.hidden = !a || chip; oct.hidden = !a || chip; msSel.hidden = !chip;
+  if (a && !chip) { rate.value = String(arpRate(a, song.spq)); oct.value = String(a.oct); }
+  if (chip) { if (!msSel.querySelector(`option[value="${a.ms}"]`)) msSel.insertAdjacentHTML("beforeend", `<option value="${a.ms}">${a.ms} ms</option>`); msSel.value = String(a.ms); }
+  const co = pat.querySelector('option[value="chip"]'); co.disabled = !v.chords; co.title = v.chords ? "" : "chip cycles a chord: let the voice hold chords first";
+  let note = "";
+  if (a && open) {
+    const f = chip ? 0 : bakeArp(v, song.spq).folded;
+    try { const d = textLength(song) - textLength({ ...song, parts: song.parts.map((w, j) => { if (j !== k) return w; const { arp, ...rest } = w; return rest; }) }); if (d > 0) note = ` +${d} characters`; } catch {}
+    if (f) note += `${note ? " ·" : ""} ${f} note${f === 1 ? "" : "s"} folded down an octave to fit one voice`;
+  }
+  cost.textContent = note;
+  cost.title = !a ? "" : chip ? "stored as the chords plus a fast arp block (type 10): a player without it plays the chords held" : "the arp is stored as one voice: every player plays the run, and the held notes stay here to edit";
+}
 function partChips(part) {
   const out = [], L = part.level ?? FULL_LEVEL;
   if (L < FULL_LEVEL) out.push({ text: `−${2 * (FULL_LEVEL - L)} dB`, title: "level, saved in the sequence" });
-  if (part.glide) out.push({ text: "glide", title: "notes that run into each other slide, saved in the sequence" });
+  if (part.glide && !chipArp(part.arp)) out.push({ text: "glide", title: "notes that run into each other slide, saved in the sequence" });
+  if (part.arp) out.push({ text: `arp ${arpLabel(part.arp, song.spq)}`, title: "what's held plays one note at a time, stored as one voice" });
   return out;
 }
 function songChips() {
@@ -4533,6 +4686,33 @@ $("mix").addEventListener("change", (e) => {
   if (inst) { const k = +inst.dataset.inst, v = +inst.value; change(() => { song.parts[k].voice = v; }); preview(song.parts[k].notes[0]?.p ?? 60, v); return; }
   const gl = e.target.closest("input[data-glide]");
   if (gl) { const k = +gl.dataset.key, on = gl.checked; change(() => { if (on) song.parts[k].glide = true; else delete song.parts[k].glide; }); return; }
+  const ar = e.target.closest("select[data-arp]");
+  if (ar) {
+    const k = +ar.dataset.key, ctl = ar.closest(".arpctl"), v = song.parts[k];
+    const pat = ctl.querySelector('[data-arp="pat"]').value;
+    if (!pat) { // off: the held notes are stored as they are again, which a chord lane may not have room for
+      const { arp, ...rest } = v;
+      if (voiceCount({ ...song, parts: song.parts.map((w, j) => j === k ? rest : w) }) > MAXVOICES) { say(TOO_MANY_VOICES); render(); return; }
+      feedLabel(`v${k + 1} arp off`); change(() => { delete song.parts[k].arp; }); return;
+    }
+    if (pat === "chip") { // the format's fast arp: the lane stays chords
+      if (!v.chords) { say("chip cycles through a chord: let the voice hold chords first (chords… in its settings)."); render(); return; }
+      if (!chipArp(v.arp) && voiceCount({ ...song, parts: song.parts.map((w, j) => j === k ? { ...w, arp: { pat: "chip", ms: FAST_MS } } : w) }) > MAXVOICES) { say(TOO_MANY_VOICES); render(); return; }
+      const a = { pat, ms: chipArp(v.arp) ? +ctl.querySelector('[data-arp="ms"]').value : FAST_MS };
+      feedLabel(`v${k + 1} arp ${arpLabel(a, song.spq)}`);
+      const was = v.arp; change(() => { song.parts[k].arp = a; });
+      if (!chipArp(was)) say(`voice ${k + 1} cycles through its chords very fast, like a tracker's arpeggio: a step every ${a.ms} ms. it's stored as the chords plus a 4-byte block (type 10), so a player that doesn't know it plays the chords held.`);
+      return;
+    }
+    const was = chipArp(v.arp) ? null : v.arp, rates = arpRates(song.spq).map(([r]) => r);
+    const rate = was && ar.dataset.arp !== "pat" ? +ctl.querySelector('[data-arp="rate"]').value
+      : was ? was.rate : rates.reduce((b, r) => Math.abs(Math.log(r / 16)) < Math.abs(Math.log(b / 16)) ? r : b, rates[0]);
+    const a = { pat, rate, oct: was ? +ctl.querySelector('[data-arp="oct"]').value : 1 };
+    feedLabel(`v${k + 1} arp ${arpLabel(a, song.spq)}`);
+    change(() => { song.parts[k].arp = a; });
+    if (!was) say(`voice ${k + 1} arpeggiates: what's held plays one note at a time. it's stored as one voice, so every player plays the run exactly; the ${v.chords ? "chords" : "notes"} stay here to edit, but anyone who opens the link gets the run.`);
+    return;
+  }
   const lv = e.target.closest("select[data-lv]"); if (!lv) return;
   const key = lv.dataset.key === "d" ? "d" : +lv.dataset.key, L = +lv.value;
   change(() => { const part = key === "d" ? song.drums : song.parts[key]; if (L >= FULL_LEVEL) delete part.level; else part.level = L; });
@@ -4593,9 +4773,9 @@ function schedulePass(start, from = 0) {
   // synthesized live, a dense song can ask more of a phone's audio thread than it has, and it hiccups.
   // the metronome and the mixer lights stay live: they're cheap, and the lights only need a timer
   const events = [], notes = [], nv = dec.parts.length;
-  dec.parts.forEach((v, k) => { const froms = glideFroms(v); v.notes.forEach((n, i) => { if (n.s >= a && n.s < b) {
+  playParts(dec).forEach((v, k) => { const froms = glideFroms(v); v.notes.forEach((n, i) => { if (n.s >= a && n.s < b) { // (a fast arp group: its first voice, see playParts)
     const t = at(n.s), d = swingOf(dec) ? at(Math.min(n.s + n.l, b)) - t : Math.min(n.l, b - n.s) * stepSec, R = INSTRUMENTS[v.voice] || INSTRUMENTS[81];
-    notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0), play: (cx, out, tt) => voiceNote(cx, out, v.voice, n.p, tt, d, 1, voicePhase(k), n.s > a ? froms[i] : null) });
+    notes.push({ t, ch: k, end: t + d + (R.r ?? 0.1) * 4 + 0.1 + (R.echo ? R.echo[0] * 6 : 0), play: (cx, out, tt) => voiceNote(cx, out, v.voice, n.p, tt, d, 1, voicePhase(k), n.s > a ? froms[i] : null, n.arp) });
     if (lights) events.push([t, () => cueLight(run, t, own[k], d)]);
   } }); });
   const bar = barSteps(dec), beat = beatSteps(dec);
@@ -5100,7 +5280,7 @@ $("ungroup").addEventListener("click", () => {
   const lines = spreadChords(v.notes);
   stop(); feedLabel(`v${k + 1} ungrouped`);
   change(() => {
-    const { chords, end, ...plain } = v;
+    const { chords, end, arp, ...plain } = v;
     const parts = (lines.length ? lines : [[]]).map((L, i) => fitBase({ ...plain, notes: L, ...(i === 0 && end ? { end } : {}) }));
     song.parts.splice(k, 1, ...parts);
   });
@@ -5116,7 +5296,7 @@ $("splitLine").addEventListener("change", () => {
   stop();
   change(() => {
     v.notes = v.notes.filter((n) => !take.has(`${n.s}:${n.p}`));
-    const { chords, end, ...plain } = v;
+    const { chords, end, arp, ...plain } = v;
     song.parts.splice(k + 1, 0, fitBase({ ...plain, notes: L.map((n) => ({ ...n })) }));
   });
   mix.mute.clear(); mix.solo.clear();
@@ -5204,6 +5384,7 @@ $("decode").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- MIDI export
 // the same file meshseq.py writes: voice 1 on channel 1, voice 2 on channel 2, drums on channel 10, velocity 127
+const MIDI_BEND_RANGE = 24; // a fast arp's pitch bend range in exported MIDI, in semitones
 const MIDI_GLIDE_TIME = 8; // portamento time (controller 5) for a voice that glides; synths read it differently, this is short on most
 function songToMidi(x) {
   // with a pickup, everything starts that much into the first bar, so the bars line up in other software
@@ -5212,7 +5393,21 @@ function songToMidi(x) {
   const chan = (k) => own[k] < 9 ? own[k] : own[k] + 1; // channel 10 is the drums
   const tk = (st) => off + Math.round(swungStep(x, st) * tick); // a step's tick, swung (type 8)
   // a voice that glides (type 9) keeps its notes overlapping where one runs into the next: synths glide on legato
-  x.parts.forEach((v, k) => { const ch = chan(k), o = v.glide ? 2 : 0; for (const n of v.notes) { ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [tk(n.s + n.l), o, [0x80 | ch, n.p, 0]]); } });
+  // a fast arp (type 10): one held note whose pitch bend jumps to each step's offset (the bend range set to ±24
+  // semitones on its channel), so a General MIDI synth steps the pitch without a new attack, as the reference synth
+  // does. a chord wider than 24 semitones is written as a note per step instead (each step at least a tick)
+  const arpTicks = (ms) => Math.max(1, Math.round(ms / 1000 * x.bpm / 60 * x.spq * tick)), bendChans = new Set();
+  const bend = (ch, semis) => { const b = Math.max(0, Math.min(16383, 8192 + Math.round(semis / MIDI_BEND_RANGE * 8192))); return [0xE0 | ch, b & 0x7F, b >> 7]; };
+  playParts(x).forEach((v, k) => { const ch = chan(k), o = v.glide ? 2 : 0; for (const n of v.notes) {
+    if (!n.arp) { ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [tk(n.s + n.l), o, [0x80 | ch, n.p, 0]]); continue; }
+    const t1 = tk(n.s + n.l), dt = arpTicks(n.arp.ms), offs = n.arp.offs;
+    if (Math.max(...offs) <= MIDI_BEND_RANGE) {
+      bendChans.add(ch); ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [t1, 0, [0x80 | ch, n.p, 0]]);
+      for (let t = tk(n.s), i = 0; t < t1; t += dt, i++) if (!i || offs[i % offs.length] !== offs[(i - 1) % offs.length]) ev.push([t, 0.5, bend(ch, offs[i % offs.length])]);
+      continue;
+    }
+    for (let t = tk(n.s), i = 0; t < t1; t += dt, i++) { const p = n.p + offs[i % offs.length]; ev.push([t, 1, [0x90 | ch, p, 127]], [Math.min(t + dt, t1), 0, [0x80 | ch, p, 0]]); }
+  } });
   // soft hits: velocity 71 is about 10 dB down on a General MIDI synth (loudness follows velocity squared)
   for (const [st, k, soft] of drumEvents(x, songLength(x))) ev.push([tk(st), 1, [0x99, KIT_GM[k], soft ? 71 : 127]], [tk(st + 1), 0, [0x89, KIT_GM[k], 0]]);
   ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -5225,6 +5420,8 @@ function songToMidi(x) {
   const cc7 = (L) => Math.round(127 * Math.sqrt(levelGain(L)));
   x.parts.forEach((v, k) => { if (own[k] === k && v.level != null && v.level < FULL_LEVEL) trk.push(0, 0xB0 | chan(k), 7, cc7(v.level)); });
   if (x.drums.level != null && x.drums.level < FULL_LEVEL) trk.push(0, 0xB9, 7, cc7(x.drums.level));
+  // a fast arp's channel: pitch bend range ±24 semitones (RPN 0, then the null RPN so later data entry goes nowhere)
+  for (const ch of bendChans) trk.push(0, 0xB0 | ch, 101, 0, 0, 0xB0 | ch, 100, 0, 0, 0xB0 | ch, 6, MIDI_BEND_RANGE, 0, 0xB0 | ch, 38, 0, 0, 0xB0 | ch, 101, 127, 0, 0xB0 | ch, 100, 127);
   // glide as portamento: on (controller 65), with a short time (controller 5)
   x.parts.forEach((v, k) => { if (own[k] === k && x.parts.some((w, j) => own[j] === k && w.glide)) trk.push(0, 0xB0 | chan(k), 65, 127, 0, 0xB0 | chan(k), 5, MIDI_GLIDE_TIME); });
   let last = 0;
@@ -5290,14 +5487,14 @@ async function renderAudio(x) {
   out.gain.setValueAtTime(MASTER, fadeAt); // even in decibels (40 dB down by the end), then a short last step to silence
   out.gain.exponentialRampToValueAtTime(MASTER * 0.01, end - 0.12); out.gain.linearRampToValueAtTime(0, end);
   const mixed = mixOf(x), sw = (st) => swungStep(x, st) * stepSec;
-  const notes = x.parts.flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i]]); });
+  const notes = playParts(x).flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i], n.arp]); });
   const hits = drumEvents(x, songLength(x)).map(([st, k, soft]) => [sw(st), k, soft]);
   const vbus = oc.createGain(); vbus.gain.value = mixed.bus; vbus.connect(out);
   const vgs = x.parts.map((v, k) => { const g = oc.createGain(); g.gain.value = levelGain(v.level) * mixed.share[k]; g.connect(vbus); return g; });
   const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(out);
   const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
   for (let at = 0; at < end; at += pass) { // as many passes as the fade needs: a short song keeps looping under it
-    for (const [t, d, k, p, fr] of notes) if (at + t < end) voiceNote(oc, vgs[k], x.parts[k].voice, p, at + t, d, 1, voicePhase(k), fr);
+    for (const [t, d, k, p, fr, ar] of notes) if (at + t < end) voiceNote(oc, vgs[k], x.parts[k].voice, p, at + t, d, 1, voicePhase(k), fr, ar);
     for (const [t, k, soft] of hits) if (at + t < end) drumHit(oc, soft ? softBus : dbus, k, at + t);
   }
   return (await oc.startRendering()).getChannelData(0);
