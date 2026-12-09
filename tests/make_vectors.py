@@ -66,23 +66,24 @@ def expected(song, payload):
 
 
 def vec(name, note, text=None, hexs=None, error=None):
-    payload = M.b91decode(M.clean_text(text)[4:]) if text else bytes.fromhex(hexs)
     v = {"name": name, "note": note}
     if text: v["text"] = text
     else: v["hex"] = hexs
     if error:
         try:
-            M.decode_song(payload)
+            M.decode_song(M.text_bytes(text) if text else bytes.fromhex(hexs))
         except ValueError:
             v["expect"] = {"error": error}
             return v
         raise SystemExit(f"{name}: expected an error, but it decoded")
+    payload = M.text_bytes(text) if text else bytes.fromhex(hexs)
     v["hex"] = payload.hex()
     v["expect"] = expected(M.decode_song(payload), payload)
     return v
 
 
 CORE = 'sq1:*t8"zcpZQh1X81[S.J_o,xURd)c@c#YqemzKyC;ClB;7?B'
+C78 = "sq1:MoRuVqxj00tc8jXj[CIAnBB8A"  # the 7/8 core case
 V = [
     vec("core: 4/4, two voices, drums", "voices 1 and 2 with short repeats, a 1-bar drum pattern", CORE),
     vec("core: 7/8", "the bar-length byte (14 steps on a 16th grid), a 1-bar drum pattern", "sq1:MoRuVqxj00tc8jXj[CIAnBB8A"),
@@ -311,12 +312,28 @@ V += [
     vec("reject: range above MIDI", "voice 1's lowest note is 100, so its top note would be above 127", hexs=bad(core[:3] + bytes([100]) + core[4:]), error="pitch range"),
     vec("reject: repeat before the start", "voice 1 begins with a repeat, which has nothing to copy", hexs="4450013c5102f001", error="repeat before start"),
     vec("reject: bar length 0", "the bar-length flag is set but the byte is 0", hexs="44500900", error="bar length 0"),
+    vec("reject: bytes after the end", "the 7/8 case (no extensions) with one byte more: a core-only sequence ends after its drums",
+        hexs=(M.text_bytes(C78) + bytes([0x41])).hex(), error="trailing bytes"),
+    vec("reject: a text with a character too many", "the 7/8 case's text with a full stop after it: the bytes it decodes to don't encode back to "
+        "the same text (not canonical), so it isn't the 7/8 case. In a chat message, the token rule tries it again without the full stop",
+        text=C78 + ".", error="not canonical"),
+    vec("reject: a block twice", "the 7/8 case with extension bit set and two swing blocks: each known type appears at most once",
+        hexs=(bytes([0x44, M.text_bytes(C78)[1], M.text_bytes(C78)[2] | 16]) + M.text_bytes(C78)[3:] + bytes([8, 1, 50, 8, 1, 50])).hex(), error="repeated block"),
+    vec("reject: 8 extra drum patterns", "a drum arrangement whose K is 8: at most 7 extra patterns", 
+        hexs=(bytes([0x44, M.text_bytes(C78)[1], M.text_bytes(C78)[2] | 16]) + M.text_bytes(C78)[3:] + bytes([1, 1, 8])).hex(), error="K over 7"),
+    vec("reject: nothing to play", "a header with no parts: a sequence of length 0", hexs="445000", error="empty"),
+    vec("reject: over 10 minutes", "one whole note at 40 bpm on a 16th grid (6 s), repeated 100 times more by one long repeat: 101 notes, 606 s",
+        hexs="4400013c00040ff1c400", error="over 10 minutes"),
 ]
+V.append(vec("accept: exactly 10 minutes", "the previous case one note shorter: 100 whole notes at 40 bpm, 600 s, the longest a sequence may be",
+             hexs="4400013c00040ff1c200"))
+fb2 = bytearray(fb[:-4] + bytes([10, 2, 1, 5]))
+V.append(vec("extension 10: a speed under 10 ms", "the fast arp case with a speed byte of 5: anything under 10 ms plays as 10", hexs=bytes(fb2).hex()))
 
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
                 "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
-                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null), and fast_arp (extension 10: per group, its first voice, ms per step, and held: each stretch the player cycles, as [start step, length, pitches low to high]). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. Made by tests/make_vectors.py; checked by "
+                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null), and fast_arp (extension 10: per group, its first voice, ms per step, and held: each stretch the player cycles, as [start step, length, pitches low to high]). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. A text is read canonically (see SPEC.md, Text form): its bytes must encode back to the same text. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)

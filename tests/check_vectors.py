@@ -10,7 +10,7 @@ data = json.load(open(os.path.join(HERE, "..", "test-vectors.json"), encoding="u
 failed = 0
 for v in data["vectors"]:
     try:
-        payload = M.b91decode(M.clean_text(v["text"])[4:]) if "text" in v else bytes.fromhex(v["hex"])
+        payload = M.text_bytes(v["text"]) if "text" in v else bytes.fromhex(v["hex"])
         got = expected(M.decode_song(payload), payload)
         ok = "error" not in v["expect"] and got == v["expect"]
     except ValueError as e:

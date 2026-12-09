@@ -3,10 +3,10 @@
 
 EXPERIMENTAL, like the sq1 codec. A test tool, not part of the format.
 
-A channel datagram carries the sq1 bytes as they are (no basE91), inside the envelope MCO Advanced uses for its
-channel formats, adopted as is (docs/CHANNEL_APP_DATA.md in HDDen/meshcore-open): the sender's name, a format byte
-(0x44: sq1, revision 4), then the song. The data type is 0x0180, registered to meshseq; listen also accepts 0xFFFF,
-MeshCore's development value, which meshseq used before 0.9.1. See "Datagram form" in SPEC.md.
+A channel datagram carries the sq1 bytes as they are (no basE91). It starts with the envelope MCO Advanced uses for
+its channel formats (docs/CHANNEL_APP_DATA.md in HDDen/meshcore-open): the sender's name, then a format byte (0x44:
+sq1, revision 4); then the send time (4 bytes, which also keeps two sends of one song from looking like one packet to
+the mesh), then the song. The data type is 0x0180, registered to meshseq. See "Datagram form" in SPEC.md.
 
 NEEDS
   - Python 3.8+ and the MeshCore library, 2.3.15 or later:   pip install meshcore
@@ -37,6 +37,7 @@ A TEST OVER THE AIR
   3. Check what a client without sq1 support shows when a datagram arrives: it should be nothing.
 """
 
+import time
 import argparse
 import asyncio
 import base64
@@ -48,7 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshseq  # noqa: E402  (the codec: decoding, describing, the text form)
 
 DATA_TYPE = meshseq.DATAGRAM_TYPE  # 0x0180, registered to meshseq
-ACCEPT = {meshseq.DATAGRAM_TYPE, meshseq.DATAGRAM_TYPE_DEV}  # and 0xFFFF from before 0.9.1 (and --data-type, if given)
+ACCEPT = {meshseq.DATAGRAM_TYPE}  # (and --data-type, if given)
 SITE = "https://meshseq.mxdash.net/#sq1."
 
 
@@ -124,7 +125,7 @@ async def cmd_send(args):
         if name is None:
             info = getattr(mc, "self_info", None) or {}
             name = info.get("name", "") if isinstance(info, dict) else ""
-        budget = meshseq.datagram_budget(len(name.encode("utf-8")))
+        budget = meshseq.datagram_budget(len(meshseq.clean_name(name).encode("utf-8")))
         if len(payload) > budget and not args.force:
             raise SystemExit(f"{len(payload)} bytes: with the name \"{name}\" a datagram holds {budget} "
                              f"(--force tries anyway)")
@@ -162,27 +163,30 @@ async def cmd_listen(args):
         except ValueError as e:
             print(f"!! {e}: {p}")
             return
-        env = meshseq.unwrap_datagram(raw)
+        try:
+            env = meshseq.unwrap_datagram(raw)
+        except ValueError as e:
+            print(f"!! a damaged sq1 datagram on channel {chan}: {e}: {raw.hex()}")
+            return
         if env is None:
             if args.all:
                 print(f"-- a datagram of type 0x{dtype:04X} on channel {chan} that isn't an sq1 envelope: {raw.hex()}")
             return
-        name, payload = env
+        name, when, payload = env
         snr = p.get("snr", p.get("SNR"))
-        report(payload, f"datagram from \"{name or 'Unknown'}\" on channel {chan}" + (f", SNR {snr} dB" if snr is not None else ""))
+        sent = time.strftime(", sent %Y-%m-%d %H:%M:%S UTC", time.gmtime(when)) if when else ""
+        report(payload, f"datagram from \"{name or 'Unknown'}\" on channel {chan}{sent}" + (f", SNR {snr} dB" if snr is not None else ""))
 
     async def on_text(event):
         p = event.payload if isinstance(event.payload, dict) else {}
         text = p.get("text", "")
-        i = text.find(meshseq.PREFIX)
-        if i < 0:
+        if meshseq.PREFIX not in text:
             return
-        try:
-            payload = meshseq.b91decode(meshseq.clean_text(text[i + len(meshseq.PREFIX):]).split()[0])
-        except (ValueError, IndexError) as e:
-            print(f"!! sq1: text on channel {p.get('channel_idx')} that doesn't decode: {e}")
-            return
-        report(payload, f"sq1: text on channel {p.get('channel_idx')}")
+        found = meshseq.find_sequences(text)  # each sq1: at the start or after whitespace, up to the next whitespace
+        if not found:
+            print(f"!! sq1: text on channel {p.get('channel_idx')} that doesn't decode: {text!r}")
+        for _, _, t, _ in found:
+            report(meshseq.text_bytes(t), f"sq1: text on channel {p.get('channel_idx')}")
 
     mc.subscribe(EventType.CHANNEL_DATA_RECV, on_data)
     mc.subscribe(EventType.CHANNEL_MSG_RECV, on_text)

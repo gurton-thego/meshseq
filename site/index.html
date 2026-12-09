@@ -78,6 +78,9 @@ img { max-width: 100%; }
 }
 
 body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+/* no double-tap-to-zoom anywhere (fast taps on pads, keys and buttons are playing, not zooming); pinch zoom still
+   works. older iOS honours it only on the element tapped, hence the controls too */
+html, body, button, a, input, select, label, canvas, [role="button"] { touch-action: manipulation; }
 .wrap {
   max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
   padding-block: 24px 64px;
@@ -489,12 +492,22 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .trk-more .lvrow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
 .trk-more > .label { margin: 0; font-size: 12px; }
 .trk-more .vt-slot { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
+/* in a row's settings the tools get a label column of their own (transpose and move), so the rows above keep theirs */
+.trk-more .voicetools { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; }
+.trk-more .voicetools > .label { margin: 0; font-size: 12px; }
+.voicetools .vt-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.voicetools .vt-wide { grid-column: 1 / -1; }
+.voicetools #vFirst { padding: 1px 5px; font-size: 12px; }
+.voicetools .vt-move { margin-right: 4px; font-size: 12px; } /* move's buttons run on from its label, using the whole width */
+.trk-more .voicetools #vUp, .trk-more .voicetools #vDown { min-width: 28px; }
+.trk-more .voicetools .vt-row { gap: 3px; }
 .trk-more .vt-slot:empty { display: none; }
 .trk-more select[data-lv] { justify-self: start; width: auto; min-width: 74px; min-height: 28px; font: 500 12.5px var(--f-mono); border-radius: 7px; }
 .trk-more select[data-lv].cut { border-color: var(--tie); color: var(--tie); }
 .trk-more .led.glide { justify-self: start; min-height: 28px; font-size: 12px; padding: 2px 9px 2px 8px; border-radius: 7px; }
 .trk-more .led.glide .cost { color: var(--muted); font-weight: 400; }
 .trk-more .led.glide:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.led:has(#songLoop:disabled) { opacity: 0.45; cursor: not-allowed; }
 .trk-more > .label.arp { align-self: start; padding-top: 5px; }
 .trk-more .arpctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .trk-more select[data-arp] { width: auto; min-height: 28px; font: 500 12.5px var(--f-mono); border-radius: 7px; padding-block: 0; padding-inline: 8px 2px; }
@@ -545,6 +558,10 @@ button.big .tglyph { width: 14px; height: 14px; }
 .ws-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 .tracks { border-right: 1.5px solid var(--line); display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
 .track { padding: 9px 10px 10px 12px; border-bottom: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+/* under voice 1: a buzzer-only player (one tone at a time) plays just this voice, so the melody belongs here */
+.track.buzz-end { position: relative; border-bottom: 1.5px dashed var(--muted); margin-bottom: 8px; }
+.track.buzz-end::after { content: "▲ buzzers play only this voice"; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+  font: 500 10.5px/14px var(--f-mono); color: var(--muted); background: var(--panel); padding: 0 6px; white-space: nowrap; pointer-events: none; }
 .track.sel { background: color-mix(in srgb, var(--vc, var(--note)) 12%, var(--panel)); box-shadow: inset 4px 0 0 var(--vc, var(--note)); cursor: default; }
 .drumtrack { cursor: default; border-bottom: 0; }
 .trk-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -567,7 +584,7 @@ button.big .tglyph { width: 14px; height: 14px; }
 .voicechips button.chords[aria-pressed="true"] .dot { box-shadow: 5px 0 0 var(--vi); }
 .kp .chordnote { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 6px 2px; color: var(--muted); }
 .voicetools button, .trk-tools button { min-height: 26px; padding: 1px 8px; font-size: 12.5px; }
-.voicetools button[id^="t"] { min-width: 34px; padding: 1px 4px; font-family: var(--f-mono); font-size: 12px; }
+.voicetools button[id^="t"], .voicetools #vUp, .voicetools #vDown { min-width: 32px; padding: 1px 4px; font-family: var(--f-mono); font-size: 12px; }
 .voicetools .label { margin-right: 2px; }
 .trk-tools { display: flex; flex-direction: column; gap: 6px; }
 .trk-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
@@ -937,7 +954,8 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
         <option value="traveler">traveler</option>
         <option value="special effect">special effect</option>
         <option value="ringtone">ringtone</option>
-        <option value="rave cave">rave cave</option>
+        <option value="party line">party line</option>
+        <option value="tiptoe">tiptoe</option>
       </select>
       <label data-icon="import" class="btn file-btn icon-only">import .mid<input id="midiFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"></label>
       <button data-icon="trash" id="clearAll" class="accent icon-only" type="button">clear all</button>
@@ -1089,14 +1107,24 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
     <div id="parking" hidden>
       <div class="voicetools" id="voiceTools">
         <span class="label inline" id="baseLabel">transpose</span>
-        <button id="tDown12" type="button" aria-label="transpose down an octave">−12</button>
-        <button id="tDown1" type="button" aria-label="transpose down a semitone">−1</button>
-        <button id="tUp1" type="button" aria-label="transpose up a semitone">+1</button>
-        <button id="tUp12" type="button" aria-label="transpose up an octave">+12</button>
-        <button data-icon="erase" id="clear" type="button">clear</button>
-        <select id="groupVoice" aria-label="chords: let this voice hold chords, or group it with another voice"></select>
-        <button id="ungroup" type="button" title="split the chords back into separate voices, one per line">ungroup</button>
-        <select id="splitLine" aria-label="split one line of the chords off into a voice of its own"></select>
+        <span class="vt-row">
+          <button id="tDown12" type="button" aria-label="transpose down an octave">−12</button>
+          <button id="tDown1" type="button" aria-label="transpose down a semitone">−1</button>
+          <button id="tUp1" type="button" aria-label="transpose up a semitone">+1</button>
+          <button id="tUp12" type="button" aria-label="transpose up an octave">+12</button>
+        </span>
+        <span class="vt-row vt-wide">
+          <span class="label inline vt-move">move</span>
+          <button id="vUp" type="button" aria-label="move this voice up a number">▲</button>
+          <button id="vDown" type="button" aria-label="move this voice down a number">▼</button>
+          <button id="vFirst" type="button" title="make this voice 1: the voice a buzzer-only player plays">to voice 1</button>
+        </span>
+        <span class="vt-row vt-wide">
+          <button data-icon="erase" id="clear" type="button">clear</button>
+          <select id="groupVoice" aria-label="chords: let this voice hold chords, or group it with another voice"></select>
+          <button id="ungroup" type="button" title="split the chords back into separate voices, one per line">ungroup</button>
+          <select id="splitLine" aria-label="split one line of the chords off into a voice of its own"></select>
+        </span>
       </div>
     </div>
   </section>
@@ -1113,7 +1141,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
     <p class="msg" id="loadMsg">paste this into a meshcore channel, direct message or room. to listen to someone else's sequence, paste their sq1: text here and press decode.</p>
     <details class="inner" id="devBox">
       <summary id="altTitle">for developers: the datagram</summary>
-      <p class="msg muted">apps that play sq1 send these bytes raw on channels, inside the mco advanced envelope with the sender's name (see the spec). <span id="hexInfo"></span></p>
+      <p class="msg muted">apps that play sq1 send these bytes raw on channels, after the sender's name, a format byte and the send time (see the spec). <span id="hexInfo"></span></p>
       <div class="row" style="justify-content: space-between; margin: 6px 0"><label class="sendername" title="the name a song is sent under. the envelope carries it, so a longer name leaves fewer bytes for the song. try any name to see the effect"><span>sender name</span><input id="senderName" type="text" maxlength="32" spellcheck="false" autocomplete="off" placeholder="12 characters assumed"></label><button id="copyAlt" type="button">copy hex</button></div>
       <textarea id="altOut" rows="3" readonly aria-labelledby="altTitle"></textarea>
     </details>
@@ -1249,7 +1277,7 @@ let CW = narrow() ? 20 : 22, CH = narrow() ? 14 : 15;
 //   Type 4, soft drum hits: groups of [pattern index] [sound mask] [a step bitmap per sound]; a set bit makes that
 //   hit soft (10 dB below full). Hits that aren't marked play at full, as they would for a player without it.
 const REV = 4, SPAN = 29, REP = 30, TIE = 31, SHORT_DIST = 64, SHORT_REP = 17, MAXDIST = 512, MAXREP = 513, MAXBYTES = 16383;
-const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5, EXT_GROUPS = 6, EXT_MESSAGE = 7, MESSAGE_MAX = 40, EXT_SWING = 8, EXT_GLIDE = 9, EXT_FAST = 10, FAST_MS = 20, GLIDE_SEC = 0.072, GLIDE_PER = 0.008, GLIDE_MAX = 0.16;
+const EXT_ARRANGE = 1, MAXPATS = 8, EXT_VOICES = 2, MAXVOICES = 10, MAXEVENTS = 65535, EXT_LEVELS = 3, EXT_SOFT = 4, EXT_PICKUP = 5, EXT_GROUPS = 6, EXT_MESSAGE = 7, MESSAGE_MAX = 40, EXT_SWING = 8, EXT_GLIDE = 9, EXT_FAST = 10, FAST_MS = 20, FAST_MIN = 10, EXT_LAST = 10, MAX_SECONDS = 600, MIN_LOOP_SECONDS = 1, GLIDE_SEC = 0.072, GLIDE_PER = 0.008, GLIDE_MAX = 0.16;
 // part levels 0-15: 15 is full, each step below is 2 dB quieter. Soft drum hits play 10 dB below full.
 const FULL_LEVEL = 15, SOFT_GAIN = Math.pow(10, -10 / 20);
 const levelGain = (L) => L == null || L >= FULL_LEVEL ? 1 : Math.pow(10, -(FULL_LEVEL - Math.max(0, L)) * 2 / 20);
@@ -1452,6 +1480,8 @@ function softBytes(index, hits, soft, P) {
   return mask ? [index, ...patternBytes(marked, mask, P)] : [];
 }
 function encodeSong(song) {
+  if (!(Number.isInteger(song.spq) && song.spq >= 1 && song.spq <= 15)) throw new Error("the grid must be 1 to 15 steps per quarter note.");
+  for (const v of song.parts) if (v.notes.length && !(Number.isInteger(v.base) && v.base >= 0 && v.base <= 128 - SPAN)) throw new Error("a voice's lowest note must be 0 to 99.");
   const voices = song.parts.map((v) => { const ev = voiceEvents(v); return { v, ev, ...packVoice(ev) }; });
   const bar = clamp(Math.round(barSteps(song)), 1, 255), plan = drumPlan(song);
   const arr = plan && plainOrder(plan, Math.max(...song.parts.map(voiceLength)));
@@ -1481,7 +1511,7 @@ function encodeSong(song) {
       groupData.push(m & 0xFF, m >> 8);
       // fast arp (type 10): the group's lowest voice and the step time in ms
       const f = ks.map((k) => song.parts[k]).find((v) => v && v.fast);
-      if (f) { fastData.push(Math.log2(m & -m), Math.max(1, Math.min(255, Math.round(+f.fast || FAST_MS)))); for (let k = 0; k < MAXVOICES; k++) if (m & (1 << k)) fastVoices.add(k); }
+      if (f) { fastData.push(Math.log2(m & -m), Math.max(FAST_MIN, Math.min(255, Math.round(+f.fast || FAST_MS)))); for (let k = 0; k < MAXVOICES; k++) if (m & (1 << k)) fastVoices.add(k); }
     }
   }
   const msgData = song.message ? [...utf8Encode(cleanMessage(song.message))] : []; // a message (type 7)
@@ -1548,7 +1578,7 @@ function swungStep(song, st, lead = leadOf(song)) {
 // spaces, other control characters and the direction overrides that could make it display misleadingly are dropped,
 // runs of spaces become one, and it's trimmed and cut to MESSAGE_MAX characters (code points)
 function cleanMessage(t) {
-  const s = String(t || "").replace(/[\t\n\r\v\f\u2028\u2029]/g, " ").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+  const s = String(t || "").replace(/[\t\n\r\v\f\u2028\u2029]/g, " ").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
     .replace(/ {2,}/g, " ").trim();
   return [...s].slice(0, MESSAGE_MAX).join("").trim();
 }
@@ -1637,7 +1667,10 @@ function mixOf(song) {
   });
   return { bus: parts > 2 ? Math.sqrt(2 / parts) : 1, share };
 }
-function decodeBytes(b) {
+// decoding is strict about what a sender could only have produced by damage or by mistake: bytes after a core-only
+// sequence, a known block twice, more than 7 extra patterns, nothing to play, or more than MAX_SECONDS of it. `own`
+// (an editor reading back its own work in progress) skips the last two
+function decodeBytes(b, own = false) {
   b = Uint8Array.from(b);
   if (b.length < 3) throw new Error("that's too short to be a sequence.");
   const rev = b[0] >> 4, spq = b[0] & 0x0F;
@@ -1703,18 +1736,22 @@ function decodeBytes(b) {
     }
   };
   if (b[2] & 4) readPattern(song.drums.hits);
+  if (!(b[2] & 16) && i < b.length) throw new Error("this sequence has extra bytes after its end, so it may have been changed or damaged.");
   if (b[2] & 16) {
+    const seen = new Set(); // each known block type once
     const pendLevels = {}, pendSoft = {}, pendGroups = []; let pendGlide = 0; const pendFast = []; // applied after every block is read: blocks may come in any order
     while (i < b.length) {
       need(2);
       const type = b[i++];
+      if (type >= 1 && type <= EXT_LAST) { if (seen.has(type)) throw new Error("this sequence has a part twice (a repeated block), so it may be damaged."); seen.add(type); }
       let n = b[i++];
       if (n & 0x80) { need(1); if (b[i] & 0x80) throw new Error(DAMAGED_COUNT); n = (n & 0x7F) | (b[i++] << 7); }
       need(n);
       const end = i + n;
       const bounded = (fn) => { const keep = b; b = b.subarray(0, end); try { fn(); } finally { b = keep; } };
       if (type === EXT_ARRANGE && n) {
-        const K = Math.min(b[i++], MAXPATS - 1), extra = [];
+        const K = b[i++], extra = [];
+        if (K > MAXPATS - 1) throw new Error("this sequence names more than 8 drum patterns, so it may be damaged.");
         bounded(() => { for (let j = 0; j < K; j++) { const h = emptyHits(); readPattern(h); extra.push(h); } });
         const order = [];
         for (; i < end; i++) { const x = b[i] >> 5, run = (b[i] & 31) + 1; for (let r = 0; r < run; r++) order.push(x <= K ? x : 0); }
@@ -1763,7 +1800,7 @@ function decodeBytes(b) {
     if (groups.length) song.groups = groups;
     song.parts.forEach((v, k) => { if (pendGlide & (1 << k) && v.notes.length) v.glide = true; }); // glide (type 9)
     // fast arp (type 10): on the group that holds the voice it names (kept on the group's first voice); else ignored
-    for (const [k, ms] of pendFast) { const g = groups.find((ks) => ks.includes(k)); if (g && !song.parts[g[0]].fast) song.parts[g[0]].fast = ms || FAST_MS; }
+    for (const [k, ms] of pendFast) { const g = groups.find((ks) => ks.includes(k)); if (g && !song.parts[g[0]].fast) song.parts[g[0]].fast = Math.max(FAST_MIN, ms || FAST_MS); } // 1-9 ms play as 10
     for (const [j, h] of Object.entries(pendSoft)) {
       const pat = +j === 0 ? song.drums.hits : song.drums.extra[+j - 1];
       if (!pat) continue; // a pattern that doesn't exist
@@ -1772,8 +1809,17 @@ function decodeBytes(b) {
       else { while (song.drums.extraSoft.length < +j) song.drums.extraSoft.push(emptyHits()); song.drums.extraSoft[+j - 1] = soft; }
     }
   }
+  if (!own) {
+    const L = songLength(song);
+    if (!L) throw new Error("this sequence has no notes or drum hits to play.");
+    if (L * 60 / song.bpm / song.spq > MAX_SECONDS) throw new Error(`this sequence runs over ${MAX_SECONDS / 60} minutes, which players refuse, so it may be damaged.`);
+  }
   return song;
 }
+// a pass's length in seconds, and whether a player should loop it: the loop bit, on a pass of a second or more (a
+// shorter one plays once: looping it would be a buzz, not music)
+const passSeconds = (song) => songLength(song) * 60 / song.bpm / song.spq;
+const loops = (song) => !!song.loop && passSeconds(song) >= MIN_LOOP_SECONDS;
 
 
 const GM = ["acoustic grand piano","bright piano","electric grand","honky-tonk piano","electric piano 1","electric piano 2","harpsichord","clavinet","celesta","glockenspiel","music box","vibraphone","marimba","xylophone","tubular bells","dulcimer","drawbar organ","percussive organ","rock organ","church organ","reed organ","accordion","harmonica","tango accordion","nylon guitar","steel guitar","jazz guitar","clean guitar","muted guitar","overdriven guitar","distortion guitar","guitar harmonics","acoustic bass","finger bass","pick bass","fretless bass","slap bass 1","slap bass 2","synth bass 1","synth bass 2","violin","viola","cello","contrabass","tremolo strings","pizzicato strings","harp","timpani","strings 1","strings 2","synth strings 1","synth strings 2","choir aahs","voice oohs","synth voice","orchestra hit","trumpet","trombone","tuba","muted trumpet","french horn","brass section","synth brass 1","synth brass 2","soprano sax","alto sax","tenor sax","baritone sax","oboe","english horn","bassoon","clarinet","piccolo","flute","recorder","pan flute","blown bottle","shakuhachi","whistle","ocarina","square lead","sawtooth lead","calliope lead","chiff lead","charang lead","voice lead","fifths lead","bass + lead","new age pad","warm pad","polysynth pad","choir pad","bowed pad","metallic pad","halo pad","sweep pad","rain","soundtrack","crystal","atmosphere","brightness","goblins","echoes","sci-fi","sitar","banjo","shamisen","koto","kalimba","bagpipe","fiddle","shanai","tinkle bell","agogo","steel drums","woodblock","taiko drum","melodic tom","synth drum","reverse cymbal","guitar fret noise","breath noise","seashore","bird tweet","telephone ring","helicopter","applause","gunshot"];
@@ -1798,7 +1844,8 @@ const EXAMPLES = {
   "ringtone": () => decodeEd(parsePayload('sq1:#fKAyc7W0pXd1Em&+"uJPY"')),
   "special effect": () => decodeEd(parsePayload('sq1:||Y*o44"%AScOuRJ/h1B(MLXlHh7gA@DLflBVQAot)=uA?]nb|c*iH=j;>RA`,1tdL;LFHx4bXaLs"gY*T~(|ukZvXKI#_RJRtjgA')),
   "traveler": () => decodeEd(parsePayload("sq1:oUrDHa&!YA,BZ;?}jb1QVx)Mv(s)KIa&nuE(SwsIunCu9Ctt@e03iPF)/*R@EHD.UkqUB2;a2i:G[2B.g)D}l_M,B[&txdKOlBXL[dB8tH")),
-  "rave cave": () => decodeEd(parsePayload('sq1:;7i.|jzn[t^X;(/`s1{+}Lqnw~d=ZOVGBwLHBwAY>C2W.AoIAAAAC"oAIDjTAG98AGBwtB;ClZAADAAAAAWOdGBwLHBwAY>C2W.AoIAAAAA"#AAAWOuWgA')),
+  "party line": () => decodeEd(parsePayload('sq1:Mo0*tbEG2t^PFAFAiuG"^cJ^|ygq/pdl~DIACWyC+T5VEA^vAYbL3Lk0/>~ZrChZwUiuxnyqZRml;CH7c/`E^h~CXL_k~DIACWyC+T5VEA}QRtGA&FgAvD<C*B')),
+  "tiptoe": () => decodeEd(parsePayload('sq1:*tz*Pt4_[t95rOdF%y</1W:yc0GHbLz{AfIAC"xdAP.I}ehAC"xd)DjniLAAi"?BAACAIAgAdZZFpIj={Exn[t95=&SCeZgt_ElXqCXLb7oAXHEDjnwW0c5FwWG')),
 };
 const EXAMPLE = () => EXAMPLES["traveler"]();
 // the picker shows a demo only while the song is exactly that demo: any change unselects it
@@ -1867,7 +1914,9 @@ function parsePayload(text) {
   const m = /^sq(\w*):/.exec(s);
   if (m) {
     if (m[1] !== String(VERSION)) throw new Error(`this is an sq${m[1]}: message, and this editor reads ${PREFIX} messages.`);
-    return b91decode(s.slice(m[0].length));
+    const body = s.slice(m[0].length), bytes = b91decode(body);
+    if (b91encode(bytes) !== body) throw new Error("this text has a character too many or too few, so it may have been cut or changed.");
+    return bytes;
   }
   const hex = s.replace(/\s+/g, "");
   if (/^[0-9a-fA-F]+$/.test(hex) && hex.length % 2 === 0) return Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16));
@@ -1884,7 +1933,11 @@ function parseMidi(buf) {
   if (division & 0x8000) throw new Error("this file uses smpte timing, which the importer can't read yet.");
   let i = 8 + u32(4), j = 0;
   const notes = [], tempos = [], names = {}, timesigs = [], programs = {};
-  const vlq = () => { let v = 0, b; do { b = d[j++]; v = (v << 7) | (b & 0x7F); } while (b & 0x80); return v; };
+  const vlq = () => { // at most 4 bytes; running off the end means the file is cut off
+    let v = 0, b, k = 0;
+    do { if (j >= d.length || k++ === 4) throw new Error("this midi file is cut off or damaged."); b = d[j++]; v = (v << 7) | (b & 0x7F); } while (b & 0x80);
+    return v;
+  };
   for (let t = 0; t < ntrks; t++) {
     while (i + 8 <= d.length && String.fromCharCode(d[i], d[i + 1], d[i + 2], d[i + 3]) !== "MTrk") i += 8 + u32(i + 4);
     if (i + 8 > d.length) break;
@@ -1899,7 +1952,7 @@ function parseMidi(buf) {
       if (b === 0xFF) {
         const type = d[j + 1]; j += 2;
         const len = vlq(), p = j; j += len;
-        if (type === 0x51 && len === 3) tempos.push([tick, (d[p] << 16) | (d[p + 1] << 8) | d[p + 2]]);
+        if (type === 0x51 && len === 3 && ((d[p] << 16) | (d[p + 1] << 8) | d[p + 2])) tempos.push([tick, (d[p] << 16) | (d[p + 1] << 8) | d[p + 2]]); // (a tempo of 0 is damage: skipped)
         else if (type === 0x58 && len >= 2) timesigs.push([tick, d[p], d[p + 1]]);
         else if (type === 0x03) names[t] = String.fromCharCode(...d.slice(p, p + len)).trim();
         else if (type === 0x2F) break;
@@ -2106,7 +2159,9 @@ function joinChords(x) {
 // voices a song takes once its chord lanes are spread: a sequence holds 10
 const voiceCount = (x) => x.parts.reduce((t, v) => t + (v.chords && (!v.arp || chipArp(v.arp)) ? Math.max(1, spreadChords(v.notes).length) : 1), 0); // a baked arp is one voice
 const TOO_MANY_VOICES = "that would need more than the 10 voices a sequence can hold (in a chord lane, each note sounding at once takes one), so it wasn't made.";
-const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(bakeArps(x)))));
+// a pass under MIN_LOOP_SECONDS is never marked to loop: players wouldn't loop it anyway
+const noShortLoop = (x) => x.loop && passSeconds(withEnd(x)) < MIN_LOOP_SECONDS ? { ...x, loop: false } : x;
+const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(bakeArps(noShortLoop(x))))));
 const decodeEd = (b) => joinChords(musicalOf(decodeBytes(b)));
 // the start marker can't sit after a note: if one lands before it (pasted, typed in the keyboard view), the marker moves back
 function fitPickup(x) {
@@ -2650,6 +2705,8 @@ function duplicateSel() {
 }
 function syncControls() {
   $("tempo").value = state.bpm; $("songLoop").checked = !!song.loop;
+  { const short = passSeconds(withEnd(song)) < MIN_LOOP_SECONDS; $("songLoop").disabled = short;
+    $("songLoop").closest("label").title = short ? "under a second long: players don't loop anything that short (it would buzz), so it plays once" : "saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"; }
   if (document.activeElement !== $("songMsg") && $("songMsg").value !== (song.message || "")) $("songMsg").value = song.message || "";
   $("msgCost").textContent = song.message ? `· ${utf8Encode(song.message).length + 2} bytes` : ""; // costs show only when something adds bytes
   // swing (type 8): 8ths or 16ths. it does nothing on a triplet grid, or where the grid is coarser than what swings
@@ -2744,8 +2801,9 @@ function syncVoices() {
   for (const row of box.children) {
     const k = +row.dataset.key, on = k === song.active;
     row.classList.toggle("sel", on); row.style.setProperty("--vc", voiceColor(k));
+    row.classList.toggle("buzz-end", k === 0 && n > 1); // under voice 1: all a buzzer-only player (one tone at a time) plays
     const ch = !!song.parts[k].chords; row.classList.toggle("chords", ch);
-    row.querySelector(".ch").title = ch ? `voice ${k + 1} holds chords: one part, stored as as many voices as notes sound at once` : "";
+    row.querySelector(".ch").title = ch ? `voice ${k + 1} holds chords: one part, stored as as many voices as notes sound at once` : k === 0 ? "voice 1: a buzzer-only player (one tone at a time) plays just this voice, so the melody belongs here" : "";
     const inst = row.querySelector("select.inst"); if (+inst.value !== song.parts[k].voice) inst.value = song.parts[k].voice;
     // ⋯: the row being edited opens to its settings (level, then transpose, chords, clear, remove); the others fold,
     // showing what isn't at its default as chips
@@ -2795,7 +2853,7 @@ const DATAGRAM_MAX = 163;
 const NAME_GUESS = 12;
 function datagramRoom() {
   const n = new TextEncoder().encode(prefs.senderName || "").length || (prefs.senderName ? 0 : NAME_GUESS);
-  return DATAGRAM_MAX - (n < 128 ? 1 : 2) - n - 1;
+  return DATAGRAM_MAX - (n < 128 ? 1 : 2) - n - 1 - 4; // the envelope's name length, name and format byte, then the send time
 }
 // ---- the character feed (click the count to switch): the count as + / − against the limit, and a short log of what
 // each edit did to it. edits close together (a drag, a typed message) make one line; the label says what changed
@@ -2890,8 +2948,10 @@ function render() {
   $("pkCountUnit").textContent = fm ? `/${limit}` : dg ? "dg" : over ? "over" : "left";
   $("pkCount").title = $("count").title;
   // what the sender needs to know: where it can go. the text box always holds what to copy
-  $("fitLine").className = "fitline " + state3;
-  $("fitText").textContent = !over ? "fits a text message: sends from any meshcore app."
+  const runs = passSeconds(withEnd(song)), tooLong = runs > MAX_SECONDS;
+  $("fitLine").className = "fitline " + (tooLong || !runs ? "over" : state3);
+  $("fitText").textContent = !runs ? "nothing to send yet: add notes or drum hits." : tooLong ? `runs ${Math.floor(runs / 60)}:${String(Math.floor(runs % 60)).padStart(2, "0")}, over the ${MAX_SECONDS / 60}-minute limit: players refuse anything longer. shorten it or raise the tempo.`
+    : !over ? "fits a text message: sends from any meshcore app."
     : dg ? `${used - limit} characters too long for a text message: apps that play sq1 can still send it (as a datagram, ${total} of ${room} bytes); other apps can't.`
     : `too long for any message: ${used - limit} characters over a text message, and ${total - room} bytes over a datagram.`;
 
@@ -4467,7 +4527,7 @@ let headTimer = 0, editorJob = null;
 function queueHead() {
   clearTimeout(headTimer);
   headTimer = setTimeout(() => {
-    let x; try { x = decodeBytes(encodeEd(song).bytes); } catch { return; }
+    let x; try { x = decodeBytes(encodeEd(song).bytes, true); } catch { return; }
     if (!songLength(x)) return;
     const j = headJob(x);
     if (editorJob && editorJob !== j && !(playing && playing.headKey === editorJob.key)) { editorJob.stop = true; headJobs.delete(editorJob.key); }
@@ -4745,7 +4805,7 @@ function schedulePass(start, from = 0) {
   // (the editor's own song plays on its musical timeline, so bars, the metronome and the playhead line up; it starts at the marker)
   // (a chord lane plays as the voices it's stored as; own[k] is the editor's part each voice belongs to, for mute,
   // solo, levels and the lights)
-  const dec = playing.src || musicalOf(decodeBytes(encodeEd(song).bytes)), lead = playing.src ? 0 : leadOf(dec);
+  const dec = playing.src || musicalOf(decodeBytes(encodeEd(song).bytes, true)), lead = playing.src ? 0 : leadOf(dec);
   const own = dec.parts.map((_, k) => k); for (const ks of dec.groups || []) for (const k of ks) own[k] = ks[0];
   const run = playing, lights = !playing.src; // the mixer shows the editor's channels, not the preview box's
   if (!songLength(dec)) return null;
@@ -4853,7 +4913,7 @@ function renderAhead(pass) {
 function schedule() {
   if (!playing) return;
   // the editor repeats with its own loop box (the bar range); "loop for recipient" only affects whoever receives it
-  const now = audio.currentTime, loop = playing.src ? $("listenLoop").checked : $("loop").checked;
+  const now = audio.currentTime, loop = playing.src ? $("listenLoop").checked && passSeconds(playing.src) >= MIN_LOOP_SECONDS : $("loop").checked;
   // forget passes that have finished, but keep the one that's playing
   // (wait before disconnecting a finished pass, so the release tails of its last notes ring out)
   while (playing.passes.length > 1 && playing.passes[0].end <= now) { const g = playing.passes.shift().gain; setTimeout(() => g.disconnect(), 3000); }
@@ -4878,7 +4938,7 @@ function setTransport(btn, word) {
 function play() {
   stop();
   let dec;
-  try { dec = decodeBytes(encodeEd(song).bytes); }
+  try { dec = decodeBytes(encodeEd(song).bytes, true); }
   catch (err) { $("status").textContent = `can't play this sequence: ${err.message}`; return; }
   if (!songLength(dec)) { $("status").textContent = "add some notes or drum hits first."; return; }
   const c = ctx(); // inside the click, so iOS lets audio start
@@ -4996,7 +5056,7 @@ $("listenPlay").addEventListener("click", () => {
   let x;
   try { x = listenSong(); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
   if (!songLength(x)) { msg.className = "msg err"; msg.textContent = "that sequence is empty."; return; }
-  if (x.loop) $("listenLoop").checked = true; // the sequence asks to repeat
+  if (loops(x)) $("listenLoop").checked = true; // the sequence asks to repeat (and is long enough to)
   stop();
   const c = ctx();
   const j = headJob(x);
@@ -5032,7 +5092,7 @@ $("listenClear").addEventListener("click", () => {
 });
 $("listenIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("listenPlay").click(); } });
 // a sequence that asks to repeat ticks the preview's loop box as soon as it's pasted (it can still be unticked)
-$("listenIn").addEventListener("input", () => { try { const x = listenSong(); $("listenLoop").checked = !!x.loop; headJob(x); } catch {} });
+$("listenIn").addEventListener("input", () => { try { const x = listenSong(); $("listenLoop").checked = loops(x); headJob(x); } catch {} });
 $("copyLink").addEventListener("click", (e) => {
   const link = shareLink(encodeEd(song).bytes);
   const btn = e.currentTarget, label = btn.textContent;
@@ -5050,7 +5110,7 @@ function fromHash() {
   $("listenIn").value = t;
   try {
     const x = decodeBytes(parsePayload(t));
-    $("listenLoop").checked = !!x.loop; headJob(x);
+    $("listenLoop").checked = loops(x); headJob(x);
     $("listenMsg").className = "msg good";
     $("listenMsg").textContent = `${describeSong(x)}. press listen to hear it.`; setListenNote(x);
   } catch (err) { $("listenMsg").className = "msg err"; $("listenMsg").textContent = `this link's sequence didn't decode: ${err.message}`; }
@@ -5228,8 +5288,23 @@ $("addVoice").addEventListener("click", () => {
   if (voiceCount(song) >= MAXVOICES) { say("a sequence holds 10 voices, and the chord lanes take the rest: each note sounding at once in one takes a voice."); return; }
   change(() => { song.parts.push(emptyVoice(song.parts.length)); song.active = song.parts.length - 1; });
   kpSel = -1; kpAnchor = null; kbOct = null; buildLengths();
-  say(`added voice ${song.active + 1} (${GM[state.voice]}). voices 3 and up are an extension: players that don't know it play voices 1 and 2 and the drums, so keep the essentials there.`);
+  say(`added voice ${song.active + 1} (${GM[state.voice]}). a buzzer-only player (one tone at a time, like a radio's beeper) plays just voice 1, so keep the melody there.`);
 });
+// move a voice to another number: everything about it goes with it (notes, instrument, level, glide, arp, chords),
+// and its colour becomes the new number's. solo and mute are cleared
+function moveVoice(k, to) {
+  if (to < 0 || to >= song.parts.length || to === k) return;
+  const order = song.parts.map((_, i) => i); order.splice(to, 0, order.splice(k, 1)[0]); // order[new] = old
+  feedLabel(`v${k + 1} moved to v${to + 1}`);
+  stop();
+  if (!change(() => { song.parts = order.map((i) => song.parts[i]); song.active = to; })) return;
+  mix.mute.clear(); mix.solo.clear(); render(); // (as removing a voice does: undo doesn't carry them, so they'd land on the wrong voice)
+  kpSel = -1; kpAnchor = null; kbOct = null;
+  say(`voice ${k + 1} is now voice ${to + 1}${to === 0 ? ", the voice a buzzer-only player plays" : ""}. undo moves it back.`);
+}
+$("vUp").addEventListener("click", () => moveVoice(song.active, song.active - 1));
+$("vDown").addEventListener("click", () => moveVoice(song.active, song.active + 1));
+$("vFirst").addEventListener("click", () => moveVoice(song.active, 0));
 // remove a voice (voice 1 stays): the ✕ on its row
 function removeVoice(k) {
   if (k < 1 || k >= song.parts.length) return;
@@ -5239,7 +5314,7 @@ function removeVoice(k) {
   mix.mute.clear(); mix.solo.clear();
   kpSel = -1; kpAnchor = null; kbOct = null;
   const moved = k < song.parts.length;
-  say(`removed voice ${k + 1}${moved ? `; later voices moved up a number${k === 1 ? ", so voice 3 is now voice 2, which every player plays" : ""}` : ""}. undo brings it back.`);
+  say(`removed voice ${k + 1}${moved ? "; later voices moved up a number" : ""}. undo brings it back.`);
 }
 // ---- chords: a voice can hold chords (a chord lane), and voices can be grouped into one. the lane is stored as a
 // voice group: as many voices as notes sound at once, each with the lane's instrument and level, the first in the
@@ -5250,6 +5325,7 @@ function syncGroupTools() {
   if (!v) return;
   const lines = v.chords ? spreadChords(v.notes) : null;
   gv.hidden = !!v.chords; $("ungroup").hidden = !v.chords; sl.hidden = !v.chords || lines.length < 2;
+  $("vUp").disabled = $("vFirst").disabled = song.active === 0; $("vDown").disabled = song.active >= song.parts.length - 1;
   const opts = (el, list) => { const html = list.map(([val, t]) => `<option value="${val}">${t}</option>`).join(""); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.value = ""; fitSelect(el); };
   if (!v.chords) opts(gv, [["", "chords…"], ["self", "let it hold chords"], ...song.parts.map((w, j) => j === k ? null : [j, `group with voice ${j + 1}${w.chords ? " (chords)" : ""}`]).filter(Boolean)]);
   else opts(sl, [["", "split off…"], ...lines.map((L, j) => [j, lineName(L, j)])]);
@@ -5398,14 +5474,17 @@ function songToMidi(x) {
   // does. a chord wider than 24 semitones is written as a note per step instead (each step at least a tick)
   const arpTicks = (ms) => Math.max(1, Math.round(ms / 1000 * x.bpm / 60 * x.spq * tick)), bendChans = new Set();
   const bend = (ch, semis) => { const b = Math.max(0, Math.min(16383, 8192 + Math.round(semis / MIDI_BEND_RANGE * 8192))); return [0xE0 | ch, b & 0x7F, b >> 7]; };
-  playParts(x).forEach((v, k) => { const ch = chan(k), o = v.glide ? 2 : 0; for (const n of v.notes) {
-    if (!n.arp) { ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [tk(n.s + n.l), o, [0x80 | ch, n.p, 0]]); continue; }
+  // a gliding voice: a note-off goes after the next note-on only where that note slides in (a different pitch), so
+  // synths glide on the overlap; before a repeated pitch it stays first, or the repeat would be cut off at once
+  playParts(x).forEach((v, k) => { const ch = chan(k), fr = glideFroms(v), slides = new Set(v.notes.filter((n, i) => fr[i] != null).map((n) => n.s)); for (const n of v.notes) {
+    if (!n.arp) { ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [tk(n.s + n.l), slides.has(n.s + n.l) ? 2 : 0, [0x80 | ch, n.p, 0]]); continue; }
     const t1 = tk(n.s + n.l), dt = arpTicks(n.arp.ms), offs = n.arp.offs;
     if (Math.max(...offs) <= MIDI_BEND_RANGE) {
       bendChans.add(ch); ev.push([tk(n.s), 1, [0x90 | ch, n.p, 127]], [t1, 0, [0x80 | ch, n.p, 0]]);
       for (let t = tk(n.s), i = 0; t < t1; t += dt, i++) if (!i || offs[i % offs.length] !== offs[(i - 1) % offs.length]) ev.push([t, 0.5, bend(ch, offs[i % offs.length])]);
       continue;
     }
+    if (bendChans.has(ch)) ev.push([tk(n.s), 0.5, bend(ch, 0)]); // an earlier stretch bent this channel: back to centre
     for (let t = tk(n.s), i = 0; t < t1; t += dt, i++) { const p = n.p + offs[i % offs.length]; ev.push([t, 1, [0x90 | ch, p, 127]], [Math.min(t + dt, t1), 0, [0x80 | ch, p, 0]]); }
   } });
   // soft hits: velocity 71 is about 10 dB down on a General MIDI synth (loudness follows velocity squared)
@@ -5449,7 +5528,7 @@ function zipOne(name, data) {
 $("exportMid").addEventListener("click", async () => {
   const msg = $("loadMsg");
   let dec;
-  try { dec = decodeBytes(encodeEd(song).bytes); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
+  try { dec = decodeBytes(encodeEd(song).bytes, true); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
   if (!songLength(dec)) { msg.className = "msg err"; msg.textContent = "add some notes or drum hits first."; return; }
   const data = songToMidi(dec);
   const stem = (imported ? imported.name.replace(/\.midi?$/i, "") : "meshseq").replace(/[^\w .-]+/g, "_") || "meshseq";
@@ -5472,20 +5551,23 @@ $("exportMid").addEventListener("click", async () => {
   msg.className = "msg good"; msg.textContent = `exported ${name}: what the text plays, each voice on its own channel (voice 1 on channel 1 and so on) and drums on channel 10.`;
 });
 
-// ---- audio export: the song as it sounds here, twice through, then the third time in with a fade. rendered offline
+// ---- audio export: the song as it sounds here. a song that loops (loop for recipient) twice through, then the third time in with a fade; one that doesn't, once, ringing out. rendered offline
 // (faster than real time) with the same voices, drums, mix, headroom and soft-clip curve as playback, so the file is
 // what the editor plays. the synth is mono, so the file is too (16-bit, 44.1 kHz)
 const WAV_RATE = 44100, WAV_FADE = 3; // the fade: 3 s, starting one beat into the third pass
+const WAV_RING = 3; // a song that doesn't loop: how long its last notes may ring after it ends, in seconds
 async function renderAudio(x) {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!OAC) throw new Error("this browser can't render audio offline, so it can't export a .wav.");
-  const stepSec = 60 / x.bpm / x.spq, pass = songLength(x) * stepSec, beat = 60 / x.bpm;
-  const fadeAt = 2 * pass + Math.min(beat, pass / 2), end = fadeAt + WAV_FADE; // a pass shorter than a beat fades sooner
+  // a song that loops: twice through, then a fade one beat into the third pass. one that doesn't: once, ringing out
+  const stepSec = 60 / x.bpm / x.spq, pass = songLength(x) * stepSec, beat = 60 / x.bpm, loops = !!x.loop;
+  const fadeAt = 2 * pass + Math.min(beat, pass / 2), end = loops ? fadeAt + WAV_FADE : pass + WAV_RING; // a pass shorter than a beat fades sooner
   const j = headJob(x); await headReady(j, true); // the song's headroom, as playback uses it
   const oc = new OAC(1, Math.ceil(end * WAV_RATE), WAV_RATE);
   const out = masterOut(oc); out.trim.gain.value = headGain(j.peak);
-  out.gain.setValueAtTime(MASTER, fadeAt); // even in decibels (40 dB down by the end), then a short last step to silence
-  out.gain.exponentialRampToValueAtTime(MASTER * 0.01, end - 0.12); out.gain.linearRampToValueAtTime(0, end);
+  if (loops) { // even in decibels (40 dB down by the end), then a short last step to silence
+    out.gain.setValueAtTime(MASTER, fadeAt); out.gain.exponentialRampToValueAtTime(MASTER * 0.01, end - 0.12); out.gain.linearRampToValueAtTime(0, end);
+  }
   const mixed = mixOf(x), sw = (st) => swungStep(x, st) * stepSec;
   const notes = playParts(x).flatMap((v, k) => { const fr = glideFroms(v); return v.notes.map((n, i) => [sw(n.s), swingOf(x) ? sw(n.s + n.l) - sw(n.s) : n.l * stepSec, k, n.p, fr[i], n.arp]); });
   const hits = drumEvents(x, songLength(x)).map(([st, k, soft]) => [sw(st), k, soft]);
@@ -5493,11 +5575,17 @@ async function renderAudio(x) {
   const vgs = x.parts.map((v, k) => { const g = oc.createGain(); g.gain.value = levelGain(v.level) * mixed.share[k]; g.connect(vbus); return g; });
   const dbus = oc.createGain(); dbus.gain.value = DRUM_LEVEL * levelGain(x.drums.level); dbus.connect(out);
   const softBus = oc.createGain(); softBus.gain.value = SOFT_GAIN; softBus.connect(dbus);
-  for (let at = 0; at < end; at += pass) { // as many passes as the fade needs: a short song keeps looping under it
+  for (let at = 0; at < (loops ? end : pass); at += pass) { // as many passes as the fade needs: a short song keeps looping under it
     for (const [t, d, k, p, fr, ar] of notes) if (at + t < end) voiceNote(oc, vgs[k], x.parts[k].voice, p, at + t, d, 1, voicePhase(k), fr, ar);
     for (const [t, k, soft] of hits) if (at + t < end) drumHit(oc, soft ? softBus : dbus, k, at + t);
   }
-  return (await oc.startRendering()).getChannelData(0);
+  const d = (await oc.startRendering()).getChannelData(0);
+  if (loops) return d;
+  // played once: cut the ring-out where it falls below -80 dB (at least to the end of the song), with a 10 ms fade
+  let last = d.length - 1; while (last > 0 && Math.abs(d[last]) < 1e-4) last--;
+  const n = Math.min(d.length, Math.max(Math.ceil(pass * WAV_RATE), last + Math.round(0.02 * WAV_RATE))), f = Math.round(0.01 * WAV_RATE), o = d.slice(0, n);
+  for (let i = 0; i < f && i < n; i++) o[n - 1 - i] *= i / f;
+  return o;
 }
 function wavBytes(d, rate) { // 16-bit mono PCM
   const b = new ArrayBuffer(44 + d.length * 2), v = new DataView(b), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -5510,7 +5598,7 @@ function wavBytes(d, rate) { // 16-bit mono PCM
 $("exportWav").addEventListener("click", async () => {
   const msg = $("loadMsg"), btn = $("exportWav");
   let dec;
-  try { dec = decodeBytes(encodeEd(song).bytes); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
+  try { dec = decodeBytes(encodeEd(song).bytes, true); } catch (err) { msg.className = "msg err"; msg.textContent = err.message; return; }
   if (!songLength(dec)) { msg.className = "msg err"; msg.textContent = "add some notes or drum hits first."; return; }
   const stem = (imported ? imported.name.replace(/\.midi?$/i, "") : "meshseq").replace(/[^\w .-]+/g, "_") || "meshseq";
   const name = `${stem}.meshseq.wav`;
@@ -5520,7 +5608,7 @@ $("exportWav").addEventListener("click", async () => {
   catch (err) { btn.disabled = false; msg.className = "msg err"; msg.textContent = err.message || "this browser couldn't render the audio."; return; }
   btn.disabled = false;
   const secs = (data.length - 44) / 2 / WAV_RATE, size = data.length > 1e6 ? `${(data.length / 1e6).toFixed(1)} MB` : `${Math.round(data.length / 1e3)} kB`;
-  const done = `${name}: ${secs.toFixed(1)} s, ${size}. twice through, then the third time in with a fade.`;
+  const done = `${name}: ${secs.toFixed(1)} s, ${size}. ${dec.loop ? "twice through, then the third time in with a fade." : "once through, ringing out (with loop for recipient on, it loops twice and fades)."}`;
   // inside claude.ai the page can't start a download itself: it asks the viewer to save it (in a .zip if .wav isn't allowed)
   const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
   if (dl) {
@@ -5548,16 +5636,18 @@ function summarize(x) {
 const GM_TO_KIT = { 35: 0, 36: 0, 37: 1, 38: 1, 40: 1, 42: 2, 44: 2, 51: 2, 59: 2, 54: 2, 69: 2, 70: 2, 46: 3, 53: 3, 39: 4,
   41: 5, 43: 5, 45: 5, 47: 5, 61: 5, 64: 5, 66: 5, 68: 5, 77: 5, 48: 6, 50: 6, 56: 6, 60: 6, 62: 6, 63: 6, 65: 6, 67: 6, 75: 6, 76: 6,
   49: 7, 52: 7, 55: 7, 57: 7 };
-function extractLine(midi, spq, pick, minRest = 2) {
-  const step = midi.division / spq, sel = midi.notes.filter(pick), on = new Map();
+// low: the bottom note instead (a bass line under chords): the lowest at each onset, and a higher note starting
+// under a sustained lower one is dropped. meshseq.py's extract_line(low=True) does the same
+function extractLine(midi, spq, pick, minRest = 2, low = false) {
+  const step = midi.division / spq, sel = midi.notes.filter(pick), on = new Map(), above = (a, b) => low ? a < b : a > b;
   for (const n of sel) {
     const st = Math.round(n.start / step), e = Math.max(Math.round(n.end / step), st + 1), cur = on.get(st);
-    if (!cur || n.pitch > cur[2] || (n.pitch === cur[2] && e > cur[1])) on.set(st, [st, e, n.pitch, n.vel]);
+    if (!cur || above(n.pitch, cur[2]) || (n.pitch === cur[2] && e > cur[1])) on.set(st, [st, e, n.pitch, n.vel]);
   }
   const line = [];
   for (const st of [...on.keys()].sort((a, b) => a - b)) {
     const note = on.get(st), last = line[line.length - 1];
-    if (last && last[1] > st) { if (note[2] < last[2]) continue; last[1] = st; }
+    if (last && last[1] > st) { if (above(last[2], note[2])) continue; last[1] = st; }
     line.push(note);
   }
   for (let k = 0; k + 1 < line.length; k++) { const gap = line[k + 1][0] - line[k][1]; if (gap > 0 && gap < minRest) line[k][1] = line[k + 1][0]; }
@@ -5628,7 +5718,7 @@ function autoVoices(rows) {
   return [lead, bass, ...rest.filter((r) => r !== lead)].slice(0, MAXVOICES).map((r) => r.key);
 }
 // picks: one per voice, a note filter or null; instruments: one per voice, null for the default
-function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1, chords = []) {
+function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1, chords = [], bottoms = []) {
   const x = emptySong(); x.spq = spq;
   x.bpm = clamp(Math.round(midi.tempos.length ? 60000000 / midi.tempos[0][1] : 120), 40, 295);
   let used = 2; picks.forEach((p, k) => { if (p) used = Math.max(used, k + 1); });
@@ -5645,7 +5735,7 @@ function songFromMidi(midi, spq, picks, bars, instruments, patterns = 1, chords 
   // a voice set to chords keeps every note, as a chord lane; if the chord lanes would need more than the 10 voices a
   // sequence holds, the last one falls back to its top note, and so on (the same rule as meshseq.py)
   const asChords = x.parts.map((_, k) => !!(picks[k] && chords[k]));
-  const lineOf = (k) => !picks[k] ? { line: [], src: 0 } : asChords[k] ? extractChords(midi, spq, picks[k]) : extractLine(midi, spq, picks[k]);
+  const lineOf = (k) => !picks[k] ? { line: [], src: 0 } : asChords[k] ? extractChords(midi, spq, picks[k]) : extractLine(midi, spq, picks[k], 2, !!bottoms[k]);
   const lines = x.parts.map((_, k) => lineOf(k));
   const need = () => lines.reduce((t, l, k) => t + (asChords[k] ? Math.max(1, spreadChords(l.line.map(([st, e, p]) => ({ s: st, l: e - st, p }))).length) : 1), 0);
   report.chordsDropped = [];
@@ -5712,9 +5802,10 @@ const IMPORT_GRIDS = [[2, "1/8"], [3, "1/8 triplets"], [4, "1/16"], [6, "1/16 tr
 function importTrial(spq) {
   const midi = imported.midi, pick = $("drumImport").value, bars = parseInt(pick, 10), arrange = pick.endsWith("a");
   const values = [...$("voicePicks").querySelectorAll("select[data-src]")].map((sel) => sel.value);
-  const chords = [...$("voicePicks").querySelectorAll("select[data-mode]")].map((sel) => sel.value === "chords");
+  const modes = [...$("voicePicks").querySelectorAll("select[data-mode]")].map((sel) => sel.value);
+  const chords = modes.map((m) => m === "chords"), bottoms = modes.map((m) => m === "bottom");
   const instruments = values.map((v, k) => midi.programs[v] !== undefined ? midi.programs[v] : k < 2 ? song.parts[k].voice : null);
-  const { song: x, report } = songFromMidi(midi, spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1, chords);
+  const { song: x, report } = songFromMidi(midi, spq, values.map(pickFor), bars, instruments, arrange ? MAXPATS : 1, chords, bottoms);
   literalize(x);
   const notes = report.voices.reduce((t, r) => t + (r ? r.kept : 0), 0);
   const hits = report.drums ? report.hits : 0; // every hit at this grid (two on one step are one), before any cut
@@ -5810,10 +5901,11 @@ $("midiFile").addEventListener("change", (e) => {
         for (const r of rows) opt(r.key, `${rowNames.get(r.key)} · ${r.count} notes`);
         sel.value = auto[k] || "none"; sel.dataset.src = "";
         sel.addEventListener("change", () => { if (imported) { feedLabel(`import: v${k + 1} ${sel.value === "none" ? "none" : sel.value === "all" ? "all tracks" : "track"}`); applyImport(); } });
-        // the top note at each moment (a voice plays one note at a time), or every note, as a chord lane
-        const mode = document.createElement("select"); mode.dataset.mode = ""; mode.setAttribute("aria-label", `voice ${k + 1}: the top note only, or chords`);
-        mode.innerHTML = '<option value="top">top note</option><option value="chords">chords</option>';
-        mode.addEventListener("change", () => { if (imported) { feedLabel(`import: v${k + 1} ${mode.value === "chords" ? "chords" : "top note"}`); applyImport(); } });
+        // the top note at each moment (a voice plays one note at a time), the bottom note (a bass line), or every
+        // note, as a chord lane
+        const mode = document.createElement("select"); mode.dataset.mode = ""; mode.setAttribute("aria-label", `voice ${k + 1}: the top note, the bottom note, or chords`);
+        mode.innerHTML = '<option value="top">top note</option><option value="bottom">bottom note</option><option value="chords">chords</option>';
+        mode.addEventListener("change", () => { if (imported) { feedLabel(`import: v${k + 1} ${mode.value === "chords" ? "chords" : mode.value === "bottom" ? "bottom note" : "top note"}`); applyImport(); } });
         const num = document.createElement("span"); num.className = "vnum"; num.textContent = k + 1; num.style.setProperty("--vc", voiceColor(k)); num.setAttribute("aria-hidden", "true");
         const pair = document.createElement("span"); pair.className = "vpick"; pair.append(num, sel, mode);
         box.appendChild(pair);

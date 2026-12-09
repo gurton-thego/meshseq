@@ -53,7 +53,7 @@ let failed = 0;
 for (const v of data.vectors) {
   let ok;
   try {
-    const bytes = v.text ? SQ1.b91decode(SQ1.cleanText(v.text).slice(4)) : Uint8Array.from(Buffer.from(v.hex, "hex"));
+    const bytes = v.text ? SQ1.textBytes(v.text) : Uint8Array.from(Buffer.from(v.hex, "hex"));
     const got = describe(SQ1.decodeBytes(bytes), bytes[0] >> 4);
     ok = !v.expect.error && canon(got) === canon(v.expect);
     if (!ok && !v.expect.error) console.log("   got     ", canon(got).slice(0, 300), "\n   expected", canon(v.expect).slice(0, 300));

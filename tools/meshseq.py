@@ -2,9 +2,11 @@
 """
 meshseq - little sequences that fit in one MeshCore message.
 
-Up to two voices (one note at a time each) plus a looping drum pattern,
-encoded as "sq1:" text. Lossy when converting from MIDI, exact after that:
-decoding plays back what was encoded and nothing is generated or guessed.
+Up to ten voices (one note at a time each, chords from voice groups) and
+drums with a running order, encoded as "sq1:" text or sent as a datagram.
+Lossy when converting from MIDI, exact after that: decoding plays back what
+was encoded and nothing is generated or guessed. SPEC.md is the full
+reference; this summary covers the core and the first extensions.
 
 EXPERIMENTAL: the sq1 codec is a work in progress and may change.
 
@@ -13,10 +15,10 @@ Standard library only (Python 3.8+).
 SENDING
   As text (default): "sq1:" followed by the payload in basE91. Works in any
   MeshCore client: channels, direct messages, room servers.
-  As a channel datagram: the payload bytes in a MeshCore group data packet,
-  inside MCO Advanced's envelope, adopted as is: sender name length
-  (varuint), sender name, 0x44 (the format byte: sq1, revision 4), payload;
-  163 bytes in all. Clients that don't play sq1 never show basE91. Data type
+  As a channel datagram: the payload bytes in a MeshCore group data packet:
+  sender name length (varuint), sender name, 0x44 (the format byte: sq1,
+  revision 4) (the envelope MCO Advanced uses), then the send time (4 bytes,
+  Unix seconds, little-endian), then the payload; 163 bytes in all. Clients that don't play sq1 never show basE91. Data type
   0x0180, registered to meshseq in MeshCore's number allocations.
   --datagram fits that size for a sender name (--name, else 12 characters).
 
@@ -68,7 +70,7 @@ PAYLOAD (sq1, codec revision 4)
     1-2     data length n (same form as a voice's count)
     n bytes of data. A player skips any type it doesn't know.
   Extension type 1, drum arrangement:
-    byte    K, extra patterns (1-7)
+    byte    K, extra patterns (0-7; more is damage)
     K patterns, each a sound mask and bitmaps exactly like the main one
     then to the end of the block, the running order, one byte per run:
             pattern (0 = main, 1-K extra) << 5 | (run length - 1), runs 1-32.
@@ -94,6 +96,10 @@ PAYLOAD (sq1, codec revision 4)
     Everything is stored from where the music starts, so playback ignores
     it; editors and MIDI export use it to put the bar lines in place.
     stored_of / musical_of convert between bar-aligned and stored songs.
+  Extension types 6-10: voice groups, message, swing, glide, fast arp (see
+    SPEC.md). Each known type appears at most once.
+  Decoders refuse bytes after a core-only sequence, a sequence with nothing
+  to play, and one over MAX_SECONDS (10 minutes).
   Kit: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 low block,
        6 high block, 7 crash. The blocks are short, synthetic tones a fifth
        apart, for woodblock, rim, clave or cowbell parts; MIDI export writes
@@ -147,12 +153,14 @@ USAGE
 import copy
 import argparse
 import re
+import time
 import math
 import os
 import struct
 from collections import Counter
 from dataclasses import dataclass
 
+__version__ = "0.11.0"  # this release; sq1-player.js has the same as SQ1.VERSION
 REV = 4
 EXT_ARRANGE = 1     # extension block type: drum arrangement
 MAXPATS = 8         # drum patterns in an arrangement, the main one included
@@ -169,6 +177,10 @@ EXT_GLIDE = 9       # extension block type: glide (voices that slide from note t
 GLIDE_SEC, GLIDE_PER, GLIDE_MAX = 0.072, 0.008, 0.16  # a glide takes GLIDE_SEC + GLIDE_PER per semitone, at most GLIDE_MAX or half the note
 EXT_FAST = 10       # extension block type: fast arp (a voice group cycled through its held notes, like a tracker's arpeggio)
 FAST_MS = 20        # fast arp: the step time when the block says 0 (50 steps a second, a tracker's PAL tick)
+FAST_MIN = 10       # fast arp: the shortest step; 1-9 ms play as 10
+EXT_LAST = 10       # the highest extension type this revision defines: each of 1..EXT_LAST may appear once
+MAX_SECONDS = 600   # decoders refuse a sequence longer than this (10 minutes)
+MIN_LOOP_SECONDS = 1  # players don't loop a pass shorter than this; encoders don't set the loop bit on one
 MIDI_BEND_RANGE = 24  # a fast arp's pitch bend range in exported MIDI, in semitones
 MIDI_GLIDE_TIME = 8  # portamento time (controller 5) in exported MIDI; synths read it differently, this is short on most
 MESSAGE_MAX = 40    # characters (code points) a message keeps
@@ -211,9 +223,11 @@ GM_TO_KIT = {
 DEFAULT_TEXT_LIMIT = 130  # characters in a channel message, prefix included
 DATAGRAM_MAX = 163  # bytes in a MeshCore channel datagram that every tool sends (firmware 165, meshcore_py 163)
 DATAGRAM_TYPE = 0x0180  # registered to meshseq (MeshCore docs/number_allocations.md)
-DATAGRAM_TYPE_DEV = 0xFFFF  # the development value, used before 0.9.1; still accepted when listening
 SQ1_FORMAT_BYTE = 0x44  # the envelope's format byte: sq1, revision 4
 DEFAULT_NAME_BYTES = 12  # the sender name length the size estimate assumes when it isn't given
+NAME_MAX_BYTES = 64  # an envelope's sender name longer than this (UTF-8 bytes) is damage
+NAME_MAX = 32        # a sender name is shown cleaned and cut to this many characters (code points)
+TIME_BYTES = 4       # the send time after the format byte: Unix seconds, little-endian (0: unknown)
 
 
 def _varuint(n):
@@ -228,31 +242,51 @@ def _varuint(n):
 
 def datagram_budget(name_bytes=DEFAULT_NAME_BYTES):
     """Bytes left for the sq1 payload in a datagram, once the envelope holds a name of that many UTF-8 bytes."""
-    return DATAGRAM_MAX - len(_varuint(name_bytes)) - name_bytes - 1
+    return DATAGRAM_MAX - len(_varuint(name_bytes)) - name_bytes - 1 - TIME_BYTES
 
 
-def wrap_datagram(payload, name=""):
-    """The datagram's application data: the envelope (sender name, format byte) around an sq1 payload."""
-    n = name.encode("utf-8")
-    return _varuint(len(n)) + n + bytes([SQ1_FORMAT_BYTE]) + bytes(payload)
+def clean_name(t):
+    """A sender name as players show it: cleaned like a message (no control characters or direction overrides,
+    whitespace to single spaces, trimmed) and cut to NAME_MAX characters. The player's cleanName."""
+    s = re.sub(" {2,}", " ", _MSG_DROP.sub("", _MSG_SPACE.sub(" ", str(t or "")))).strip()
+    return s[:NAME_MAX].strip()
+
+
+def wrap_datagram(payload, name="", when=None):
+    """The datagram's application data: the envelope (sender name, format byte), the send time (Unix seconds,
+    now if not given) and the sq1 payload. The time makes every send unique: MeshCore drops a packet it has seen."""
+    n = clean_name(name).encode("utf-8")
+    t = int(time.time() if when is None else when) & 0xFFFFFFFF
+    return _varuint(len(n)) + n + bytes([SQ1_FORMAT_BYTE]) + t.to_bytes(TIME_BYTES, "little") + bytes(payload)
 
 
 def unwrap_datagram(data):
-    """(sender name, sq1 payload) from a datagram's application data, or None if it isn't an sq1 envelope."""
+    """(sender name, send time, sq1 payload) from a datagram's application data. None when the envelope's format byte
+    isn't sq1's (another app's format: show a placeholder). Raises ValueError for a damaged one. The player's
+    unwrapDatagram."""
     data = bytes(data)
-    i, n, shift = 0, 0, 0
-    while True:
-        if i >= len(data) or i == 5:
-            return None
-        b = data[i]
-        i += 1
-        n |= (b & 0x7F) << shift
-        shift += 7
-        if not b & 0x80:
-            break
-    if i + n >= len(data) or data[i + n] != SQ1_FORMAT_BYTE:
+    if not data:
+        raise ValueError("an empty datagram")
+    n, i = data[0] & 0x7F, 1
+    if data[0] & 0x80:
+        if len(data) < 2 or data[1] & 0x80 or not data[1]:
+            raise ValueError("the datagram's name length is damaged")
+        n |= data[1] << 7
+        i = 2
+    if n > NAME_MAX_BYTES:
+        raise ValueError("the datagram's sender name is too long, so it may be damaged")
+    if i + n >= len(data):
+        raise ValueError("the datagram is cut off")
+    fmt = data[i + n]
+    if fmt >> 4 != SQ1_FORMAT_BYTE >> 4:
         return None
-    return data[i:i + n].decode("utf-8", "replace"), data[i + n + 1:]
+    body = data[i + n + 1 + TIME_BYTES:]
+    if len(data) < i + n + 1 + TIME_BYTES or not body:
+        raise ValueError("the datagram is cut off")
+    if body[0] >> 4 != fmt & 0x0F:
+        raise ValueError("the datagram's format byte and its sequence name different revisions, so it may be damaged")
+    when = int.from_bytes(data[i + n + 1:i + n + 1 + TIME_BYTES], "little")
+    return clean_name(data[i:i + n].decode("utf-8", "replace")), when, body
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -349,15 +383,26 @@ class MidiFile:
 
 def _read_vlq(data, i):
     val = 0
-    while True:
+    for _ in range(4):  # a MIDI variable-length number is at most 4 bytes
+        if i >= len(data):
+            raise ValueError("the MIDI file is cut off partway through")
         b = data[i]
         i += 1
         val = (val << 7) | (b & 0x7F)
         if not b & 0x80:
             return val, i
+    raise ValueError("the MIDI file has a damaged length or time value")
 
 
 def parse_midi(path):
+    """Notes, tempos, track names, time signatures and programs from a MIDI file; ValueError if it's damaged."""
+    try:
+        return _parse_midi(path)
+    except IndexError:
+        raise ValueError("the MIDI file is cut off partway through")
+
+
+def _parse_midi(path):
     with open(path, "rb") as f:
         data = f.read()
     if data[:4] != b"MThd":
@@ -388,7 +433,7 @@ def parse_midi(path):
                 mlen, j = _read_vlq(data, j + 2)
                 payload = data[j:j + mlen]
                 j += mlen
-                if mtype == 0x51 and mlen == 3:
+                if mtype == 0x51 and mlen == 3 and int.from_bytes(payload, "big"):  # (a tempo of 0 is damage: skipped)
                     tempos.append((tick, int.from_bytes(payload, "big")))
                 elif mtype == 0x58 and mlen >= 2:
                     timesigs.append((tick, payload[0], payload[1]))
@@ -825,7 +870,7 @@ def soft_bytes(index, hits, soft, P):
 
 
 _MSG_SPACE = re.compile("[\t\n\r\v\f\u2028\u2029]")
-_MSG_DROP = re.compile("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_MSG_DROP = re.compile("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
 
 def swing_unit(song):
@@ -977,6 +1022,9 @@ def encode_song(song):
     spq = song["spq"]
     if not 1 <= spq <= 15:
         raise ValueError("grid steps per quarter must be 1-15")
+    for v in song["parts"]:
+        if v["notes"] and not 0 <= v["base"] <= 128 - SPAN:
+            raise ValueError("a voice's lowest note must be 0-99")
     packed = [pack_voice(voice_events(v)) for v in song["parts"]]
     bar = max(1, min(255, rnd(bar_steps(song))))
     plan = drum_plan(song)
@@ -1020,7 +1068,7 @@ def encode_song(song):
             # fast arp (type 10): the group's lowest voice and the step time in ms
             f = next((song["parts"][k].get("fast") for k in ks if k < len(song["parts"]) and song["parts"][k].get("fast")), None)
             if f:
-                fast_data += [(m & -m).bit_length() - 1, max(1, min(255, rnd(f)))]
+                fast_data += [(m & -m).bit_length() - 1, max(FAST_MIN, min(255, rnd(f)))]
                 fast_voices.update(k for k in range(MAXVOICES) if m & (1 << k))
     msg_data = list(clean_message(song.get("message")).encode("utf-8"))  # a message (type 7)
     swing = max(0, min(100, rnd(song.get("swing") or 0)))  # swing (type 8)
@@ -1093,7 +1141,10 @@ def encode_song(song):
     return bytes(out), truncated
 
 
-def decode_song(b):
+def decode_song(b, own=False):
+    """A song from payload bytes. Strict about what only damage or a mistake produces: bytes after a core-only
+    sequence, a known block twice, more than 7 extra patterns, nothing to play, or more than MAX_SECONDS of it. own
+    (reading back our own work in progress) skips the last two. The player's decodeBytes does the same."""
     if len(b) < HEADER_LEN:
         raise ValueError("that's too short to be a sequence")
     rev, spq = b[0] >> 4, b[0] & 0x0F
@@ -1199,12 +1250,19 @@ def decode_song(b):
 
     if b[2] & 4:
         read_pattern(song["drums"]["hits"])
+    if not b[2] & 16 and i < len(b):
+        raise ValueError("this sequence has extra bytes after its end, so it may have been changed or damaged")
     if b[2] & 16:
+        seen = set()  # each known block type once
         pend_levels, pend_soft, pend_groups, pend_glide, pend_fast = {}, {}, [], 0, []  # applied after every block is read: blocks may come in any order
         while i < len(b):
             need(2)
             typ, n = b[i], b[i + 1]
             i += 2
+            if 1 <= typ <= EXT_LAST:
+                if typ in seen:
+                    raise ValueError("this sequence has a part twice (a repeated block), so it may be damaged")
+                seen.add(typ)
             if n & 0x80:
                 need(1)
                 if b[i] & 0x80:
@@ -1214,7 +1272,9 @@ def decode_song(b):
             need(n)
             end = i + n
             if typ == EXT_ARRANGE and n:
-                K = min(b[i], MAXPATS - 1)
+                K = b[i]
+                if K > MAXPATS - 1:
+                    raise ValueError("this sequence names more than 8 drum patterns, so it may be damaged")
                 i += 1
                 limit = end
                 extra = []
@@ -1293,7 +1353,7 @@ def decode_song(b):
         for k, ms in pend_fast:  # fast arp (type 10): on the group holding the voice it names, kept on its first voice
             g = next((ks for ks in groups if k in ks), None)
             if g and not song["parts"][g[0]].get("fast"):
-                song["parts"][g[0]]["fast"] = ms or FAST_MS
+                song["parts"][g[0]]["fast"] = max(FAST_MIN, ms or FAST_MS)  # 1-9 ms play as 10
         for j, h in pend_soft.items():
             pat = song["drums"]["hits"] if j == 0 else (song["drums"]["extra"][j - 1] if j - 1 < len(song["drums"]["extra"]) else None)
             if pat is None:
@@ -1306,7 +1366,23 @@ def decode_song(b):
                 while len(xs) < j:
                     xs.append(empty_hits())
                 xs[j - 1] = soft
+    if not own:
+        length = song_length(song)
+        if not length:
+            raise ValueError("this sequence has no notes or drum hits to play")
+        if pass_seconds(song) > MAX_SECONDS:
+            raise ValueError(f"this sequence runs over {MAX_SECONDS // 60} minutes, which players refuse, so it may be damaged")
     return song
+
+
+def pass_seconds(song):
+    """One pass of the song, in seconds."""
+    return song_length(song) * 60 / song["bpm"] / song["spq"]
+
+
+def loops(song):
+    """Whether a player should loop it: the loop bit, on a pass of at least MIN_LOOP_SECONDS."""
+    return bool(song.get("loop")) and pass_seconds(song) >= MIN_LOOP_SECONDS
 
 
 def fold(p, base):
@@ -1354,12 +1430,15 @@ def write_midi(path, song, velocity=127):
         return bytes([0xE0 | ch, b & 0x7F, b >> 7])
     for k, v in enumerate(play_parts(song)):
         ch = chan(k)
-        o = 2 if v.get("glide") else 0  # a voice that glides keeps its notes overlapping: synths glide on legato
+        # a gliding voice: a note-off goes after the next note-on only where that note slides in (a different pitch),
+        # so synths glide on the overlap; before a repeated pitch it stays first, or the repeat would be cut off
+        fr = glide_froms(v)
+        slides = {n[0] for n, f in zip(v["notes"], fr) if f is not None}
         for n in v["notes"]:
             s, l, p = n[0], n[1], n[2]
             if len(n) < 4:
                 events.append((tk(s), 1, bytes([0x90 | ch, p, velocity])))
-                events.append((tk(s + l), o, bytes([0x80 | ch, p, 0])))
+                events.append((tk(s + l), 2 if s + l in slides else 0, bytes([0x80 | ch, p, 0])))
                 continue
             ms, offs = n[3]  # a fast arp (type 10)
             t, t1, dt, i = tk(s), tk(s + l), arp_ticks(ms), 0
@@ -1373,6 +1452,8 @@ def write_midi(path, song, velocity=127):
                     t += dt
                     i += 1
                 continue
+            if ch in bend_chans:  # an earlier stretch bent this channel: back to centre
+                events.append((t, 0.5, bend(ch, 0)))
             while t < t1:
                 q = p + offs[i % len(offs)]
                 events.append((t, 1, bytes([0x90 | ch, q, velocity])))
@@ -1417,22 +1498,25 @@ def write_midi(path, song, velocity=127):
 
 # ---------------------------------------------------- MIDI to sq1 (lossy)
 
-def extract_line(midi, spq, pick, min_rest=2):
-    """Skyline melody in absolute grid steps: [[start, end, pitch, velocity], ...]."""
+def extract_line(midi, spq, pick, min_rest=2, low=False):
+    """Skyline melody in absolute grid steps: [[start, end, pitch, velocity], ...]. low: the bottom note instead (a
+    bass line under chords): the lowest at each onset, and a higher note starting under a sustained lower one is
+    dropped. The editor's extractLine does the same."""
     step = midi.division / spq
     sel = [n for n in midi.notes if pick(n)]
+    above = (lambda a, b: a < b) if low else (lambda a, b: a > b)
     onsets = {}
     for n in sel:
         s = rnd(n.start / step)
         e = max(rnd(n.end / step), s + 1)
         cur = onsets.get(s)
-        if cur is None or n.pitch > cur[2] or (n.pitch == cur[2] and e > cur[1]):
+        if cur is None or above(n.pitch, cur[2]) or (n.pitch == cur[2] and e > cur[1]):
             onsets[s] = [s, e, n.pitch, n.velocity]
     line = []
     for s in sorted(onsets):
         note = onsets[s]
         if line and line[-1][1] > s:
-            if note[2] < line[-1][2]:
+            if above(line[-1][2], note[2]):
                 continue
             line[-1][1] = s
         line.append(note)
@@ -1569,7 +1653,7 @@ def auto_voices(rows):
 
 def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2, bpm=None,
                    voice1=DEFAULT_VOICE, voice2=DEFAULT_VOICE2, report=None, patterns=1, meter=True,
-                   picks=None, instruments=None, chords=()):
+                   picks=None, instruments=None, chords=(), bottoms=()):
     """drums_bars: 0 for no drums, else 1-4. patterns: up to 8 drum patterns in a running order.
     meter: take the bar length from the file's first time signature.
     picks/instruments: one note filter (or None) and one GM program (or None for the default) per
@@ -1600,7 +1684,7 @@ def song_from_midi(midi, spq=4, pick1=None, pick2=None, drums_bars=2, min_rest=2
     def line_of(k):
         if pick_of(k) is None:
             return [], 0
-        return extract_chords(midi, spq, pick_of(k)) if as_chords[k] else extract_line(midi, spq, pick_of(k), min_rest)
+        return extract_chords(midi, spq, pick_of(k)) if as_chords[k] else extract_line(midi, spq, pick_of(k), min_rest, k in set(bottoms or ()))
     lines = [line_of(k) for k in range(n_parts)]
 
     def need():
@@ -1748,10 +1832,6 @@ def cut_to_bars(song, bars):
     return out
 
 
-def to_text(payload):
-    return PREFIX + b91encode(payload)
-
-
 def fit_text(song, limit, datagram=False):
     """(song, payload, bars cut) - whole bars come off the end until the text fits (or, with datagram, until the
     payload fits `limit` bytes). The song is a musical one (it starts at the first bar line, see stored_of)."""
@@ -1790,6 +1870,43 @@ TEXT_DROP = set("".join(chr(c) for c in [*range(0x09, 0x0E), *range(0x1C, 0x21),
                                          0x2028, 0x2029, 0x202F, 0x205F, 0x2060, 0x3000, 0xFEFF]))
 
 
+def text_bytes(text):
+    """The payload of an sq1: text, which must be exactly what an encoder writes for it (canonical basE91), so a
+    character added, dropped or changed at the end can't silently make different bytes. The player's textBytes."""
+    s = clean_text(text)
+    if not s.startswith(PREFIX):
+        raise ValueError("an sq1 sequence starts with sq1:")
+    body = s[len(PREFIX):]
+    payload = b91decode(body)
+    if b91encode(payload) != body:
+        raise ValueError("this text has a character too many or too few, so it may have been cut or changed")
+    return payload
+
+
+# chat tokens: an sq1 sequence starts with sq1: at a message's start or after whitespace, and runs to the next
+# whitespace; one that doesn't decode is tried once more without a trailing . , ) ! ? : or ". The player's findSequences
+TOKEN_SPACE = "\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000"
+_TOKEN = re.compile(f"(?:^|[{TOKEN_SPACE}])({re.escape(PREFIX)}[^{TOKEN_SPACE}]*)")
+
+
+def find_sequences(message):
+    """[(start, end, text, song)] for each sq1 sequence in a chat message (end exclusive)."""
+    out = []
+    for m in _TOKEN.finditer(message or ""):
+        t, start = m.group(1), m.start(1)
+        for cut in (0, 1):
+            if cut:
+                if not t or t[-1] not in '.,)!?:"':
+                    break
+                t = t[:-1]
+            try:
+                out.append((start, start + len(t), t, decode_song(text_bytes(t))))
+                break
+            except ValueError:
+                continue
+    return out
+
+
 def parse_payload_arg(arg):
     if os.path.isfile(arg):
         with open(arg, "rb") as f:
@@ -1802,7 +1919,7 @@ def parse_payload_arg(arg):
         if head + ":" != PREFIX:
             raise SystemExit(f"this is a {head}: message; this script reads {PREFIX}")
         try:
-            return b91decode(body)
+            return text_bytes(PREFIX + body)
         except ValueError as e:
             raise SystemExit(f"couldn't decode the text: {e}")
     try:
@@ -1901,6 +2018,172 @@ def first_bpm(midi):
     return 60_000_000 / midi.tempos[0][1] if midi.tempos else 120.0
 
 
+# ---------------------------------------------------------------- render: a WAV with no dependencies
+# A small chip-style synth in plain Python (standard library only), for clients that can play a WAV but not run the
+# reference synth: every voice and the drums, with levels, soft hits, voice groups, swing, glide and the fast arp,
+# as the spec plays them. Instruments become one of a few waveforms by General MIDI family, with an envelope to
+# match; it won't sound like sq1-player.js, but nothing in the song is left out.
+#   samples = render_audio(song)          # floats, -1..1, mono, at RENDER_RATE
+#   write_wav("song.wav", samples)
+# Pure Python is slow: expect about a second of work per ten seconds of song on a laptop, more on small boards.
+
+RENDER_RATE = 22050
+RENDER_TAIL = 1.0  # seconds after the song for the last notes to ring
+
+# per General MIDI family (program // 8): waveform, pulse width, attack s, decay s (0: held), sustain, release s
+_FAMILY = [
+    ("pulse", 0.25, 0.003, 0.9, 0.0, 0.12),   # piano
+    ("tri", 0.5, 0.002, 0.5, 0.0, 0.15),      # chromatic percussion
+    ("square", 0.5, 0.01, 0, 1.0, 0.06),      # organ
+    ("pulse", 0.125, 0.002, 0.7, 0.0, 0.1),   # guitar
+    ("tri", 0.5, 0.004, 0.9, 0.3, 0.06),      # bass
+    ("saw", 0.5, 0.06, 0, 1.0, 0.18),         # strings
+    ("saw", 0.08, 0.0, 0, 1.0, 0.25),         # ensemble
+    ("square", 0.5, 0.02, 0, 0.9, 0.08),      # brass
+    ("pulse", 0.25, 0.02, 0, 0.9, 0.07),      # reed
+    ("tri", 0.5, 0.03, 0, 1.0, 0.1),          # pipe
+    ("square", 0.5, 0.005, 0, 1.0, 0.06),     # synth lead
+    ("tri", 0.5, 0.2, 0, 1.0, 0.4),           # synth pad
+    ("pulse", 0.33, 0.01, 0, 0.8, 0.2),       # synth effects
+    ("pulse", 0.25, 0.003, 0.6, 0.0, 0.12),   # ethnic
+    ("tri", 0.5, 0.001, 0.25, 0.0, 0.1),      # percussive
+    ("noise", 0.5, 0.01, 0.4, 0.0, 0.1),      # sound effects
+]
+
+
+def _note_samples(prog, pitch, dur, rate, glide_from=None, arp=None, rnd=None):
+    """One note: a list of floats (-1..1), dur seconds plus its release."""
+    import math
+    wave, duty, att, dec, sus, rel = _FAMILY[prog // 8]
+    if prog // 8 == 6:  # ensemble: the attack is slow, the "sustain" is the waveform's own
+        att = 0.08
+    n_on, n = max(1, int(dur * rate)), max(1, int(dur * rate)) + int(rel * rate)
+    hz = lambda p: 440.0 * 2 ** ((p - 69) / 12)
+    out, ph = [0.0] * n, 0.0
+    gt = min(GLIDE_MAX, GLIDE_SEC + GLIDE_PER * abs(pitch - glide_from), dur / 2) if glide_from is not None and not arp else 0
+    step_n = max(1, int(arp[0] / 1000 * rate)) if arp else 0
+    inc = hz(pitch) / rate
+    held = 0.0
+    for i in range(n):
+        t = i / rate
+        if arp:  # fast arp: the pitch jumps to each step's offset (no new attack)
+            inc = hz(pitch + arp[1][(i // step_n) % len(arp[1])]) / rate
+        elif gt and t < gt:  # glide: from the earlier pitch, linearly in pitch
+            inc = hz(glide_from + (pitch - glide_from) * t / gt) / rate
+        elif gt:
+            inc = hz(pitch) / rate
+            gt = 0
+        ph = (ph + inc) % 1.0
+        if wave == "square" or wave == "pulse":
+            v = 1.0 if ph < duty else -1.0
+        elif wave == "tri":
+            v = 4.0 * abs(ph - 0.5) - 1.0
+        elif wave == "saw":
+            v = 2.0 * ph - 1.0
+        else:
+            v = rnd.uniform(-1.0, 1.0)
+        if i < n_on:  # the envelope: attack, then a decay towards sustain (or held)
+            a = min(1.0, t / att) if att else 1.0
+            a *= (sus + (1 - sus) * math.exp(-t / dec)) if dec else sus
+            held = a
+        else:
+            a = held * (1 - (i - n_on) / max(1, n - n_on))
+        out[i] = v * a
+    return out
+
+
+def _drum_samples(k, rate, rnd):
+    """One kit sound (0 kick ... 7 crash), as floats."""
+    import math
+    lens = [0.25, 0.18, 0.05, 0.3, 0.15, 0.08, 0.08, 1.2]
+    n = int(lens[k] * rate)
+    out = [0.0] * n
+    ph, hp = 0.0, 0.0
+    for i in range(n):
+        t = i / rate
+        if k == 0:  # kick: a sine falling from 150 to 50 Hz
+            ph += (50 + 100 * math.exp(-t / 0.03)) / rate
+            out[i] = math.sin(2 * math.pi * ph) * math.exp(-t / 0.09)
+        elif k == 1:  # snare: noise and a 180 Hz body
+            ph += 180 / rate
+            out[i] = (0.6 * rnd.uniform(-1, 1) + 0.5 * math.sin(2 * math.pi * ph)) * math.exp(-t / 0.05)
+        elif k in (2, 3, 7):  # hats and crash: noise, high-passed (a difference of samples)
+            x = rnd.uniform(-1, 1)
+            v, hp = x - hp, x
+            out[i] = 0.6 * v * math.exp(-t / (0.015 if k == 2 else 0.09 if k == 3 else 0.45))
+        elif k == 4:  # clap: three quick bursts of noise
+            burst = 0 <= (t % 0.012) < 0.006 and t < 0.036 or t >= 0.036
+            out[i] = rnd.uniform(-1, 1) * math.exp(-max(0, t - 0.03) / 0.04) * (1 if burst else 0.2)
+        else:  # blocks: short sine tones a fifth apart
+            ph += (392 if k == 5 else 587) / rate
+            out[i] = math.sin(2 * math.pi * ph) * math.exp(-t / 0.025)
+    return out
+
+
+def render_audio(song, rate=RENDER_RATE, passes=1):
+    """The song as audio: a list of floats (-1..1), mono, `passes` times through (loop it only if loops(song)), plus
+    RENDER_TAIL seconds for the last notes. Turned down if it would clip, never up."""
+    import random
+    rnd = random.Random(1)
+    step = 60 / song["bpm"] / song["spq"]
+    total = song_length(song)
+    s0 = swung_step(song, 0)
+    at = lambda st: (swung_step(song, st) - s0) * step  # a stored step's time in seconds, from the first step
+    pass_sec = at(total)
+    buf = [0.0] * (int((pass_sec * passes + RENDER_TAIL) * rate) + 1)
+
+    def add(samples, t, gain):
+        i0 = int(t * rate)
+        for j, v in enumerate(samples[:len(buf) - i0]):
+            buf[i0 + j] += v * gain
+
+    # the mix: as the reference synth, a voice group counts as one part sharing its level, and with more than two
+    # parts the voices together are scaled by sqrt(2 / parts); drums on their own bus at half level
+    parts = play_parts(song)
+    groups = song.get("groups") or []
+    grouped = {k: ks for ks in groups for k in ks}
+    on = [k for k, v in enumerate(parts) if v["notes"]]
+    n_parts = len({tuple(grouped[k]) if k in grouped else (k,) for k in on})
+    bus = (2 / n_parts) ** 0.5 if n_parts > 2 else 1.0
+    for k, v in enumerate(parts):
+        if not v["notes"]:
+            continue
+        g = grouped.get(k)
+        share = 1.0 if not g or song["parts"][g[0]].get("fast") else 1 / len([x for x in g if song["parts"][x]["notes"]]) ** 0.5
+        gain = 0.3 * bus * share * level_gain(v.get("level"))
+        froms = glide_froms(v)
+        for p_i in range(passes):
+            off = p_i * pass_sec
+            for n, fr in zip(v["notes"], froms):
+                s, l, p = n[0], n[1], n[2]
+                arp = n[3] if len(n) > 3 else None
+                add(_note_samples(v["voice"], p, at(s + l) - at(s), rate, fr if (p_i or s) else None, arp, rnd), off + at(s), gain)
+    kit = {}
+    dgain = 0.5 * level_gain(song["drums"].get("level"))
+    for p_i in range(passes):
+        for st, k, soft in drum_events(song, total):
+            if k not in kit:
+                kit[k] = _drum_samples(k, rate, rnd)
+            add(kit[k], p_i * pass_sec + at(st), dgain * (SOFT_GAIN if soft else 1.0))
+    peak = max((abs(x) for x in buf), default=0)
+    if peak > 0.95:
+        buf = [x * 0.95 / peak for x in buf]
+    return buf
+
+
+def write_wav(path, samples, rate=RENDER_RATE):
+    """Samples (floats, -1..1) as a 16-bit mono WAV."""
+    import array, sys, wave
+    a = array.array("h", (max(-32767, min(32767, int(x * 32767))) for x in samples))
+    if sys.byteorder == "big":
+        a.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(a.tobytes())
+
+
 def cmd_info(args):
     midi = parse_midi(args.midi)
     print(f"{args.midi}: {midi.ntracks} tracks, {midi.division} ticks/quarter, "
@@ -1931,6 +2214,7 @@ def cmd_encode(args):
         has_drums = any(n.channel == 9 for n in midi.notes)
         bars = 0 if args.drums == "none" else (2 if has_drums else 0) if args.drums == "auto" else int(args.drums)
         chords = [k - 1 for k in (args.chords or []) if 1 <= k <= MAXVOICES]
+        bottoms = [k - 1 for k in (args.bottom or []) if 1 <= k <= MAXVOICES]
         if args.split:
             keys = auto_voices(midi_rows(midi))
             picks = [(lambda n, k=k: (n.track, n.channel) == k) for k in keys]
@@ -1942,7 +2226,7 @@ def cmd_encode(args):
             def build(spq, report):
                 song = song_from_midi(midi, spq, drums_bars=bars, min_rest=args.min_rest, bpm=args.bpm, report=report,
                                       patterns=args.patterns, meter=not args.no_meter, picks=picks, instruments=instruments,
-                                      chords=chords)
+                                      chords=chords, bottoms=bottoms)
                 report["split"] = keys
                 return song
         else:
@@ -1952,7 +2236,7 @@ def cmd_encode(args):
                 return song_from_midi(midi, spq, picks[0], picks[1], bars, args.min_rest, args.bpm,
                                       DEFAULT_VOICE if args.voice is None else args.voice,
                                       DEFAULT_VOICE2 if args.voice2 is None else args.voice2,
-                                      report, args.patterns, not args.no_meter, chords=chords)
+                                      report, args.patterns, not args.no_meter, chords=chords, bottoms=bottoms)
         grid_lines = []
         if args.grid == "auto":
             trials = grid_trials(midi, build, picks, bars)
@@ -1971,7 +2255,7 @@ def cmd_encode(args):
         if args.bar:
             song["bar"] = 0 if args.bar == 4 * grid else args.bar
         if args.loop:
-            song["loop"] = True
+            song["loop"] = True  # (dropped below if a pass is under MIN_LOOP_SECONDS)
         if args.message and clean_message(args.message):
             song["message"] = clean_message(args.message)
         if args.swing:
@@ -1983,15 +2267,23 @@ def cmd_encode(args):
                 song["parts"][k - 1]["glide"] = True
         for k in args.fast_arp or []:  # a chord voice's group: k is its first voice
             if any(ks[0] == k - 1 for ks in song.get("groups") or []):
-                song["parts"][k - 1]["fast"] = max(1, min(255, args.fast_ms))
+                song["parts"][k - 1]["fast"] = max(FAST_MIN, min(255, args.fast_ms))
         literalize(song)  # the drums cut the way the composer cuts them
+        if song.get("loop") and pass_seconds(song) < MIN_LOOP_SECONDS:
+            del song["loop"]
+            print(f"   (not marked to loop: a pass under {MIN_LOOP_SECONDS} s isn't looped by players)")
         if args.no_truncate:
             payload, cut = encode_song(stored_of(song))[0], 0
         else:
             name_bytes = len(args.name.encode("utf-8")) if args.name is not None else DEFAULT_NAME_BYTES
             budget = datagram_budget(name_bytes)
             song, payload, cut = fit_text(song, budget if args.datagram else args.text_limit, args.datagram)
-        dec = decode_song(payload)
+        dec = decode_song(payload, own=True)
+        if not song_length(dec):
+            raise SystemExit(f"{path}: nothing to encode (no notes or drum hits)")
+        if pass_seconds(dec) > MAX_SECONDS:
+            raise SystemExit(f"{path}: runs {pass_seconds(dec) / 60:.1f} minutes, over the {MAX_SECONDS // 60}-minute limit players accept; "
+                             "let it be cut to fit (drop --no-truncate) or raise the tempo")
         text = to_text(payload)
         stem = os.path.splitext(os.path.basename(path))[0]
         outdir = args.outdir or os.path.dirname(os.path.abspath(path))
@@ -2058,6 +2350,19 @@ def cmd_decode(args):
             print(line)
 
 
+def cmd_render(args):
+    payload = parse_payload_arg(args.payload)
+    try:
+        song = decode_song(payload)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    passes = args.passes if args.passes else (2 if loops(song) else 1)
+    t0 = time.time()
+    samples = render_audio(song, args.rate, passes)
+    write_wav(args.output, samples, args.rate)
+    print(f"{len(samples) / args.rate:.1f} s ({passes} pass{'es' if passes > 1 else ''}) in {time.time() - t0:.1f} s -> {args.output}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="meshseq: little sequences for one MeshCore message (sq1, experimental)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -2100,6 +2405,8 @@ def main(argv=None):
                    help=f"with --fast-arp: milliseconds per step, 1-255 (default {FAST_MS}: 50 a second)")
     p.add_argument("--message", metavar="TEXT",
                    help=f"a line of text that travels with the song (up to {MESSAGE_MAX} characters)")
+    p.add_argument("--bottom", type=int, nargs="+", metavar="VOICE",
+                   help="these voices take the bottom note at each moment (a bass line under chords), not the top")
     p.add_argument("--chords", type=int, nargs="+", metavar="VOICE",
                    help="these voices (1-10) keep every note, as a voice group, instead of the top note")
     p.add_argument("--split", action="store_true",
@@ -2125,6 +2432,13 @@ def main(argv=None):
     p.add_argument("-o", "--output", default="decoded.mid")
     p.add_argument("--dump", action="store_true")
     p.set_defaults(func=cmd_decode)
+
+    p = sub.add_parser("render", help="render a sequence to a WAV (a small chip-style synth, no dependencies)")
+    p.add_argument("payload", help='"sq1:..." text, hex, or a .bin file')
+    p.add_argument("-o", "--output", default="decoded.wav")
+    p.add_argument("--rate", type=int, default=RENDER_RATE, help=f"sample rate (default {RENDER_RATE})")
+    p.add_argument("--passes", type=int, default=0, help="times through (default: 2 if it loops, else 1)")
+    p.set_defaults(func=cmd_render)
 
     args = ap.parse_args(argv)
     args.func(args)
