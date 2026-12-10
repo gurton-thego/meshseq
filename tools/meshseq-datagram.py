@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """meshseq-datagram.py - send and receive sq1 sequences as MeshCore channel datagrams, for testing.
 
-EXPERIMENTAL, like the sq1 codec. A test tool, not part of the format.
+A test tool, not part of the format.
 
 A channel datagram carries the sq1 bytes as they are (no basE91). It starts with the envelope MCO Advanced uses for
 its channel formats (docs/CHANNEL_APP_DATA.md in HDDen/meshcore-open): the sender's name, then a format byte (0x44:

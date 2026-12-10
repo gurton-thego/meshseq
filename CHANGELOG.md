@@ -1,7 +1,53 @@
 # Changelog
 
-meshseq follows "pre-1.0 may change": until 1.0, changes that break existing strings are allowed but are listed here.
-At 1.0, codec revision 4 is frozen; after that, new features arrive only as extension blocks that older decoders skip.
+Since 1.0, codec revision 4 is frozen: a string that decodes today decodes the same in every later release, and new
+features arrive only as extension blocks that older decoders skip. Before 1.0, changes that broke existing strings were
+allowed, and are listed below.
+
+## 1.0.0 (2026-12-10)
+
+The format is final. Codec revision 4 is frozen, `sq1:` is the permanent prefix, and 0x0180 datagrams are unchanged
+from 0.11.0: every string and datagram that 0.11.0 reads, 1.0.0 reads the same. The reference synth's recipes and
+levels are unchanged from 0.11.0, so a port of them still matches. What's new is in the editor, meshseq.py's drums and
+a drop-in player page for apps.
+
+Format
+- Frozen: revision 4 as in 0.11.0, with no changes to the bytes. SPEC.md, sq1-player.js and meshseq.py drop
+  "experimental".
+- `SQ1.VERSION` and meshseq.py's `__version__` say 1.0.0; pin the player with `@v1.0.0`.
+
+Editor
+- The header links to the GitHub repository ("source, spec and releases on github"), and the "experimental" line now
+  says the format is stable.
+- Clicking an empty spot on the piano roll adds a note one grid step long; dragging still makes it longer. Right-click
+  (a long press on a phone) adds a note as long as the last one drawn, resized or entered from the keyboard.
+- With several notes selected, dragging one of them moves them all, and dragging one's end changes every length by
+  the same amount. The selection moves with them.
+- Step 0 can be clicked: the start and end markers grab only from the top of the bar strip, and clicking one without
+  dragging sets the cursor there.
+- The recipient settings (the message and loop for recipient) open as a card under their button, like the swing card.
+  With the card closed, a message and the loop show as small badges on the button, so the transport stays one line.
+- A one-voice sequence opens with just voice 1, not an empty voice 2.
+- The swing slider shows just its percentage, at a fixed width, so it doesn't jitter while you drag it.
+- A line above the voice and clean up buttons.
+- 15 more rhythms, 36 in all: reggaeton, techno, electro, baltimore club, boogie, drum n bass, ebm, freestyle, motorik,
+  punk, 3rd wave and surf in 4/4; house (swing 60 on 16ths) and new jack swing (swing on 16ths); and trap on a 1/16
+  triplet grid. The menu lists them A to Z within each time and feel.
+
+meshseq.py
+- `render` plays the drums with the reference synth's recipes, worked out sample by sample, so they sound the same as
+  in sq1-player.js (the clap had come out close to a snare).
+
+Player
+- `site/sq1-embed.html`: a drop-in player page for apps. Bundled beside sq1-player.js and loaded in a hidden web view,
+  it plays an `sq1:` string, a chat message or a datagram from one call (`sq1.play`, `sq1.playDatagram`, `sq1.stop`),
+  with headroom and looping handled, works offline, and reports back through Android, iOS, Flutter or React Native
+  bridges. The README has Android and iOS code.
+
+Docs
+- README and SPEC.md point every app at sq1-player.js, in a hidden web view for native apps, and say not to port
+  meshseq.py's renderer as an app's synth.
+- README: says the format is stable, and invites experiments in extension block types 128-254.
 
 ## 0.11.0 (2026-12-08)
 

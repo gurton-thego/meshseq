@@ -8,7 +8,7 @@ Lossy when converting from MIDI, exact after that: decoding plays back what
 was encoded and nothing is generated or guessed. SPEC.md is the full
 reference; this summary covers the core and the first extensions.
 
-EXPERIMENTAL: the sq1 codec is a work in progress and may change.
+Codec revision 4, frozen at 1.0: later releases add only extension blocks that older decoders skip.
 
 Standard library only (Python 3.8+).
 
@@ -160,7 +160,7 @@ import struct
 from collections import Counter
 from dataclasses import dataclass
 
-__version__ = "0.11.0"  # this release; sq1-player.js has the same as SQ1.VERSION
+__version__ = "1.0.0"  # this release; sq1-player.js has the same as SQ1.VERSION
 REV = 4
 EXT_ARRANGE = 1     # extension block type: drum arrangement
 MAXPATS = 8         # drum patterns in an arrangement, the main one included
@@ -2021,8 +2021,10 @@ def first_bpm(midi):
 # ---------------------------------------------------------------- render: a WAV with no dependencies
 # A small chip-style synth in plain Python (standard library only), for clients that can play a WAV but not run the
 # reference synth: every voice and the drums, with levels, soft hits, voice groups, swing, glide and the fast arp,
-# as the spec plays them. Instruments become one of a few waveforms by General MIDI family, with an envelope to
-# match; it won't sound like sq1-player.js, but nothing in the song is left out.
+# as the spec plays them. The drums are the reference synth's (drumHit in sq1-player.js), worked out sample by
+# sample. Instruments become one of a few waveforms by General MIDI family, with an envelope to match: they won't
+# sound like sq1-player.js, but nothing in the song is left out. Apps should run sq1-player.js (in a web view if
+# need be) rather than port this: that's what keeps a song sounding the same everywhere.
 #   samples = render_audio(song)          # floats, -1..1, mono, at RENDER_RATE
 #   write_wav("song.wav", samples)
 # Pure Python is slow: expect about a second of work per ten seconds of song on a laptop, more on small boards.
@@ -2092,32 +2094,104 @@ def _note_samples(prog, pitch, dur, rate, glide_from=None, arp=None, rnd=None):
     return out
 
 
-def _drum_samples(k, rate, rnd):
-    """One kit sound (0 kick ... 7 crash), as floats."""
+def _exp_env(points, rate, n):
+    """A gain curve from Web Audio-style events: [(time, value, 'set' | 'exp')], held after the last one."""
     import math
-    lens = [0.25, 0.18, 0.05, 0.3, 0.15, 0.08, 0.08, 1.2]
-    n = int(lens[k] * rate)
     out = [0.0] * n
-    ph, hp = 0.0, 0.0
+    pts = sorted(points, key=lambda p: p[0])
+    j, v0, t0 = 0, pts[0][1], 0.0
     for i in range(n):
         t = i / rate
-        if k == 0:  # kick: a sine falling from 150 to 50 Hz
-            ph += (50 + 100 * math.exp(-t / 0.03)) / rate
-            out[i] = math.sin(2 * math.pi * ph) * math.exp(-t / 0.09)
-        elif k == 1:  # snare: noise and a 180 Hz body
-            ph += 180 / rate
-            out[i] = (0.6 * rnd.uniform(-1, 1) + 0.5 * math.sin(2 * math.pi * ph)) * math.exp(-t / 0.05)
-        elif k in (2, 3, 7):  # hats and crash: noise, high-passed (a difference of samples)
-            x = rnd.uniform(-1, 1)
-            v, hp = x - hp, x
-            out[i] = 0.6 * v * math.exp(-t / (0.015 if k == 2 else 0.09 if k == 3 else 0.45))
-        elif k == 4:  # clap: three quick bursts of noise
-            burst = 0 <= (t % 0.012) < 0.006 and t < 0.036 or t >= 0.036
-            out[i] = rnd.uniform(-1, 1) * math.exp(-max(0, t - 0.03) / 0.04) * (1 if burst else 0.2)
-        else:  # blocks: short sine tones a fifth apart
-            ph += (392 if k == 5 else 587) / rate
-            out[i] = math.sin(2 * math.pi * ph) * math.exp(-t / 0.025)
+        while j < len(pts) and pts[j][0] <= t:
+            v0, t0 = pts[j][1], pts[j][0]
+            j += 1
+        if j < len(pts) and pts[j][2] == "exp":
+            t1, v1 = pts[j][0], pts[j][1]
+            out[i] = v0 * (v1 / v0) ** ((t - t0) / (t1 - t0))
+        else:
+            out[i] = v0
     return out
+
+
+def _env_gain(peak, decay, rate, n, attack=0.001):
+    """The reference synth's envGain: 0.0001 up to `peak` over `attack`, then down to 0.0001 over `decay`."""
+    return _exp_env([(0, 0.0001, "set"), (attack, peak, "exp"), (attack + decay, 0.0001, "exp")], rate, n)
+
+
+def _biquad(x, kind, freq, rate, q=1.0):
+    """A Web Audio BiquadFilterNode (highpass or bandpass), by the Web Audio spec's formulas."""
+    import math
+    w = 2 * math.pi * min(freq, rate / 2 * 0.999) / rate
+    cw, sw = math.cos(w), math.sin(w)
+    if kind == "highpass":
+        a = sw / (2 * 10 ** (q / 20))  # Web Audio reads a highpass's Q in dB
+        b0, b1, b2 = (1 + cw) / 2, -(1 + cw), (1 + cw) / 2
+    else:  # bandpass, 0 dB at the centre
+        a = sw / (2 * q)
+        b0, b1, b2 = a, 0.0, -a
+    a0, a1, a2 = 1 + a, -2 * cw, 1 - a
+    b0, b1, b2, a1, a2 = b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
+    y, x1, x2, y1, y2 = [0.0] * len(x), 0.0, 0.0, 0.0, 0.0
+    for i, v in enumerate(x):
+        o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, v, y1, o
+        y[i] = o
+    return y
+
+
+def _osc(shape, freqs, rate):
+    """A band-limited oscillator (sine, triangle or square) following a per-sample frequency list."""
+    import math
+    out, ph, nyq = [0.0] * len(freqs), 0.0, rate / 2
+    for i, f in enumerate(freqs):
+        ph += f / rate
+        x = 2 * math.pi * ph
+        if shape == "sine":
+            out[i] = math.sin(x)
+            continue
+        v, h = 0.0, 1
+        while h * f < nyq:
+            if shape == "square":
+                v += math.sin(h * x) / h
+            else:  # triangle
+                v += (-1) ** ((h - 1) // 2) * math.sin(h * x) / (h * h)
+            h += 2
+        out[i] = v * (4 / math.pi if shape == "square" else 8 / math.pi ** 2)
+    if shape == "square":  # as browsers do, a band-limited square is scaled so its ripple peaks at 1
+        top = max(map(abs, out), default=0) or 1
+        out = [v / top for v in out]
+    return out
+
+
+def _drum_samples(k, rate, rnd):
+    """One kit sound (0 kick ... 7 crash), as floats: the reference synth's recipes (drumHit in sq1-player.js),
+    worked out sample by sample, so the drums sound the same here as in the reference player."""
+    lens = [0.36, 0.22, 0.1, 0.35, 0.26, 0.13, 0.13, 1.15]
+    n = int(lens[k] * rate)
+    t = [i / rate for i in range(n)]
+    noise = lambda: [rnd.uniform(-1, 1) for _ in range(n)]
+    ramp = lambda f0, f1, d: [f0 * (f1 / f0) ** min(1.0, s / d) for s in t]  # an exponential frequency ramp
+    mul = lambda a, b: [x * y for x, y in zip(a, b)]
+    if k == 0:  # kick: a sine falling from 150 to 45 Hz
+        return mul(_osc("sine", ramp(150, 45, 0.12), rate), _env_gain(0.9, 0.3, rate, n))
+    if k == 1:  # snare: high-passed noise plus a short falling triangle
+        a = mul(_biquad(noise(), "highpass", 1200, rate), _env_gain(0.42, 0.16, rate, n))
+        b = mul(_osc("triangle", ramp(220, 160, 0.05), rate), _env_gain(0.32, 0.07, rate, n))
+        return [x + y for x, y in zip(a, b)]
+    if k in (2, 3):  # hats: bright noise, short or long
+        return mul(_biquad(noise(), "highpass", 7000, rate), _env_gain(0.26, 0.045 if k == 2 else 0.3, rate, n))
+    if k == 4:  # clap: three quick bursts of band-passed noise, then a tail
+        ev = [(0, 0.0001, "set")]
+        for dt in (0, 0.011, 0.022):
+            ev += [(dt, 0.5, "set"), (dt + 0.009, 0.06, "exp")]
+        ev += [(0.031, 0.4, "set"), (0.2, 0.0001, "exp")]
+        return mul(_biquad(noise(), "bandpass", 1400, rate, 1.2), _exp_env(ev, rate, n))
+    if k in (5, 6):  # blocks: square blips a fifth apart, band-passed
+        fr = 392 if k == 5 else 587
+        return mul(_biquad(_osc("square", ramp(fr * 1.06, fr, 0.012), rate), "bandpass", fr * 1.5, rate, 1.4),
+                   _env_gain(0.55, 0.07, rate, n))
+    # crash: long washy noise
+    return mul(_biquad(noise(), "highpass", 4500, rate), _env_gain(0.28, 1.1, rate, n, 0.003))
 
 
 def render_audio(song, rate=RENDER_RATE, passes=1):
@@ -2364,7 +2438,7 @@ def cmd_render(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="meshseq: little sequences for one MeshCore message (sq1, experimental)")
+    ap = argparse.ArgumentParser(description="meshseq: little sequences for one MeshCore message (sq1)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("info", help="list tracks and channels in a MIDI file")

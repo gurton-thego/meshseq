@@ -163,7 +163,7 @@ button.primary:hover { background: var(--note); filter: brightness(1.06); }
 .roll-inner { display: grid; grid-template-columns: 60px auto; width: max-content; }
 .roll canvas { display: block; }
 .sticky { position: sticky; left: 0; z-index: 2; background: var(--panel); }
-#grid { touch-action: manipulation; cursor: crosshair; }
+#grid { touch-action: manipulation; cursor: crosshair; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #grid.over-note { cursor: pointer; }
 #grid.over-edge { cursor: ew-resize; }
 .gridwrap, .lanewrap { position: relative; }
@@ -453,9 +453,26 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .pocket .swingbox > .label { display: none; } /* the panel says "swing" itself */
 .songseg #songMore .chev { font-size: 11px; transition: transform .15s; }
 .songseg #songMore[aria-expanded="true"] { border-color: var(--focus); }
+/* the recipient card drops down from its button, like the swing card */
+.songseg { position: relative; }
+.songseg .songdrawer { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: 296px; max-width: calc(100vw - 32px); box-sizing: border-box;
+  flex-direction: column; flex-wrap: nowrap; gap: 12px; margin: 0; padding: 12px 14px 14px;
+  border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); }
+.songseg .songdrawer { align-items: stretch; }
+.songseg .songdrawer > .sd-item { flex: none; max-width: none; }
+.songseg .songdrawer > .sd-recipient { align-items: stretch; }
+.songseg .songdrawer > .sd-recipient .led { width: 100%; justify-content: center; } /* as wide as the message field above it */
+.pocket[data-tab="song"] .songseg { display: block; flex: none; width: 100%; box-sizing: border-box; border-right: 0; }
+.pocket .songseg > #songMore, .pocket .songseg #songChips { display: none; }
+.pocket .songseg .songdrawer { position: static; width: auto; max-width: none; box-shadow: none; border-radius: 14px; }
 .songseg #songMore[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.songchips { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 260px; }
+/* what's set shows as small badges on the recipient button's corner, so the transport never gets wider for them */
+.songseg #songMore { position: relative; }
+.songchips { position: absolute; top: -7px; right: -9px; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; pointer-events: none; }
 .songchips:empty { display: none; }
+.schip.gl { display: inline-flex; align-items: center; padding: 2px; border-radius: 50%; overflow: visible; pointer-events: auto;
+  background: color-mix(in srgb, var(--note) 30%, var(--panel)); box-shadow: 0 0 0 1.5px var(--panel); } /* a message or a loop exists */
+.songseg #songMore .schip.gl .ico { width: 10px; height: 10px; stroke-width: 2.6; }
 .schip, .trk-chip { font: 500 11.5px var(--f-mono); line-height: 1.5; padding: 0 7px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
   background: color-mix(in srgb, var(--vc, var(--note)) 16%, transparent); color: var(--fg); }
 .songdrawer { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: flex-start; padding: 12px 18px 14px; margin-top: -6px;
@@ -463,6 +480,7 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .sd-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sd-label { font-size: 12px; color: var(--muted); }
 .sd-label .cost { color: var(--tie); }
+.sd-message .sd-label:has(.cost:empty) { display: none; }
 .sd-message { flex: 1 1 260px; max-width: 420px; }
 .sd-message input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 5px 11px; font: 500 14px var(--f-mono); color: var(--fg);
   background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; }
@@ -474,7 +492,7 @@ select.lcd { width: auto; max-width: 110px; padding-right: 2px; }
 .swingon { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .swingon .end { font-size: 11.5px; color: var(--muted); }
 .sd-swing.off .swingon .end { opacity: 0.45; }
-.swingrow output { font: 500 13px var(--f-mono); min-width: 9ch; text-align: right; }
+.swingrow output { font: 500 13px var(--f-mono); width: 4ch; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .sd-note { font-size: 12px; color: var(--muted); }
 .sd-swing.off .swingrow { opacity: 0.45; }
 /* a sequence's message in the preview: someone's words, so set as text, and quoted */
@@ -595,7 +613,7 @@ button.big .tglyph { width: 14px; height: 14px; }
 .rhythmrow { display: flex; gap: 4px; min-width: 0; }
 .rhythmrow select { flex: 1 1 0; min-width: 0; min-height: 30px; font-size: 12.5px; padding: 2px 6px; border-radius: 9px; }
 .rhythmrow #rhythm { flex-grow: 1.6; }
-.addrow { display: flex; border-bottom: 1.5px solid var(--line); }
+.addrow { display: flex; border-bottom: 1.5px solid var(--line); position: relative; box-shadow: 0 -1.5px 0 var(--line); } /* top line drawn as a shadow so it merges with the last voice's bottom border instead of doubling it */
 .addrow .addtrack { border-bottom: 0; flex: 1 1 auto; min-width: 0; }
 .addrow .addtrack.tidy { flex: none; border-left: 1.5px solid var(--line); }
 .addrow .addtrack:disabled { opacity: 0.45; }
@@ -872,7 +890,8 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
     <span class="wordmark"><h1><span class="logo" role="img" aria-label="meshseq"></span></h1><span class="blob" aria-hidden="true"></span></span>
     <div class="titles">
       <p class="tagline">single-packet musical sequences over LoRa (MeshCore)</p>
-      <p class="wip"><span>experimental: the sq1 codec is a work in progress and may change</span></p>
+      <p class="wip"><span>sq1 1.0: the format is stable</span></p>
+      <p class="repo" style="font-size:13px;font-weight:600;margin:4px 0 0"><a href="https://github.com/gurton-thego/meshseq" target="_blank" rel="noopener" style="color:var(--tie);text-underline-offset:3px">source, spec and releases on github</a></p>
     </div>
     <div class="listen-dock" id="listenDock">
       <section class="listen" id="listenBox" aria-labelledby="listenTitle">
@@ -930,8 +949,17 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <span class="region" title="the bars that loop"><select id="fromBar" aria-label="first bar of the loop"></select>–<select id="toBar" aria-label="last bar of the loop"></select></span>
     </div>
     <div class="tseg songseg">
-      <button id="songMore" type="button" aria-expanded="false" aria-controls="songDrawer" title="settings saved in the text, for whoever receives it"><svg class="ico" data-glyph="recipient"></svg></button>
-      <span class="songchips" id="songChips"></span>
+      <button id="songMore" type="button" aria-expanded="false" aria-controls="songDrawer" title="settings saved in the text, for whoever receives it"><svg class="ico" data-glyph="recipient"></svg><span class="songchips" id="songChips"></span></button>
+      <!-- the recipient card: settings saved in the text for whoever receives it. it drops down from its button, like
+           swing's; on a phone it's part of the song tab -->
+      <section class="songdrawer" id="songDrawer" aria-label="song settings, saved in the text" hidden>
+    <div class="sd-item sd-message"><input id="songMsg" type="text" autocomplete="off" spellcheck="true" placeholder="message: 40 characters max" aria-label="message" aria-describedby="msgCost"><span class="sd-label"><span class="cost" id="msgCost"></span></span></div>
+    <div class="sd-item sd-recipient">
+      <label class="led saved" title="saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"><input id="songLoop" type="checkbox"><i class="lamp"></i><span class="glyphs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>loop for recipient</label>
+    </div>
+    
+      
+      </section>
     </div>
     <div class="tseg">
       <div class="count" id="count">
@@ -960,15 +988,6 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
       <label data-icon="import" class="btn file-btn icon-only">import .mid<input id="midiFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"></label>
       <button data-icon="trash" id="clearAll" class="accent icon-only" type="button">clear all</button>
     </div>
-  </section>
-  <!-- the song drawer: settings saved in the text that are about the whole song, for whoever receives it. each is off
-       until it's used and says what it costs. on a phone it's part of the song tab -->
-  <section class="songdrawer" id="songDrawer" aria-label="song settings, saved in the text" hidden>
-    <div class="sd-item sd-recipient"><span class="sd-label">for whoever receives it</span>
-      <label class="led saved" title="saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"><input id="songLoop" type="checkbox"><i class="lamp"></i><span class="glyphs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>loop for recipient</label>
-    </div>
-    <div class="sd-item sd-message"><label class="sd-label" for="songMsg">message <span class="cost" id="msgCost"></span></label>
-      <input id="songMsg" type="text" autocomplete="off" spellcheck="true" placeholder="40 characters max." aria-describedby="msgCost"></div>
   </section>
   <div class="importbar" id="importBar">
     <div class="import-head" id="importHead" hidden>
@@ -1149,7 +1168,7 @@ button.toggle[aria-pressed="true"] { background: var(--note); border-color: var(
 
   <div class="helpbox">
   <details class="hint" id="kpHint" hidden><summary>play a key to add that note after the selected one. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>piano key</dt><dd>add that note after the selected one, at the length picked</dd><dt>rest</dt><dd>add a pause the same way</dd><dt>shorter · longer</dt><dd>change the selected note or rest</dd><dt>− · +</dt><dd>switch octaves</dd><dt>delete</dt><dd>remove the selected note; what follows moves up</dd></dl></div><div class="cmdgroup"><h3>several at once</h3><dl><dt>select, or <kbd>shift</kbd> + tap</dt><dd>pick a range of notes</dd><dt>copy · paste</dt><dd>paste goes after the selection, or replaces a range</dd><dt>delete · shorter · longer</dt><dd>act on the whole range</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>a</kbd> <kbd>w</kbd> <kbd>s</kbd> … <kbd>j</kbd></dt><dd>piano keys</dd><dt><kbd>r</kbd></dt><dd>rest</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>shorter, longer</dd><dt><kbd>z</kbd> <kbd>x</kbd></dt><dd>octave down, up</dd><dt><kbd>←</kbd> <kbd>→</kbd> · <kbd>shift</kbd></dt><dd>move · extend the range</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd> · <kbd>backspace</kbd></dt><dd>copy, cut, paste · delete</dd><dt><kbd>space</kbd></dt><dd>play from the selected note</dd></dl></div></div><p class="cmdnote">the copy is shared with the piano roll.</p></details>
-  <details class="hint" id="rollHint"><summary>click to add a note, drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>drums | keys, or <kbd>k</kbd></dt><dd>swap the drums under the notes for keys that play notes in at the cursor: <kbd>a</kbd> to <kbd>j</kbd> type them, <kbd>r</kbd> adds a rest, <kbd>[</kbd> <kbd>]</kbd> change the length, <kbd>z</kbd> <kbd>x</kbd> the octave</dd><dt>click an empty spot</dt><dd>add a note (drag across to make it longer)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add or delete</dd><dt>scroll up · down</dt><dd>reach higher or lower notes; a voice's notes stay within 29 semitones, so the rows narrow as notes go in</dd><dt>−12 −1 +1 +12</dt><dd>transpose the whole voice being edited</dd><dt>show all notes</dt><dd>see the other voices faded behind this one, for lining up chords; notes outside this voice's range show as ticks on the top or bottom edge</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>drag the first ▼ on the bar strip</dt><dd>start the sequence partway into the first bar, for a tune with a pickup; that bar becomes bar 0</dd><dt>drag the last ▼</dt><dd>where the sequence ends and a loop starts over: drag it later for silence at the end (a whole bar, say, for an even loop). it stops at the last note</dd><dt>voice / all tracks</dt><dd>what the selection covers: the voice being edited, or every voice and the drums</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>◀ ▶</dt><dd>move the selected notes a grid step earlier or later (shift: a bar; keys: <kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>); they trim what they land on</dd><dt>▲ ▼</dt><dd>move the selected notes a semitone (shift: an octave), in this voice or all voices</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>drums</h3><dl><dt>click or drag across cells</dt><dd>add or remove hits (a click goes full → soft → off)</dd><dt>click a drum name</dt><dd>hear that sound</dd><dt>drag across the pattern strip</dt><dd>select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶; double-click a lettered block to select just that slot</dd><dt>all tracks</dt><dd>a selection on the bar strip takes the drums along with every voice</dd><dt>the letters</dt><dd>how the drums are stored: each different stretch is a pattern, and a repeat costs next to nothing</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate, or <kbd>ctrl</kbd> <kbd>d</kbd></dt><dd>copy the selection over the stretch right after it, replacing what was there; the copy is selected, ready to duplicate again</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd><dt>level</dt><dd>turn a voice or the drums down; saved in the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>ctrl</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>move the selected notes a grid step (add <kbd>shift</kbd>: a bar)</dd><dt><kbd>alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>move the selected notes a semitone (add <kbd>shift</kbd>: an octave)</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
+  <details class="hint" id="rollHint"><summary>click to add a note (right-click: as long as the last), drag to move or resize it. <span class="more"><span class="show">all commands</span><span class="hide">hide</span></span></summary><div class="cmdgrid"><div class="cmdgroup"><h3>notes</h3><dl><dt>drums | keys, or <kbd>k</kbd></dt><dd>swap the drums under the notes for keys that play notes in at the cursor: <kbd>a</kbd> to <kbd>j</kbd> type them, <kbd>r</kbd> adds a rest, <kbd>[</kbd> <kbd>]</kbd> change the length, <kbd>z</kbd> <kbd>x</kbd> the octave</dd><dt>click an empty spot</dt><dd>add a note one grid step long (drag across to make it longer)</dd><dt>right-click an empty spot</dt><dd>add a note as long as the last one you made or resized (on the roll or from the keys)</dd><dt>drag a note</dt><dd>move it</dd><dt>drag its right edge</dt><dd>resize it</dd><dt>click a note</dt><dd>delete it</dd><dt>tap</dt><dd>on a touchscreen: add (one grid step) or delete; a long press adds one as long as the last note you made or resized, here or in the keyboard</dd><dt>scroll up · down</dt><dd>reach higher or lower notes; a voice's notes stay within 29 semitones, so the rows narrow as notes go in</dd><dt>−12 −1 +1 +12</dt><dd>transpose the whole voice being edited</dd><dt>show all notes</dt><dd>see the other voices faded behind this one, for lining up chords; notes outside this voice's range show as ticks on the top or bottom edge</dd></dl></div><div class="cmdgroup"><h3>selection</h3><dl><dt>drag the bar strip</dt><dd>select a stretch of time</dd><dt>drag the first ▼ on the bar strip</dt><dd>start the sequence partway into the first bar, for a tune with a pickup; that bar becomes bar 0</dd><dt>drag the last ▼</dt><dd>where the sequence ends and a loop starts over: drag it later for silence at the end (a whole bar, say, for an even loop). it stops at the last note</dd><dt>voice / all tracks</dt><dd>what the selection covers: the voice being edited, or every voice and the drums</dd><dt>copy · cut · paste · delete</dt><dd>act on the selection</dd><dt>◀ ▶</dt><dd>move the selected notes a grid step earlier or later (shift: a bar; keys: <kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>); they trim what they land on</dd><dt>▲ ▼</dt><dd>move the selected notes a semitone (shift: an octave), in this voice or all voices</dd><dt>paste</dt><dd>replaces what's there from the cursor, then moves the cursor past it</dd></dl></div><div class="cmdgroup"><h3>drums</h3><dl><dt>click or drag across cells</dt><dd>add or remove hits (a click goes full → soft → off)</dd><dt>click a drum name</dt><dd>hear that sound</dd><dt>drag across the pattern strip</dt><dd>select a stretch of the drums for copy, cut, paste, delete, duplicate and ◀ ▶; double-click a lettered block to select just that slot</dd><dt>all tracks</dt><dd>a selection on the bar strip takes the drums along with every voice</dd><dt>the letters</dt><dd>how the drums are stored: each different stretch is a pattern, and a repeat costs next to nothing</dd></dl></div><div class="cmdgroup"><h3>playback</h3><dl><dt><kbd>space</kbd></dt><dd>play or stop, from the cursor</dd><dt>loop + bars</dt><dd>repeat just that range of bars</dd><dt>duplicate, or <kbd>ctrl</kbd> <kbd>d</kbd></dt><dd>copy the selection over the stretch right after it, replacing what was there; the copy is selected, ready to duplicate again</dd><dt>mute · solo · metronome</dt><dd>change what you hear, never the text</dd><dt>level</dt><dd>turn a voice or the drums down; saved in the text</dd></dl></div><div class="cmdgroup keys"><h3>keyboard</h3><dl><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>move the cursor (<kbd>ctrl</kbd> for a whole bar)</dd><dt><kbd>shift</kbd> + arrows</dt><dd>extend the selection</dd><dt><kbd>home</kbd> <kbd>end</kbd></dt><dd>start or end of the song</dd><dt><kbd>ctrl</kbd> <kbd>c</kbd> <kbd>x</kbd> <kbd>v</kbd></dt><dd>copy, cut, paste</dd><dt><kbd>delete</kbd></dt><dd>delete the selection</dd><dt><kbd>alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>move the selected notes a grid step (add <kbd>shift</kbd>: a bar)</dd><dt><kbd>alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>move the selected notes a semitone (add <kbd>shift</kbd>: an octave)</dd><dt><kbd>ctrl</kbd> <kbd>a</kbd> · <kbd>esc</kbd></dt><dd>select everything · deselect</dd><dt><kbd>ctrl</kbd> <kbd>z</kbd> · <kbd>y</kbd></dt><dd>undo · redo</dd></dl></div></div><p class="cmdnote">a selection takes the notes that start inside it; a note held over from before stays put. each voice plays one note at a time, so a new note trims whatever it overlaps.</p></details>
   </div>
 
   <nav class="pocketbar" id="pocketBar" aria-label="transport and sections">
@@ -1203,6 +1222,7 @@ const GLYPHS = {
   drum: '<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v9c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 11.5c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5-7.5-4z"/>',
   keys: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M7.5 5v14M12 5v14M16.5 5v14"/>',
+  message: '<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5v-3.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7 10h10M7 13.5h6"/>',
   recipient: '<rect x="2.5" y="6" width="12" height="9.5" rx="1.5"/><path d="M2.8 7l5.7 4.6L14.2 7"/><circle cx="18.6" cy="9.2" r="2.1"/><path d="M15.2 18.5c0-2.3 1.5-4 3.4-4s3.4 1.7 3.4 4"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/>',
@@ -2162,7 +2182,9 @@ const TOO_MANY_VOICES = "that would need more than the 10 voices a sequence can 
 // a pass under MIN_LOOP_SECONDS is never marked to loop: players wouldn't loop it anyway
 const noShortLoop = (x) => x.loop && passSeconds(withEnd(x)) < MIN_LOOP_SECONDS ? { ...x, loop: false } : x;
 const encodeEd = (x) => encodeSong(splitChords(storedOf(withEnd(bakeArps(noShortLoop(x))))));
-const decodeEd = (b) => joinChords(musicalOf(decodeBytes(b)));
+// a sequence read in shows only the voices it has: the empty voice 2 a one-voice sequence decodes with is dropped
+const dropEmptyTail = (x) => { while (x.parts.length > 1 && !x.parts[x.parts.length - 1].notes.length && !x.parts[x.parts.length - 1].end) x.parts.pop(); return x; };
+const decodeEd = (b) => dropEmptyTail(joinChords(musicalOf(decodeBytes(b))));
 // the start marker can't sit after a note: if one lands before it (pasted, typed in the keyboard view), the marker moves back
 function fitPickup(x) {
   const lead = leadOf(x); if (!lead) { if (x.pickup) delete x.pickup; return x; }
@@ -2204,7 +2226,8 @@ function applyTheme() {
   for (const b of $("themeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.themeChoice === t));
 }
 if (prefs.text === 140) prefs.text = 130; // the old default
-let drawLen = 2;
+let drawLen = 2; // the keys drawer's and the keyboard view's note length
+let rollLen = 1; // the last note's length, drawn or resized on the roll or entered from the keys: a right-click (or a long press) draws it
 const undoStack = beforeLink ? [beforeLink] : [], redoStack = [];
 let keepSaved = !!beforeLink; // the saved work isn't replaced by the empty editor until something is done in it
 let drag = null, hover = null, imported = null, playing = null, audio = null;
@@ -2388,6 +2411,7 @@ function stepKey(a) {
     if (!inRange(p)) { say(`${nn(p)} is too far from this voice's other notes: a voice spans at most 29 semitones.`); return; }
     if (at + drawLen > MAX_STEPS) { say("that's the end of the editor."); return; }
     if (change(() => { state.notes = resolveInsert(state.notes, { s: at, l: drawLen, p }); })) {
+      rollLen = drawLen; // the last note made, for a right-click or long press on the roll
       stepLast = { s: at, e: at + drawLen }; park(at + drawLen); showPitch(p);
       say(`${nn(p)}, ${durName(drawLen)}, at ${posName(at)}. the cursor moved on to ${posName(at + drawLen)}.`);
     }
@@ -2426,7 +2450,7 @@ function kpKey(a) {
   if (a.k !== undefined) {
     const p = (kbOct + 1) * 12 + a.k;
     if (!inRange(p)) { $("status").textContent = `${nn(p)} is too far from this voice's other notes: a voice spans at most 29 semitones. move those notes (transpose) to make room.`; return; }
-    kpEdit((ts) => { ts.splice(kpSel + 1, 0, { rest: false, l: drawLen, p }); return kpSel + 1; });
+    kpEdit((ts) => { ts.splice(kpSel + 1, 0, { rest: false, l: drawLen, p }); return kpSel + 1; }); rollLen = drawLen;
     preview(p);
   } else if (a.rest) {
     kpEdit((ts) => { ts.splice(kpSel + 1, 0, { rest: true, l: drawLen }); return kpSel + 1; });
@@ -2440,7 +2464,7 @@ function kpKey(a) {
     kpEdit((ts) => { ts.splice(kpSel, 1); return kpSel - 1; });
   } else if (a.dur) {
     if (kpHasRange()) { const [r0, r1] = kpRange(); kpEdit((ts) => { for (let q = r0; q <= r1; q++) ts[q].l = nextDur(ts[q].l, a.dur); }); }
-    else if (t) { const l = nextDur(t.l, a.dur); kpEdit((ts) => { ts[kpSel].l = l; }); drawLen = l; }
+    else if (t) { const l = nextDur(t.l, a.dur); kpEdit((ts) => { ts[kpSel].l = l; }); drawLen = l; if (!t.rest) rollLen = l; }
     else drawLen = nextDur(drawLen, a.dur);
     buildLengths(); render();
   } else if (a.oct) {
@@ -2708,12 +2732,15 @@ function syncControls() {
   { const short = passSeconds(withEnd(song)) < MIN_LOOP_SECONDS; $("songLoop").disabled = short;
     $("songLoop").closest("label").title = short ? "under a second long: players don't loop anything that short (it would buzz), so it plays once" : "saved in the text: whoever plays it hears it repeat until they stop it. playback here isn't affected"; }
   if (document.activeElement !== $("songMsg") && $("songMsg").value !== (song.message || "")) $("songMsg").value = song.message || "";
+  { const t = $("songMsg").value ? "add a text message to this sequence - 40 characters max." : ""; // once the placeholder is hidden, hover says what the field is
+    if ($("songMsg").title !== t) $("songMsg").title = t; }
   $("msgCost").textContent = song.message ? `· ${utf8Encode(song.message).length + 2} bytes` : ""; // costs show only when something adds bytes
   // swing (type 8): 8ths or 16ths. it does nothing on a triplet grid, or where the grid is coarser than what swings
   const sv = song.swing || 0, s16 = !!song.swing16, trip = song.spq % 3 === 0;
   const can = (n) => !trip && Number.isInteger(song.spq / (n === 16 ? 4 : 2)), dead = !can(s16 ? 16 : 8);
   if (document.activeElement !== $("songSwing")) $("songSwing").value = sv;
-  $("swingVal").textContent = swingName(sv); $("swingCost").textContent = sv ? (s16 ? "· 4 bytes" : "· 3 bytes") : "";
+  // just the number, in a fixed width, so the row holds still while sliding
+  $("swingVal").textContent = `${sv}%`; $("swingCost").textContent = sv ? (s16 ? "· 4 bytes" : "· 3 bytes") : "";
   { const b = $("swingBtn"); b.textContent = sv ? `${sv}%` : "off"; if (sv && s16) { const m = document.createElement("small"); m.textContent = "16ths"; b.append(m); } } $("swingBtn").title = sv ? `swing ${swingName(sv)}, on ${s16 ? "16ths" : "8ths"}` : "swing: off (straight)";
   $("songSwing").disabled = dead && !sv;
   for (const btn of $("swingOn").children) { const n = +btn.dataset.sw; btn.setAttribute("aria-pressed", String((n === 16) === s16)); btn.disabled = !can(n) && (n === 16) !== s16; }
@@ -2755,6 +2782,7 @@ function roundRect(g, x, y, w, h, r) {
 }
 function viewNotes() {
   if (!drag || drag.type === "tap" || (drag.type === "move" && !drag.moved)) return state.notes;
+  if (drag.group) return drag.moved ? placeGroup(state.notes, drag.group) : state.notes;
   return resolveInsert(state.notes, drag.note);
 }
 
@@ -3230,8 +3258,10 @@ const stripStep = (e) => {
 // the start marker: dragging it within the first bar sets a pickup. it stops at the first note (notes never move)
 let markerDrag = null;
 const stripX = (e) => { const c = $("strip"), r = c.getBoundingClientRect(); return e.clientX - r.left + (parseFloat(c.style.left) || 0); };
-const nearMarker = (e) => Math.abs(stripX(e) - Math.max(6, leadOf(song) * CW)) <= 9;
-const nearEnd = (e) => Math.abs(stripX(e) - songLength(viewSong()) * CW) <= 9;
+// the markers grab from the top of the strip, where their ▼ is drawn; lower down, the strip selects as anywhere else
+const onMarkerRow = (e) => e.clientY - $("strip").getBoundingClientRect().top <= 13;
+const nearMarker = (e) => onMarkerRow(e) && Math.abs(stripX(e) - Math.max(6, leadOf(song) * CW)) <= 9;
+const nearEnd = (e) => onMarkerRow(e) && Math.abs(stripX(e) - songLength(viewSong()) * CW) <= 9;
 // the end marker. the sequence is as long as its longest part; the marker can make it longer, with silence at the
 // end (stored as a trailing rest in voice 1, and silent drum slots), but never cut a note or a drum hit off: it stops
 // at the end of what's written. song.endAt, editor only
@@ -3271,19 +3301,27 @@ function pickupNote() {
 $("strip").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   e.preventDefault(); $("strip").setPointerCapture(e.pointerId);
-  if (nearEnd(e) && !(leadOf(song) === 0 && songLength(viewSong()) === 0)) { markerDrag = { prev: snapshot(), end: songLength(song), at: songLength(song), min: naturalEnd() }; return; }
-  if (nearMarker(e)) { markerDrag = { prev: snapshot(), lead: leadOf(song) }; return; }
+  // (a marker press that never drags becomes a click on the strip there: see endStrip)
+  const press = { x0: e.clientX, st: stripStep(e), shift: e.shiftKey, still: true };
+  if (nearEnd(e) && !(leadOf(song) === 0 && songLength(viewSong()) === 0)) { markerDrag = { prev: snapshot(), end: songLength(song), at: songLength(song), min: naturalEnd(), ...press }; return; }
+  if (nearMarker(e)) { markerDrag = { prev: snapshot(), lead: leadOf(song), ...press }; return; }
   const st = stripStep(e);
   selTarget = "notes";
   if (e.shiftKey) sel.head = st; else sel.anchor = sel.head = st;
   stripDrag = true; drawRoll(); syncSelBar();
 });
 $("strip").addEventListener("pointermove", (e) => {
+  if (markerDrag && markerDrag.still) { if (Math.abs(e.clientX - markerDrag.x0) < 4) return; markerDrag.still = false; }
   if (markerDrag && markerDrag.end != null) { const at = clamp(stripStep(e), markerDrag.min, MAX_STEPS); if (at !== markerDrag.at) { markerDrag.at = at; drawStrip(lastRoll.steps); say(`end at ${posName(at)}${at > markerDrag.min ? `: ${at - markerDrag.min} steps of silence after the last note` : ""}.`); } return; }
   if (markerDrag) { const before = leadOf(song); setLead(stripStep(e)); if (leadOf(song) !== before) render(); return; }
   if (!stripDrag) { $("strip").style.cursor = nearMarker(e) || nearEnd(e) ? "ew-resize" : ""; return; } const st = stripStep(e); if (st !== sel.head) { sel.head = st; drawRoll(); syncSelBar(); } });
 const endStrip = () => {
   stripDrag = null;
+  if (markerDrag && markerDrag.still) { // pressed on a marker without dragging: a click on the strip there
+    const m = markerDrag; markerDrag = null; selTarget = "notes";
+    if (m.shift) sel.head = m.st; else sel.anchor = sel.head = m.st;
+    drawRoll(); syncSelBar(); return;
+  }
   if (markerDrag && markerDrag.end != null) {
     const m = markerDrag; markerDrag = null;
     if (m.at !== m.end) { setEnd(m.at); if (snapshot() !== m.prev) pushUndo(m.prev); say(endNote()); }
@@ -3717,6 +3755,145 @@ fill
 kick   x...x.x.
 snare  o.o.x.o.
 c.hat  ..x...x.
+
+reggaeton · 4/4 · 1/16
+kick   x...x...x...x... x...x...x...x...
+snare  ...x..x....x..x. ...x..x....x..x.
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+hi.blk ..xxx.x..x..x... ..xxx.x..x..x...
+fill
+kick   x...x...x...x...
+snare  ...x..x....x..x.
+c.hat  x.x.x.x.x.x.x.x.
+hi.blk ..xxx.x..x..x.xx
+
+house · 4/4 · 1/16 · swing 60 16ths
+kick   x...x...x...x... x...x...x...x.x.
+c.hat  x.x.x.x.x.x.x.xx x.x.x.x.x.x.x.xx
+clap   ....x.......x... ....x.......x...
+fill
+kick   x...x...x...x...
+c.hat  x.x.x.x.x.x.x.xx
+clap   ....x......x.x.x
+
+techno · 4/4 · 1/16
+kick   x...x...x...x... x...x...x...x...
+snare  ....x.......x... ....x.......x...
+c.hat  xxxxxxxxxxxxxxxx xxxxxxxxxxxxx..x
+o.hat  ................ .............xx.
+fill
+kick   x...x...x.x.xx.x
+snare  ....x.......x...
+c.hat  xxxxxxxxxxxxxxxx
+
+electro · 4/4 · 1/16
+kick   xxoo..x...x..x.. xx....x...x..x..
+snare  ....x.......x... ....x.......x...
+fill
+kick   xx....xoo.x..x..
+snare  ....x.......x.xx
+
+baltimore club · 4/4 · 1/16
+kick   x...x...x..x..x. x...x...x..x..x.
+o.hat  ..oo..oo..oo..oo ..oo..oo..oo..oo
+clap   ....x.......x... ....x.......x...
+fill
+kick   x...x...x.xx.x..
+o.hat  ..oo..oo..oo..o.
+clap   ....x.......x..x
+
+boogie · 4/4 · 1/16
+kick   x.......x....... x.......x.......
+c.hat  ...x..x...x...xx ..xx..x...xx.xx.
+clap   ....x.......x... ....x.......x...
+hi.blk .oo............. .....o..........
+fill
+kick   x.......x.......
+c.hat  ..xx..x...xx.xxx
+clap   ....x.......x...
+hi.blk .....o..........
+
+drum n bass · 4/4 · 1/16
+kick   x.........x..... x.........x.....
+snare  ....x.......x... ....x.......x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.........x.....
+snare  ....x..x.x..x...
+c.hat  x.x.x.x.x.x.x.x.
+
+ebm · 4/4 · 1/16
+kick   xxx...x.x.xx.... xxx...x.x.xx....
+snare  ....x.........x. ....x.........x.
+o.hat  ....x........... ....x...........
+clap   ..............x. ..............x.
+fill
+kick   xxx...x.x.xxxxxx
+snare  ....x...........
+o.hat  ....x...........
+
+freestyle · 4/4 · 1/16
+kick   x.....x...x..x.. x.....x...x..x..
+snare  ....x.......x... ....x.......x...
+c.hat  .xxx.x.xx..x.xx. .xxx.x.xx..x.xx.
+fill
+kick   x.....x...x..x..
+snare  ....x.......x.xx
+c.hat  .xxx.x.xx..x.x..
+
+motorik · 4/4 · 1/16
+kick   x.x...x.x.x...x. x.x...x.x.x...x.
+snare  ....x.......x... ....x.......x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.x...x.x.x...x.
+snare  ....x.......x...
+c.hat  xxxxx.x.x.x.x.x.
+
+new jack swing · 4/4 · 1/16 · swing 16ths
+kick   x.xx..x.x.xx.... x.xx..x.x.xx....
+snare  ....x.......x... ....x.......x..x
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.xx..x.x.xx....
+snare  ....x.......x.xx
+c.hat  x.x.x.x.x.x.x.x.
+
+punk · 4/4 · 1/16
+kick   x.......x.x..... x.......x.x...x.
+snare  ....x.......x... ....x.......x...
+crash  x...x...x...x... x...x...x...x...
+fill
+kick   x.......x.x...x.
+snare  ....x.x.x.x.x.x.
+crash  x...x...x...x...
+
+3rd wave · 4/4 · 1/16
+kick   x.x...x...x...x. x.x...x...x...x.
+snare  ....x.......x... ....x.......x...
+c.hat  x...x...x...x... x...x...x...x...
+fill
+kick   x.x...x...x...x.
+snare  ....x.......xxx.
+c.hat  x...x...x...x...
+
+surf · 4/4 · 1/16
+kick   x.......x....... x.......x.......
+snare  ....x.x.....x... ....x.x.....x...
+c.hat  x.x.x.x.x.x.x.x. x.x.x.x.x.x.x.x.
+fill
+kick   x.......x.......
+snare  ....x.x...x.x.x.
+c.hat  x.x.x.x.x.x.x.x.
+
+trap · 4/4 · 1/16t
+kick   x........x........x..... ......x..x..............
+snare  ............x........... ............x........x..
+c.hat  x.....x.....x.....x..... x.....x.....x.....x.....
+fill
+kick   ......x..x..............
+snare  ............x...........
+c.hat  x.x.x.x.....x..x..x..xxx
 `;
 const RHYTHM_KEYS = ["kick", "snare", "c.hat", "o.hat", "clap", "lo.blk", "hi.blk", "crash"];
 const RHYTHM_GRIDS = { "1/16": 4, "1/8": 2, "1/8t": 3, "1/16t": 6, "1/32": 8 };
@@ -3793,10 +3970,18 @@ function applyRhythm(r, every) {
   if (ok && wasPlaying) play();
   if (ok) say(`${r.name}${r.fill && every ? `, fill every ${every} bars` : ""}, over ${span}${fit.retime ? ` (now ${meterName(song)} on a ${GRID_NAMES[song.spq]} grid)` : ""}${swung ? `, and the song swings at ${song.swing}%${song.swing16 ? " on 16ths" : ""}` : ""}. undo brings back what was there.`);
 }
+// grouped by time and feel: the times in the order RHYTHM_TEXT first uses them, each straight, then swing, then triplet
+// feel; within a group the rhythms go A to Z (numbers by value, so 3rd wave comes before 16 beat)
 function buildRhythms() {
-  const sel = $("rhythm"), groups = new Map();
-  for (const [i, r] of RHYTHMS.entries()) {
-    const g = `${r.meter}${r.swing ? " · swing" : r.spq % 3 ? "" : " · triplet feel"}`;
+  const sel = $("rhythm"), groups = new Map(), feels = ["", " · swing", " · triplet feel"];
+  const meters = [...new Set(RHYTHMS.map((r) => r.meter))], feel = (r) => (r.swing ? feels[1] : r.spq % 3 ? feels[0] : feels[2]);
+  const order = [...RHYTHMS.keys()].sort((a, b) => {
+    const ra = RHYTHMS[a], rb = RHYTHMS[b];
+    return meters.indexOf(ra.meter) - meters.indexOf(rb.meter) || feels.indexOf(feel(ra)) - feels.indexOf(feel(rb))
+      || ra.name.localeCompare(rb.name, undefined, { numeric: true });
+  });
+  for (const i of order) {
+    const r = RHYTHMS[i], g = `${r.meter}${feel(r)}`;
     if (!groups.has(g)) { const og = document.createElement("optgroup"); og.label = g; groups.set(g, og); sel.append(og); }
     const o = document.createElement("option"); o.value = i; o.textContent = r.name; groups.get(g).append(o);
   }
@@ -3992,31 +4177,106 @@ function where(step) {
 }
 
 grid.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0) return;
+  const again = e.button === 2; // right-click: a new note as long as the last one drawn or resized
+  if (e.button !== 0 && !again) return;
   if (selTarget !== "notes") { selTarget = "notes"; syncSelBar(); }
   const c = cellAt(e), hit = noteAt(c.step, c.pitch);
+  if (again && hit) return;
   if (!hit && c.step < leadOf(song)) { say("that's before the start marker (▼ on the bar strip). drag the marker back to put notes there."); return; }
-  if (e.pointerType === "touch") { drag = { type: "tap", c, hit, x0: e.clientX, y0: e.clientY, prev: snapshot() }; return; }
+  if (e.pointerType === "touch") {
+    drag = { type: "tap", c, hit, x0: e.clientX, y0: e.clientY, prev: snapshot() };
+    // a long press on an empty spot: a note as long as the last one drawn or resized (a phone's right-click)
+    if (!hit) drag.timer = setTimeout(() => {
+      const d = drag; if (!d || d.type !== "tap") return;
+      d.long = true;
+      state.notes = resolveInsert(state.notes, { s: d.c.step, l: Math.min(rollLen, MAX_STEPS - d.c.step), p: d.c.pitch }); delete state.end;
+      if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); render(); say(TOO_MANY_VOICES); return; }
+      preview(d.c.pitch); pushUndo(d.prev); render();
+      try { navigator.vibrate && navigator.vibrate(12); } catch {}
+    }, LONG_PRESS_MS);
+    return;
+  }
   e.preventDefault();
   grid.setPointerCapture(e.pointerId);
   const prev = snapshot();
-  if (hit) {
+  const group = hit && selGroup(hit);
+  if (group) {
+    // a note in a selection of several: they all move together, or all change length by the same amount (edge)
+    drag = { type: onEdge(hit, c.x) ? "gresize" : "gmove", orig: group, group: group.map((n) => ({ ...n })), hit, grab: c, prev, moved: false,
+      sel0: { anchor: sel.anchor, head: sel.head }, ds: 0, dp: 0, dl: 0 };
+    drag.note = drag.group[group.indexOf(hit)];
+  } else if (hit) {
     state.notes = state.notes.filter((n) => n !== hit);
     drag = onEdge(hit, c.x) ? { type: "resize", note: { ...hit }, prev, moved: true }
                             : { type: "move", note: { ...hit }, orig: { ...hit }, grab: c, prev, moved: false };
     if (drag.type === "move") state.notes.push(hit), drag.hit = hit;
   } else {
-    drag = { type: "create", note: { s: c.step, l: Math.min(drawLen, MAX_STEPS - c.step), p: c.pitch }, anchor: c.step, prev, moved: true };
+    const len = again ? rollLen : 1;
+    drag = { type: "create", note: { s: c.step, l: Math.min(len, MAX_STEPS - c.step), p: c.pitch }, anchor: c.step, len, prev, moved: true };
     preview(c.pitch);
   }
   render();
 });
+const LONG_PRESS_MS = 450;
+// the selected notes (several, in the voice being edited) when `hit` is one of them, else null
+function selGroup(hit) {
+  if (selTarget !== "notes") return null;
+  const [a, b] = selRange();
+  if (b <= a || hit.s < a || hit.s >= b) return null;
+  const g = state.notes.filter((n) => n.s >= a && n.s < b);
+  return g.length > 1 ? g : null;
+}
+// a group drag: every selected note shifted by the same steps and semitones, or lengthened by the same steps. it stops
+// where any note would leave the song, cross the start marker, go below one step, or stretch the voice past 29 semitones
+function groupDrag(d, c) {
+  const o = d.orig;
+  if (!d.moved) { const pull = new Set(o); d.rest = state.notes.filter((n) => !pull.has(n)); }
+  if (d.type === "gresize") {
+    let dl = Math.max(1, c.step - d.hit.s + 1) - d.hit.l;
+    dl = clamp(dl, 1 - Math.min(...o.map((n) => n.l)), Math.min(...o.map((n) => MAX_STEPS - n.s - n.l)));
+    if (dl === d.dl && d.moved) return false;
+    if (!d.moved && dl === 0) return false;
+    d.dl = dl; d.group.forEach((g, i) => { g.l = o[i].l + dl; });
+  } else {
+    const s0 = Math.min(...o.map((n) => n.s)), e1 = Math.max(...o.map((n) => n.s + n.l));
+    const ds = clamp(c.step - d.grab.step, leadOf(song) - s0, MAX_STEPS - e1);
+    const glo = Math.min(...o.map((n) => n.p)), ghi = Math.max(...o.map((n) => n.p));
+    let lo = LOWEST - glo, hi = HIGHEST - ghi;
+    if (!state.chords && d.rest.length) { // the rest of the voice stays put, and all of it has to fit in 29 semitones
+      const olo = Math.min(...d.rest.map((n) => n.p)), ohi = Math.max(...d.rest.map((n) => n.p));
+      lo = Math.max(lo, ohi - SPAN + 1 - glo); hi = Math.min(hi, olo + SPAN - 1 - ghi);
+    }
+    const dp = lo <= hi ? clamp(c.pitch - d.grab.pitch, lo, hi) : 0;
+    if (ds === d.ds && dp === d.dp) return false;
+    if (dp !== d.dp) preview(d.hit.p + dp);
+    d.ds = ds; d.dp = dp;
+    d.group.forEach((g, i) => { g.s = o[i].s + ds; g.p = o[i].p + dp; });
+    sel.anchor = clamp(d.sel0.anchor + ds, 0, MAX_STEPS); sel.head = clamp(d.sel0.head + ds, 0, MAX_STEPS); // the selection moves with its notes
+  }
+  if (!d.moved) { state.notes = d.rest; d.moved = true; }
+  return true;
+}
+const placeGroup = (notes, group) => group.slice().sort((x, y) => x.s - y.s).reduce((out, n) => resolveInsert(out, { ...n }), notes);
 grid.addEventListener("pointermove", (e) => {
+  if (drag && drag.type === "tap" && drag.timer && (Math.abs(e.clientX - drag.x0) > 8 || Math.abs(e.clientY - drag.y0) > 8)) { clearTimeout(drag.timer); drag.timer = null; } // a swipe isn't a long press
   const c = cellAt(e);
+  if (drag && drag.group) {
+    if (groupDrag(drag, c)) render();
+    const n = drag.note, k = drag.group.length;
+    let short = 0; // in a one-note-at-a-time voice, a note that grows into the next one stops where it starts
+    if (drag.type === "gresize" && drag.dl > 0 && !state.chords) {
+      const placed = placeGroup(state.notes, drag.group);
+      short = drag.group.filter((g) => { const m = placed.find((x) => x.s === g.s && x.p === g.p); return !m || m.l < g.l; }).length;
+    }
+    $("status").textContent = drag.type === "gresize" ? `${k} notes · ${drag.dl >= 0 ? "+" : "−"}${Math.abs(drag.dl)} step${Math.abs(drag.dl) === 1 ? "" : "s"} each` +
+        (short ? ` · ${short === k ? "all" : short} stop${short === 1 ? "s" : ""} at the next note (one note at a time: turn on chords to let them overlap)` : "")
+      : `${k} notes · ${describe(n)} · ${where(n.s)}`;
+    return;
+  }
   if (drag && drag.type !== "tap") {
     const n = drag.note;
     if (drag.type === "create") {
-      n.l = c.step > drag.anchor ? c.step - drag.anchor + 1 : Math.min(drawLen, MAX_STEPS - n.s);
+      n.l = c.step > drag.anchor ? c.step - drag.anchor + 1 : Math.min(drag.len, MAX_STEPS - n.s);
       if (n.p !== c.pitch) { n.p = c.pitch; preview(n.p); }
     } else if (drag.type === "resize") {
       n.l = Math.max(1, c.step - n.s + 1);
@@ -4049,17 +4309,30 @@ function finishDrag(e, cancelled) {
   if (!drag) return;
   const d = drag; drag = null;
   if (d.type === "tap") {
+    clearTimeout(d.timer);
+    if (d.long) return; // the long press already added its note
     if (cancelled || Math.abs(e.clientX - d.x0) > 8 || Math.abs(e.clientY - d.y0) > 8) return;
     if (d.hit) state.notes = state.notes.filter((n) => n !== d.hit);
-    else { state.notes = resolveInsert(state.notes, { s: d.c.step, l: Math.min(drawLen, MAX_STEPS - d.c.step), p: d.c.pitch }); preview(d.c.pitch); }
+    else { state.notes = resolveInsert(state.notes, { s: d.c.step, l: 1, p: d.c.pitch }); preview(d.c.pitch); } // a tap: one grid step
     delete state.end;
     if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); render(); say(TOO_MANY_VOICES); return; }
     pushUndo(d.prev); render(); return;
   }
-  if (cancelled) { song = JSON.parse(d.prev); render(); return; }
+  if (cancelled) { song = JSON.parse(d.prev); if (d.sel0) { sel.anchor = d.sel0.anchor; sel.head = d.sel0.head; selChanged(); } render(); return; }
+  if (d.group) {
+    if (!d.moved) state.notes = state.notes.filter((n) => n !== d.hit); // a click without dragging deletes that one note, as ever
+    else {
+      state.notes = placeGroup(state.notes, d.group);
+      if (d.type === "gresize") rollLen = d.note.l;
+      selChanged();
+    }
+    delete state.end;
+    if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); sel.anchor = d.sel0.anchor; sel.head = d.sel0.head; render(); say(TOO_MANY_VOICES); return; }
+    pushUndo(d.prev); render(); return;
+  }
   if (d.type === "move" && !d.moved) state.notes = state.notes.filter((n) => n !== d.hit); // a click deletes
   else state.notes = resolveInsert(state.notes, d.note);
-  if (d.type === "resize" || (d.type === "create" && d.note.l !== drawLen)) drawLen = d.note.l; // a click draws the last length used
+  if (d.type === "resize" || d.type === "create") rollLen = d.note.l; // what a right-click draws next
   delete state.end; // trailing rests are a keyboard-view thing; editing on the roll drops them
   if (voiceCount(song) > MAXVOICES) { song = JSON.parse(d.prev); render(); say(TOO_MANY_VOICES); return; }
   pushUndo(d.prev);
@@ -4602,11 +4875,16 @@ function preview(p, prog = state.voice) {
 }
 // ---- chips: what a track or the song has that isn't at its default, shown while its settings are folded
 function setChips(box, list) {
-  const html = list.map((c) => `<span class="${box.id === "songChips" ? "schip" : "trk-chip"}"${c.title ? ` title="${c.title.replace(/"/g, "&quot;")}"` : ""}></span>`).join("");
+  // a chip with a glyph shows just the icon (the song's chips: a message or a loop exists), its words in the tooltip
+  const html = list.map((c) => `<span class="${box.id === "songChips" ? "schip" : "trk-chip"}${c.glyph ? " gl" : ""}">${c.glyph ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[c.glyph]}</svg>` : ""}</span>`).join("");
   const key = JSON.stringify(list);
   if (box.dataset.key === key) return;
   box.dataset.key = key; box.innerHTML = html;
-  list.forEach((c, i) => { box.children[i].textContent = c.text; }); // text, never markup (the message is someone's words)
+  list.forEach((c, i) => { // text, never markup (the message is someone's words)
+    const el = box.children[i];
+    if (c.title) el.title = c.title;
+    if (c.glyph) { el.setAttribute("role", "img"); el.setAttribute("aria-label", c.title || c.text); } else el.textContent = c.text;
+  });
 }
 // a row's arp controls: the pattern, then (when it's on) the rate this grid allows and the octaves; what it adds in
 // characters over the held notes shows only when it adds some (an arp often costs less than the chords)
@@ -4640,8 +4918,8 @@ function partChips(part) {
 }
 function songChips() {
   const out = [];
-  if (song.message) out.push({ text: `“${song.message}”`, title: "the message whoever receives it sees" });
-  if (song.loop) out.push({ text: "↻ loops", title: "whoever receives it hears it repeat until they stop it" });
+  if (song.message) out.push({ glyph: "message", text: "message", title: `has a message: “${song.message}”` });
+  if (song.loop) out.push({ glyph: "loop", text: "loops", title: "loops for whoever receives it, until they stop it" });
   return out;
 }
 // the song drawer: on a desktop it opens from the transport's "song" button; on a phone it's part of the song tab
@@ -4697,6 +4975,10 @@ document.addEventListener("pointerdown", (e) => { if (!$("swingPop").hidden && !
 $("swingPop").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); swingOpen(false); $("swingBtn").focus(); } });
 function setListenNote(x) { const n = $("listenNote"), t = x && x.message ? x.message : ""; n.textContent = t; n.hidden = !t; }
 $("songMore").addEventListener("click", () => { prefs.songOpen = !prefs.songOpen; save("meshseq-prefs", prefs); syncSongDrawer(); });
+// the recipient card closes on a click elsewhere or esc, like the swing card
+function songClose() { if (!prefs.songOpen) return; prefs.songOpen = false; save("meshseq-prefs", prefs); syncSongDrawer(); }
+document.addEventListener("pointerdown", (e) => { if (prefs.songOpen && !$("app").classList.contains("pocket") && !e.target.closest(".songseg")) songClose(); });
+$("songDrawer").addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("app").classList.contains("pocket")) { e.stopPropagation(); songClose(); $("songMore").focus(); } });
 // mute and solo: playback only, never encoded. keys are voice numbers (0-9) and "d" for the drums
 const mix = { mute: new Set(), solo: new Set() };
 const audible = (key) => !mix.mute.has(key) && (!mix.solo.size || mix.solo.has(key));
