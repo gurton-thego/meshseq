@@ -29,6 +29,8 @@ def expected(song, payload):
             if v.get("glide"):
                 e["glide"] = True  # extension 9, with the pitch each note slides in from (null: starts cleanly)
                 e["glides_from"] = M.glide_froms(dict(v, notes=sorted(v["notes"])))
+            if v.get("vib"):
+                e["vibrato"] = v["vib"]  # extension 11: cents each way, Hz, and ms before it starts (just depth 0: none at all)
             voices.append(e)
     plan = M.drum_plan(song)
     drums = None
@@ -248,6 +250,29 @@ assert fb[-4:] == bytes([10, 2, 1, 20])
 V.append(vec("extension 10: default speed, and a voice outside a group", "the previous case with the block's speed byte 0 (which means 20 ms) "
              "and a second entry naming voice 1, which isn't in a group, so it's ignored", hexs=(fb[:-4] + bytes([10, 4, 1, 0, 0, 50])).hex()))
 
+# extension 11: vibrato
+s = M.empty_song()
+s["parts"][0]["notes"] = [[0, 4, 72], [4, 2, 74], [6, 2, 76], [8, 8, 79]]
+s["parts"][0]["vib"] = {"depth": 30, "rate": 5.5, "delay": 300}
+s["parts"][1]["notes"] = [[0, 8, 48], [8, 8, 43]]; s["parts"][1]["voice"] = 73; s["parts"][1]["vib"] = {"depth": 0}
+VIB = s
+V.append(vec("extension 11: vibrato", "voice 1 has vibrato 30 cents deep each way at 5.5 Hz, from 300 ms into each note, so only its longer notes have it; voice 2, a "
+             "flute, has depth 0: no vibrato, not even the instrument's own. Without the extension: the same notes, with the instruments' own vibrato", build(s)))
+vb = M.b91decode(M.clean_text(build(VIB))[4:])
+assert vb[-6:] == bytes([11, 4, 0x06, 0x55, 0x10, 0x00])
+V.append(vec("extension 11: entries to ignore", "voice 1 gets the first entry (every nibble at its top: 750 ms, 10.5 Hz, 300 cents); a second entry for "
+             "voice 1, entries for voice 3 (not there) and part 15, and a leftover byte are ignored. Voice 2's depth 0 makes its delay and rate mean nothing",
+             hexs=(vb[:-6] + bytes([11, 11, 0x0F, 0xFF, 0x06, 0x55, 0x26, 0x55, 0xF6, 0x55, 0x16, 0x50, 0x01])).hex()))
+s = dict(GROUPS, parts=[dict(v, vib={"depth": 15, "rate": 6, "delay": 0}) if k in GROUPS["groups"][0] else v for k, v in enumerate(GROUPS["parts"])])
+V.append(vec("extension 11: vibrato on a voice group", "the voice-groups case with vibrato on the chord part: one entry, naming the group's "
+             "lowest voice, covers all four", build(s)))
+gb = M.b91decode(M.clean_text(build(s))[4:])
+assert gb[-4:] == bytes([11, 2, 0x20, 0x63])
+V.append(vec("extension 11: named by another voice of the group", "the previous case with the entry naming voice 5: any voice of a group stands for all of it",
+             hexs=(gb[:-2] + bytes([0x40, 0x63])).hex()))
+s = dict(FAST, parts=[dict(v, vib={"depth": 50, "rate": 7, "delay": 100}) if k in FAST["groups"][0] else v for k, v in enumerate(FAST["parts"])])
+V.append(vec("extension 11: vibrato on a fast arp", "the fast arp case with vibrato on top: it runs through the whole stretch", build(s)))
+
 # edge cases a clean-room decoder found the spec quiet on (see the spec's notes on malformed blocks and ties)
 s = M.empty_song()
 s["parts"][0]["notes"] = [[0, 2, 72], [2, 2, 76], [4, 4, 79]]
@@ -319,6 +344,7 @@ V += [
         text=C78 + ".", error="not canonical"),
     vec("reject: a block twice", "the 7/8 case with extension bit set and two swing blocks: each known type appears at most once",
         hexs=(bytes([0x44, M.text_bytes(C78)[1], M.text_bytes(C78)[2] | 16]) + M.text_bytes(C78)[3:] + bytes([8, 1, 50, 8, 1, 50])).hex(), error="repeated block"),
+    vec("reject: two vibrato blocks", "the vibrato case with its type 11 block twice", hexs=(vb + vb[-6:]).hex(), error="block repeated"),
     vec("reject: 8 extra drum patterns", "a drum arrangement whose K is 8: at most 7 extra patterns", 
         hexs=(bytes([0x44, M.text_bytes(C78)[1], M.text_bytes(C78)[2] | 16]) + M.text_bytes(C78)[3:] + bytes([1, 1, 8])).hex(), error="K over 7"),
     vec("reject: nothing to play", "a header with no parts: a sequence of length 0", hexs="445000", error="empty"),
@@ -333,7 +359,7 @@ V.append(vec("extension 10: a speed under 10 ms", "the fast arp case with a spee
 out = {"about": "Test vectors for sq1 codec revision 4. Each vector gives an sq1: text (or raw payload bytes as hex) and what a decoder must "
                 "produce: tempo, grid, steps per bar, the sequence length in grid steps, every voice's notes as [start step, length in steps, "
                 "MIDI pitch] (ties already joined), and every drum hit over the whole length as [step, kit sound 0-7, soft 0/1] following the running "
-                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null), and fast_arp (extension 10: per group, its first voice, ms per step, and held: each stretch the player cycles, as [start step, length, pitches low to high]). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. A text is read canonically (see SPEC.md, Text form): its bytes must encode back to the same text. Made by tests/make_vectors.py; checked by "
+                "order, which of each pattern's hits are soft, loop: true when header bit 7 asks for repeating, any levels (0-14, in 2 dB steps below full; full is left out), and any voice groups (voice numbers, from 1), and any message (as cleaned). swung_starts (extension 8: each note's start in steps, with swing; decimals, so compare within 1e-9) and glides_from (extension 9: the pitch each note slides in from, or null), and fast_arp (extension 10: per group, its first voice, ms per step, and held: each stretch the player cycles, as [start step, length, pitches low to high]), and vibrato (extension 11: cents each way, Hz, and ms before it starts). A voice is listed when it has notes or a trailing rest (ends_at); patterns lists the patterns the running order plays; fields that are empty or at their default are left out. Vectors with expect.error must be rejected; the label only says why. A text is read canonically (see SPEC.md, Text form): its bytes must encode back to the same text. Made by tests/make_vectors.py; checked by "
                 "tests/check_vectors.py and tests/check-vectors.js.",
        "kit": M.KIT, "vectors": V}
 text = json.dumps(out, indent=1, ensure_ascii=False)

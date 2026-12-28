@@ -16,6 +16,7 @@ function describe(song, rev) {
     if (v.level != null && v.level < SQ1.FULL_LEVEL) e.level = v.level; // extension 3; absent means full
     if (SQ1.swingUnit(song) && v.notes.length) e.swung_starts = e.notes.map((n) => SQ1.swungStep(song, n[0])); // extension 8: in steps
     if (v.glide) { e.glide = true; e.glides_from = SQ1.glideFroms({ ...v, notes: e.notes.map(([s, l, p]) => ({ s, l, p })) }); } // extension 9
+    if (v.vib) e.vibrato = v.vib; // extension 11
     voices.push(e);
   });
   const P = SQ1.barSteps(song) * song.drums.bars, hits = SQ1.drumEvents(song, L);

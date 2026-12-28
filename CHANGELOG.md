@@ -4,6 +4,109 @@ Since 1.0, codec revision 4 is frozen: a string that decodes today decodes the s
 features arrive only as extension blocks that older decoders skip. Before 1.0, changes that broke existing strings were
 allowed, and are listed below.
 
+## 1.1.0 (2026-12-28)
+
+Vibrato, imports of game music and tracker files, live recording, saved tunes, and a lot of accessibility work in the
+editor. Codec revision 4 is unchanged: every string and datagram 1.0.0 reads, 1.1.0 reads the same, and players from 1.0
+play 1.1 strings sans vibrato. The reference synth's instruments, drums and levels are unchanged too; a port of it needs
+only vibrato added.
+
+Format
+- Vibrato, extension type 11: per-voice vibrato depth, rate and delay. When used, it replaces the instrument's native
+  vibrato. It uses 4 bytes for the first voice or chord group, and 2 bytes for each additional one. sq1-player.js,
+  meshseq.py and the editor read, write and play it; MIDI export assigns it to the modulation wheel.
+- Six new test vectors. The 55 from 1.0 are unchanged, except that the "traveler" demo now has vibrato.
+- The README and spec no longer tie sq1 to LoRa or to one app: the format is the same in any message. The spec lists
+  message budgets for MeshCore channels, direct messages and rooms, and for Meshtastic.
+
+sq1-player.js
+- Plays vibrato. `SQ1.VIB_DEPTHS` lists the depths, and a decoded part has `vib` when its voice uses it.
+- `SQ1.VERSION` is 1.1.0; pin the player with `@v1.1.0`.
+
+Editor: imports (experimental)
+- Import reads game music and tracker files as well as .mid. Tempo, bars, drums, and which notes belong to which
+  instrument are partly guessed, so some songs need fixing by hand afterwards. Vibrato in the file comes in as a steady
+  note.
+  - .vgm and .vgz (logs of a sound chip): SN76489, YM2612, YM2151, YM2203, YM2608, YM2610 and YM2610B, YM2413, YM3526,
+    Y8950, YM3812, YMF262, YMF278B, AY-3-8910, Konami SCC, K054539 and K053260, NES (with the Famicom Disk System), Game
+    Boy, HuC6280, OKI MSM6258 and MSM6295, YMZ280B, Namco C140, C219 and C352, SegaPCM, Sega MultiPCM, Ricoh RF5C68 and
+    RF5C164, Capcom QSound, Seta X1-010 and Irem GA20.
+  - .nsf and .nsfe (NES), with DPCM samples and FDS, MMC5, Namco 163, VRC6, VRC7 and Sunsoft 5B sound. The import panel
+    adds a track picker.
+  - .gbs (Game Boy), with the same track picker.
+  - .spc (SNES).
+  - .mod, .s3m, .xm and .it (trackers), AdLib .s3m files included.
+- For chip logs the import works out the tempo, time signature, downbeat and swing, follows small tempo changes, turns
+  fast arpeggios into chord lanes with the chip arp, and leaves out a channel that only echoes another.
+- The patch panel lists every sound in the file and where it went. Any of them can move to another drum lane, be split
+  between two lanes by pitch or length, become notes for the voices, or be left out. Clicking a name lights up its
+  notes.
+- Levels: each part's level comes from how loud its notes are against the loudest part.
+- Drums: the patterns are picked to cover the whole song, with kicks and snares counting double against closed hi-hats,
+  and the pattern length (1, 2 or 4 bars) is the one that matches the most of the song. This behavior is added to .mid
+  import as well. A file imported in 1.0 can come out with different patterns.
+
+Editor: playing and writing
+- Recording: "record" (or shift+r) in the keys drawer (or new drums drawer) plays the sequence from the cursor's bar
+  after a count-in and writes what's played on the keys or pads into the track being edited. Shift-click on a drum pad
+  produces a soft hit. The take runs until stopped, or loops 1, 2, 4 or 8 bars and adds notes each time around. "Snap
+  to" sets a while-recording quantize value. Record takes can run at 100%, 75%, or 50% speed. Drum pads record live, or
+  add and remove hits at the cursor. Recording and pads are available in the mobile version, in the notes and drums
+  tabs, respectively.
+- Vibrato: settings for depth, rate and delay in a voice's parameters.
+- Tap tempo: "tap" button (or shift+t) sets the tempo from three or more taps (each tap is considered a quarter note).
+- Scale: marks a selected scale's notes on the roll and keys (11 scales, any root). Toggling "new notes" under "force
+  into scale" pushes newly drawn notes into notes within the selected scale, and turns off keys outside it. "apply to
+  selected" moves the selected notes to the nearest ones in the scale. Scale information is not carried in the sq1: text
+  string.
+- Quantize: snaps the selected notes' beginnings, ends or both to a selected coarser grid.
+- Tunes: a library of saved sequences, saved in-browser ("tunes" button or ctrl+s). "back up" writes them all to one
+  text file, and "load" adds the tunes from a text file to the browser's existing saved sequences.
+- Message budget: a menu picks what a sequence has to fit: MeshCore channel (130, default), direct message (156) or room
+  (150), Meshtastic (200), or a number of your own. The user's selection or custom value persists in the browser memory.
+- Rhythm presets have a default tempo. This is applied only when a preset is selected in an otherwise empty composition.
+
+Editor: smaller changes
+- A second play button floats in the corner while the one at the top is scrolled out of view.
+- "all tracks to full" brings every track's level to maximum, and the "all voices" picker assigns the same instrument to
+  all voices.
+- "to voice 1" is now a swap menu: any two voices can trade places.
+- "boost selected" in the drums' settings turns the selection's soft hits into full ones.
+- Right-clicking a drum cell cycles the states in reverse: off, soft, full, off.
+- Muted voices, and those left out by a solo, show their notes hollow and dimmer on the piano roll. Mute and solo stay
+  with their track when voices move, and through undo.
+- An edit stopped by a limit says so: the status line turns red and the button flashes with the reason.
+- Trimming or cropping toggles looping off and resets the begin/end points back to encompass the entire composition.
+- Arp, glide, swing and the message no longer say how many bytes they cost. All changes to the sequence's byte count are
+  shown in the change feed beside the total count.
+- Triplet grids are named 1/8t, 1/16t and 1/32t, a bar that is both 3/4 and 6/8 is named "3/4 · 6/8", and "let it hold
+  chords" is now "enable chords".
+- The names of held notes under an arp's run are readable in every theme. The piano roll's selection strip is now styled
+  with a texture to differentiate it from the track overview.
+- "+" is now above "−" in the key drawer's octave shifter.
+- The header fits on two lines.
+
+Editor: accessibility
+- Keyboard: the drum grid can be filled in from the keyboard, the piano roll and the drums are both in the tab order,
+  and skip links lead to each. Space ticks a focused checkbox instead of playing. Hover blurbs also show on keyboard
+  focus.
+- "letter keys" in the list of all commands turns off the single-letter shortcuts, for voice control or a screen reader.
+- Screen readers hear the position on the roll and each drum cell, and the results of recording, tapping, saving and the
+  message budget.
+- Contrast: all text reaches WCAG AA (4.5:1) in the light theme, and the borders of controls 3:1 in both themes. The
+  page follows the system's "more contrast" setting and Windows High Contrast (forced colors).
+- Nothing depends on color alone: toggles show on and off by shape, scale notes carry dots, vibrato a wavy line, and the
+  open tune is marked in words.
+- Motion and sound: with reduced motion the metronome lamp dims gently instead of going still. The recording count-in is
+  a large beat number as well as an audible click.
+
+meshseq.py
+- `--vibrato`, with `--vibrato-depth`, `--vibrato-rate` and `--vibrato-delay`. Decoding, MIDI export and `render` handle
+  it too. Game music and tracker files import only in the editor.
+- Drum patterns are picked as the editor's import picks them, and `--split` takes as the bass the lowest part that plays
+  enough to be a line. The same imported MIDI file can produce a different string than 1.0 did.
+- Triplet grids are named 1/8t, 1/16t and 1/32t in its messages.
+
 ## 1.0.0 (2026-12-10)
 
 The format is final. Codec revision 4 is frozen, `sq1:` is the permanent prefix, and 0x0180 datagrams are unchanged
