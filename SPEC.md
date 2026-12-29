@@ -12,11 +12,11 @@ Every level must play what it plays exactly as written (pitches, lengths, timing
 
 | level | plays | for |
 |---|---|---|
-| **full** (the gold standard) | every voice, the drum running order, levels, soft hits, swing, glide, fast arps and vibrato (and shows the message), with the reference synth (`sq1-player.js`) or a General MIDI synth | apps and anything with a web view or MIDI playback |
-| **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
+| **full** (the gold standard) | every voice, the drum running order, levels, soft hits, swing, glide, fast arps and vibrato (and shows the message), with the reference synth (`sq1-player.js`, or its Python port in `meshseq.py`) or a General MIDI synth | apps, terminal apps, bots: anything with a web view, MIDI playback, or Python and a way to play a WAV |
+| **basic** | at least voices 1 and 2 and the main drum pattern, with simpler sounds if needed | small microcontroller handhelds that have a speaker but can't run the full synth |
 | **minimal** | voice 1 as beeps | buzzer-only hardware |
 
-Recommended wording for apps: "plays sq1 (full)" or "plays sq1 (basic)". The editor and README point at full as the target; the lower levels exist so nothing is ever unplayable.
+Recommended wording for apps: "plays sq1 (full)" or "plays sq1 (basic)". A basic player that does more can say what it adds: "plays sq1 (basic, 4 voices)". The editor and README point at full as the target; the lower levels exist so nothing is ever unplayable.
 
 ### What implementing full support takes
 Rough sizes, for anyone deciding:
@@ -323,7 +323,7 @@ The instrument byte is a standard General MIDI program number. A player should h
 
 Ways to make the sound, lightest to richest (any of them can serve the playback levels above):
 1. **Beeps.** Square-wave tones; the minimal level. Fits a device with only a buzzer.
-2. **Small synth.** `sq1-player.js` is the reference: its own recipe for each of the 128 instruments, about 85 KB with the decoder (unminified and commented; about half that minified). Using it gives clients the same sound as the demo page.
+2. **Small synth.** `sq1-player.js` is the reference: its own recipe for each of the 128 instruments, about 85 KB with the decoder (unminified and commented; about half that minified). Using it gives clients the same sound as the demo page. `meshseq.py` has a port in plain Python (about 31 KB of it) that sounds very close.
 3. **System MIDI.** Convert to a MIDI file (voice n → channel n, with voice 10 on channel 11, a voice group on its first voice's channel; drums → channel 10; velocity 127, soft hits 71; levels as CC7; swing in the timing; glide as portamento, CC65 and CC5; vibrato as CC1; a fast arp as one note per chord with pitch bend steps, after setting the bend range to ±24; a time signature meta event for the bar; with a pickup, everything starts that far into the first bar) and hand it to the platform's MIDI playback.
 4. **Samples.** Any GM soundfont. Watch for silent placeholder notes outside an instrument's real range in pre-rendered soundfonts, and for loudness differences between instruments.
 

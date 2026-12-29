@@ -48,13 +48,13 @@ The full format is in [SPEC.md](SPEC.md). In short:
 
 | level | plays | for |
 |---|---|---|
-| **full** (gold standard) | every voice, the drum running order, with the reference synth (recommended) or a General MIDI synth | apps |
-| **basic** | voices 1 and 2 and the main drum pattern | small devices, simple synths |
+| **full** (gold standard) | everything in the sequence, with the reference synth (`sq1-player.js` recommended, or `meshseq.py`) or a General MIDI synth | apps, terminal apps, bots |
+| **basic** | at least voices 1 and 2 and the main drum pattern, with simpler sounds if needed | small microcontroller handhelds that have a speaker but can't run the full synth |
 | **minimal** | voice 1 as beeps | buzzer-only hardware |
 
 Every level should offer looping if practicable. Extensions (the drum arrangement, voices 3–10, levels, soft drum hits, the pickup, voice groups, the message, swing, glide, fast arp and vibrato) are blocks a decoder can skip by their length, and a decoder that skips them still sounds reasonable: older or smaller players may fall back to voices 1–2, the main pattern, full level and full hits, play a voice group's chords as separate voices, play straight time, ignore glide, play a fast arp's chords held and lock each instrument to its native vibrato or lack thereof. A sequence that doesn't use an extension pays nothing for it.
 
-**What full support takes:** basE91 decoding (about 30 lines) and parsing everything (about 150 lines). Most of the work is sound:
+**What full support takes:** basE91 decoding (about 30 lines) and parsing everything (about 200 lines). Most of the work is sound:
 - **Recommended: run [`site/sq1-player.js`](site/sq1-player.js), unchanged.** It has no dependencies and is the reference sound, so a song sounds the same in your app as in the editor and in every other app that uses it. Native apps: bundle [`site/sq1-embed.html`](site/sq1-embed.html) and sq1-player.js together, load the page in a hidden web view, and call `sq1.play("sq1:…")` and `sq1.stop()` (see [Native apps](#native-apps-the-drop-in-player-page) below); it works offline. In a web page, load a pinned copy, so your app keeps the player it was tested with:
 
   ```html
