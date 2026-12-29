@@ -4,6 +4,22 @@ Since 1.0, codec revision 4 is frozen: a string that decodes today decodes the s
 features arrive only as extension blocks that older decoders skip. Before 1.0, changes that broke existing strings were
 allowed, and are listed below.
 
+## 1.1.1 (2026-12-29)
+
+The Python synth now sounds like the editor, and a clap bug is fixed. The format, the test vectors and the player's API
+are unchanged.
+
+sq1-player.js and the editor
+- Some claps were cut short: at certain moments in a song, a rounding error made a clap's tail start at 15% of its
+  level. Every clap now rings out in full, in playback and in .wav exports.
+- `SQ1.VERSION` is 1.1.1; pin the player with `@v1.1.1`.
+
+meshseq.py
+- `render` now sounds like the editor: it plays sq1-player.js's 128 instruments, in place of 16 simple waveforms. It
+  runs at 44100 Hz (was 22050; `--rate` changes it), and notes and cymbals at the end ring out in full.
+- `render_audio` returns an `array` of floats instead of a list, and takes a `should_stop` function to end a long
+  render early.
+
 ## 1.1.0 (2026-12-28)
 
 Vibrato, imports of game music and tracker files, live recording, saved tunes, and a lot of accessibility work in the

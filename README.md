@@ -58,12 +58,12 @@ Every level should offer looping if practicable. Extensions (the drum arrangemen
 - **Recommended: run [`site/sq1-player.js`](site/sq1-player.js), unchanged.** It has no dependencies and is the reference sound, so a song sounds the same in your app as in the editor and in every other app that uses it. Native apps: bundle [`site/sq1-embed.html`](site/sq1-embed.html) and sq1-player.js together, load the page in a hidden web view, and call `sq1.play("sq1:…")` and `sq1.stop()` (see [Native apps](#native-apps-the-drop-in-player-page) below); it works offline. In a web page, load a pinned copy, so your app keeps the player it was tested with:
 
   ```html
-  <script src="https://cdn.jsdelivr.net/gh/gurton-thego/meshseq@v1.1.0/site/sq1-player.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/gurton-thego/meshseq@v1.1.1/site/sq1-player.js"></script>
   ```
 
-  Every release tag has one (`@v1.1.0`; `.min.js` in place of `.js` for a minified copy). `SQ1.VERSION` says which is running. The copy on meshseq.mxdash.net is always the latest, changes without notice, and may be ahead of documentation in the repo.
+  Every release tag has one (`@v1.1.1`; `.min.js` in place of `.js` for a minified copy). `SQ1.VERSION` says which is running. The copy on meshseq.mxdash.net is always the latest, changes without notice, and may be ahead of documentation in the repo.
 - **Native, no web view:** turn the song into a MIDI file (about 50 lines) and use the platform's MIDI playback.
-- **For terminal apps and small tools:** `meshseq.py render` makes a WAV in plain Python, and can be ported where a web view or MIDI playback isn't an option. Its drums match the reference, but its instruments are simple chip-style waveforms, so songs sound different from the editor and other apps.
+- **For terminal apps and small tools:** `meshseq.py render` makes a WAV in plain Python, and can be ported where a web view or MIDI playback isn't an option. It uses the same instruments, drums and mix as `sq1-player.js`, so songs sound very close to the editor. A typical one-message song takes about a second or less on a computer.
 - **Zero code:** turn a message into a link that opens the demo page with it ready to play, `https://meshseq.mxdash.net/#sq1.` + the payload bytes in base64url. See SPEC.md for the details.
 
 **Sending and receiving:** play sq1 datagrams ([MCO Advanced's envelope](https://github.com/HDDen/meshcore-open/blob/HEAD/docs/CHANNEL_APP_DATA.md) with format byte `0x44`, plus a 4-byte send time; data type `0x0180`, registered to meshseq) and recognize `sq1:` text in messages, so both forms play. `SQ1.findSequences` and `SQ1.unwrapDatagram` in sq1-player.js do the reading. Send a datagram on channels where that suits, and text everywhere else. The "Datagram form" section of SPEC.md has the details.
@@ -144,7 +144,7 @@ python3 tools/meshseq.py encode song.mid --split --chords 3 --fast-arp 3        
 python3 tools/meshseq.py encode song.mid --vibrato 1 --vibrato-depth 40           # vibrato on voice 1's longer notes, 40 cents deep each way
 python3 tools/meshseq.py encode song.mid --datagram --name bob   # fit a channel datagram sent by "bob" instead, and print its bytes
 python3 tools/meshseq.py decode "sq1:..." -o out.mid    # back to MIDI
-python3 tools/meshseq.py render "sq1:..." -o out.wav    # to a WAV (reference drums, chip-style instruments; no dependencies)
+python3 tools/meshseq.py render "sq1:..." -o out.wav    # to a WAV (sounds like the editor; no dependencies)
 ```
 
 ## Tests

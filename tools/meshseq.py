@@ -150,17 +150,23 @@ USAGE
   py meshseq.py decode "sq1:..." -o out.mid      (or hex, or a .bin file)
 """
 
-import copy
 import argparse
-import re
-import time
+import array
+import cmath
+import copy
+import fractions
+import functools
+import itertools
 import math
+import operator
 import os
+import re
 import struct
+import time
 from collections import Counter
 from dataclasses import dataclass
 
-__version__ = "1.1.0"  # this release; sq1-player.js has the same as SQ1.VERSION
+__version__ = "1.1.1"  # this release; sq1-player.js has the same as SQ1.VERSION
 REV = 4
 EXT_ARRANGE = 1     # extension block type: drum arrangement
 MAXPATS = 8         # drum patterns in an arrangement, the main one included
@@ -2104,239 +2110,527 @@ def first_bpm(midi):
 
 
 # ---------------------------------------------------------------- render: a WAV with no dependencies
-# A small chip-style synth in plain Python (standard library only), for clients that can play a WAV but not run the
-# reference synth: every voice and the drums, with levels, soft hits, voice groups, swing, glide and the fast arp,
-# as the spec plays them. The drums are the reference synth's (drumHit in sq1-player.js), worked out sample by
-# sample. Instruments become one of a few waveforms by General MIDI family, with an envelope to match: they won't
-# sound like sq1-player.js, but nothing in the song is left out. An app that can run sq1-player.js (in a web view
-# if need be) should: that keeps a song sounding the same everywhere. Where it can't, this can be used or ported.
-#   samples = render_audio(song)          # floats, -1..1, mono, at RENDER_RATE
+# The reference synth (sq1-player.js) in plain Python, standard library only, for programs that can play a WAV but not
+# run JavaScript: the same 128 instrument recipes, drums and mix, so a song sounds the same here as in the editor. An app
+# that can run sq1-player.js (in a web view if need be) should use that; where it can't, this can be used or ported.
+#   samples = render_audio(song)          # an array of floats, -1..1, mono, at RENDER_RATE
 #   write_wav("song.wav", samples)
-# Pure Python is slow: expect about a second of work per ten seconds of song on a laptop, more on small boards.
+# Fast enough to use as is: a one-message song takes around a second or less on a laptop, more on small boards, where a
+# lower rate helps. What keeps it quick: a filter that stands still is worked into the wave itself, a steady wave is a
+# short stretch repeated, and a note that comes back is copied.
 
-RENDER_RATE = 22050
-RENDER_TAIL = 1.0  # seconds after the song for the last notes to ring
+RENDER_RATE = 44100
 
-# per General MIDI family (program // 8): waveform, pulse width, attack s, decay s (0: held), sustain, release s
-_FAMILY = [
-    ("pulse", 0.25, 0.003, 0.9, 0.0, 0.12),   # piano
-    ("tri", 0.5, 0.002, 0.5, 0.0, 0.15),      # chromatic percussion
-    ("square", 0.5, 0.01, 0, 1.0, 0.06),      # organ
-    ("pulse", 0.125, 0.002, 0.7, 0.0, 0.1),   # guitar
-    ("tri", 0.5, 0.004, 0.9, 0.3, 0.06),      # bass
-    ("saw", 0.5, 0.06, 0, 1.0, 0.18),         # strings
-    ("saw", 0.08, 0.0, 0, 1.0, 0.25),         # ensemble
-    ("square", 0.5, 0.02, 0, 0.9, 0.08),      # brass
-    ("pulse", 0.25, 0.02, 0, 0.9, 0.07),      # reed
-    ("tri", 0.5, 0.03, 0, 1.0, 0.1),          # pipe
-    ("square", 0.5, 0.005, 0, 1.0, 0.06),     # synth lead
-    ("tri", 0.5, 0.2, 0, 1.0, 0.4),           # synth pad
-    ("pulse", 0.33, 0.01, 0, 0.8, 0.2),       # synth effects
-    ("pulse", 0.25, 0.003, 0.6, 0.0, 0.12),   # ethnic
-    ("tri", 0.5, 0.001, 0.25, 0.0, 0.1),      # percussive
-    ("noise", 0.5, 0.01, 0.4, 0.0, 0.1),      # sound effects
+# One recipe per General MIDI instrument: the player's INSTRUMENTS, which explains each field, with INSTRUMENT_LEVEL as
+# l. Keep the two the same.
+RECIPES = [
+    # piano
+    dict(l=.458, w=(1, .5, .33, .22, .15, .1, .07), a=.002, d=.8, s=0, r=.15, lp=8, fe=2, ft=.3),
+    dict(l=.488, w=(1, .7, .5, .42, .33, .26, .2, .15), st=((1, .3, 4),), a=.002, d=.5, s=0, r=.1, lp=14, fe=2, ft=.15),
+    dict(l=.485, w=(1, .6, .4, .3, .2), st=((1, .5, 7),), a=.002, d=.9, s=.05, r=.15, lp=6, fe=3, ft=.25),
+    dict(l=.596, w=(1, .6, .45, .3, .2, .12), st=((1, 1, 24),), a=.002, d=.6, s=0, r=.1, lp=9),
+    dict(l=.326, w="sine", fm=(1, 3.2, .45), st=((1, .4, 3),), a=.002, d=1.1, s=.08, r=.2, trem=(4.5, .3)),
+    dict(l=.352, w="sine", fm=(14, 1.6, .12), st=((1, .6, 4),), a=.002, d=.9, s=.05, r=.2),
+    dict(l=.486, w=(.6, 1, .85, .7, .6, .5, .42, .36, .3, .25), a=.003, d=.45, s=0, r=.08, lp=14),
+    dict(l=.323, w="square", a=.001, d=.22, s=0, r=.04, lp=3, q=7, fe=4, ft=.07),
+    # chromatic percussion
+    dict(l=.435, w="sine", fm=(4, 1.1, .3), a=.002, d=.55, s=0, r=.2),
+    dict(l=.495, w="sine", st=((2.76, .5, 0), (5.4, .25, 0)), a=.001, d=.9, s=0, r=.3),
+    dict(l=.416, w="sine", st=((4, .3, 0),), a=.001, d=.45, s=0, r=.15, pc=(8, .25, .05)),
+    dict(l=.398, w="sine", st=((4, .15, 0),), a=.002, d=1.6, s=0, r=.4, trem=(5.5, .55)),
+    dict(l=.52, w="sine", st=((4, .4, 0), (10, .1, 0)), a=.001, d=.25, s=0, r=.1),
+    dict(l=.647, w="sine", st=((3, .5, 0), (6, .25, 0)), a=.001, d=.12, s=0, r=.06),
+    dict(l=.52, w="sine", st=((2, .6, 0), (3, .5, 0), (4.2, .4, 0), (5.4, .3, 0)), a=.002, d=2, s=0, r=.6),
+    dict(l=.528, w=(1, .7, .6, .5, .4, .3), st=((1, .7, 6), (2.01, .4, 0)), a=.001, d=.7, s=0, r=.15, lp=10, fe=4, ft=.05),
+    # organ
+    dict(l=.256, w=(1, 1, .8, 0, .6, 0, 0, .5), a=.005, d=.1, s=1, r=.05),
+    dict(l=.261, w=(1, .8, .5), pc=(3, .9, .15), a=.003, d=.1, s=.9, r=.04),
+    dict(l=.33, w=(1, 1, 1, .5, .8, .4, .3, .6), trem=(6.5, .3), a=.004, d=.1, s=1, r=.06, dr=1.5),
+    dict(l=.454, w=(1, .5, 1, .3, .7, .2, .5, .4), st=((.5, .6, 0), (2, .4, 0)), a=.08, d=.3, s=1, r=.5),
+    dict(l=.336, w=(1, .8, .6, .5, .4, .3), trem=(4, .12), a=.05, d=.2, s=.9, r=.15, lp=4),
+    dict(l=.498, w="saw", st=((1, 1, 10),), trem=(6, .15), a=.04, d=.2, s=.9, r=.1, lp=5),
+    dict(l=.327, w=(1, .95, .8, .7, .55, .45, .4, .3, .25, .2, .15), vib=(5, 12, .25), nz=(.05, .3, 4), dr=1.5, a=.025, d=.2, s=.9, r=.08, lp=7, q=2.5),
+    dict(l=.526, w="saw", st=((1, 1, -12), (2, .5, 8)), a=.03, d=.2, s=.9, r=.1, lp=4),
+    # guitar
+    dict(l=.488, w="tri", a=.002, d=.6, s=0, r=.1, lp=4, fe=3, ft=.1),
+    dict(l=.437, w="saw", st=((1, .4, 5),), a=.002, d=.7, s=0, r=.1, lp=6, fe=4, ft=.08),
+    dict(l=.404, w=(1, .7, .5, .35, .2, .12), nz=(.12, .02, 5), a=.003, d=.55, s=.25, r=.1, lp=2.2, q=2, fe=2, ft=.06),
+    dict(l=.409, w=(1, .3, .5, .2, .3, .1), a=.002, d=.8, s=.1, r=.1, lp=5),
+    dict(l=.558, w=(1, .6, .4), a=.001, d=.12, s=0, r=.04, lp=2, q=1),
+    dict(l=.278, w="saw", st=((1, .8, 10), (2, .3, 0)), a=.003, d=.5, s=.7, r=.1, lp=6, dr=3),
+    dict(l=.167, w="square", st=((1.4983, .6, 0),), a=.003, d=.5, s=.8, r=.1, lp=5, dr=6),
+    dict(l=.564, w="sine", st=((2, 1, 0), (4, .4, 0)), a=.002, d=.9, s=0, r=.2),
+    # bass
+    dict(l=.438, w="tri", a=.01, d=.6, s=.1, r=.08, lp=2),
+    dict(l=.328, w=(1, .6, .3, .1), a=.008, d=.7, s=.4, r=.08, lp=2.5),
+    dict(l=.427, w="saw", a=.002, d=.5, s=.3, r=.06, lp=4, fe=2, ft=.05),
+    dict(l=.262, w=(1, .3), bend=(-.5, .06), vib=(5, 8, .3), a=.03, d=.4, s=.7, r=.1),
+    dict(l=.439, w="saw", nz=(.25, .02, 6), a=.001, d=.3, s=.2, r=.05, lp=6, fe=6, ft=.04),
+    dict(l=.37, w="square", a=.001, d=.25, s=.15, r=.05, lp=5, q=4, fe=5, ft=.03),
+    dict(l=.341, w="saw", a=.002, d=.3, s=.5, r=.06, lp=2, q=6, fe=6, ft=.12),
+    dict(l=.297, w="square", st=((1, .8, 12),), a=.003, d=.4, s=.6, r=.08, lp=3, q=3, fe=3, ft=.2),
+    # strings
+    dict(l=.297, w="saw", vib=(6, 20, .2), a=.05, d=.3, s=.9, r=.15, lp=6),
+    dict(l=.302, w="saw", vib=(5, 12, .3), nz=(.04, .3, 4), a=.09, d=.3, s=.9, r=.18, lp=3.5),
+    dict(l=.333, w=(1, .8, .7, .5, .4, .3, .2), vib=(4.6, 14, .35), a=.12, d=.3, s=.9, r=.2, lp=2.2, q=1.5),
+    dict(l=.423, w="saw", st=((.5, .3, 0),), vib=(4.2, 7, .3), a=.15, d=.3, s=.9, r=.2, lp=1.5),
+    dict(l=.433, w="saw", trem=(12, .7), a=.05, d=.3, s=.9, r=.15, lp=4),
+    dict(l=.423, w=(1, .6, .3, .2), a=.001, d=.25, s=0, r=.05, lp=3),
+    dict(l=.366, w=(1, .4, .2, .1), st=((2, .2, 0),), a=.002, d=1.3, s=0, r=.3, lp=8, fe=3, ft=.05),
+    dict(l=.507, w="sine", st=((1.5, .5, 0), (2, .3, 0)), bend=(.4, .08), nz=(.3, .06, 2), a=.002, d=.9, s=0, r=.3),
+    # ensemble
+    dict(l=.769, w="saw", st=((1, 1, 9), (1, 1, -9)), a=.25, d=.3, s=.9, r=.4, lp=4),
+    dict(l=.498, w="saw", st=((1, 1, 5), (1, 1, -5)), a=.05, d=.3, s=.9, r=.4, lp=3),
+    dict(l=.446, w="saw", st=((1, 1, 14),), a=.15, d=.3, s=.9, r=.3, lp=5),
+    dict(l=.253, w="square", st=((1, 1, 12),), trem=(3, .15), a=.04, d=.3, s=.9, r=.35, lp=3),
+    dict(l=.587, w=(1, .8, .9, .6, .4, .5, .3, .2), st=((1, 1, 8),), vib=(5, 10, .3), a=.2, d=.3, s=.9, r=.3, lp=3),
+    dict(l=.367, w=(1, .3, .1, .05), st=((1, 1, 6),), vib=(5, 8, .3), a=.2, d=.3, s=.9, r=.3),
+    dict(l=.232, w="square", st=((1, .7, 9),), vib=(5.5, 14, .15), a=.06, d=.3, s=.9, r=.2, lp=3, q=10),
+    dict(l=1.191, w="saw", st=((1.5, .7, 0), (2, .8, 0), (.5, .6, 0)), nz=(.4, .08, 4), a=.002, d=.25, s=0, r=.1, lp=8),
+    # brass
+    dict(l=.309, w="saw", vib=(5.5, 10, .3), a=.03, d=.3, s=.85, r=.08, lp=4, fe=3, ft=.06),
+    dict(l=.311, w="saw", bend=(-1, .05), a=.05, d=.3, s=.85, r=.1, lp=2.5, fe=2, ft=.1),
+    dict(l=.302, w="saw", a=.06, d=.3, s=.9, r=.1, lp=1.5, fe=1.5, ft=.1),
+    dict(l=1.015, w="saw", bp=True, a=.02, d=.3, s=.85, r=.08, lp=3, q=4),
+    dict(l=.241, w=(1, .5, .3, .15), vib=(4.5, 6, .4), a=.08, d=.3, s=.9, r=.15, lp=2),
+    dict(l=.595, w="saw", st=((1, 1, 10), (.5, .5, 0)), a=.05, d=.3, s=.85, r=.1, lp=3.5, fe=2.5, ft=.08),
+    dict(l=.414, w="saw", st=((1, 1, 15),), a=.01, d=.3, s=.8, r=.1, lp=2, q=3, fe=5, ft=.25),
+    dict(l=.534, w="saw", st=((1, 1, -12), (.5, .35, 0)), a=.03, d=.4, s=.8, r=.15, lp=2.2, q=1.8, fe=-.75, ft=.12),
+    # reed
+    dict(l=.312, w=(1, .9, .8, .6, .5, .4, .3), vib=(5.8, 16, .15), nz=(.03, .3, 4), a=.03, d=.3, s=.9, r=.08, lp=6, dr=1.3),
+    dict(l=.312, w=(1, .8, .7, .5, .35, .25), vib=(5.5, 16, .25), nz=(.03, .3, 3), a=.03, d=.3, s=.9, r=.1, lp=5),
+    dict(l=.295, w=(1, .9, .6, .5, .4, .3, .25), vib=(5.2, 14, .25), nz=(.05, .3, 3), a=.035, d=.3, s=.9, r=.1, lp=4, dr=1.2),
+    dict(l=.261, w=(1, .9, .7, .5, .4), vib=(4.5, 10, .3), nz=(.06, .3, 2), a=.04, d=.3, s=.9, r=.1, lp=2, dr=1.8),
+    dict(l=.339, w=(.2, 1, 1, .7, .5, .3, .2), vib=(5.5, 10, .2), a=.03, d=.3, s=.9, r=.08, lp=7, q=3),
+    dict(l=.304, w=(.8, 1, .5, .25, .1), vib=(5, 9, .25), a=.04, d=.3, s=.9, r=.1),
+    dict(l=.319, w=(.3, 1, 1, .9, .7, .5, .4), nz=(.04, .3, 2), a=.04, d=.3, s=.9, r=.1, lp=2, q=2, dr=1.5),
+    dict(l=.197, w=(1, 0, .5, 0, .3, 0, .15, 0, .1), a=.03, d=.3, s=.9, r=.08, lp=5),
+    # pipe
+    dict(l=.212, w=(1, .15), vib=(6, 12, .2), nz=(.08, .5, 4), a=.02, d=.3, s=.9, r=.06),
+    dict(l=.218, w=(1, .25, .1), vib=(5, 10, .3), nz=(.1, .5, 3), a=.05, d=.3, s=.9, r=.1),
+    dict(l=.223, w=(1, .3, .2, .05), nz=(.05, .04, 5), a=.02, d=.3, s=.9, r=.06),
+    dict(l=.209, w="sine", nz=(.2, .5, 2), a=.06, d=.3, s=.9, r=.12),
+    dict(l=.21, w="sine", nz=(.3, .6, 1.2), a=.08, d=.3, s=.8, r=.15, lp=1.5),
+    dict(l=.232, w=(1, .3), vib=(4, 20, .2), bend=(-.8, .15), nz=(.25, .4, 2), a=.1, d=.3, s=.9, r=.15),
+    dict(l=.197, w="sine", vib=(6, 25, .1), a=.01, d=.3, s=.95, r=.05),
+    dict(l=.202, w=(1, .1, .05), vib=(5, 6, .3), a=.03, d=.3, s=.9, r=.08),
+    # synth lead
+    dict(l=.127, w="square", a=.003, d=.3, s=1, r=.02),
+    dict(l=.22, w="saw", a=.003, d=.3, s=1, r=.03),
+    dict(l=.236, w=(1, .5, .2), nz=(.08, .5, 3), vib=(5.5, 8, .2), a=.01, d=.3, s=.95, r=.05),
+    dict(l=.169, w="square", nz=(.5, .04, 4), a=.005, d=.3, s=.9, r=.05, lp=4),
+    dict(l=.22, w="saw", st=((1, .6, 8),), a=.003, d=.3, s=.9, r=.05, lp=6, dr=3),
+    dict(l=.216, w="saw", vib=(5, 12, .2), a=.02, d=.3, s=.9, r=.08, lp=2, q=10),
+    dict(l=.386, w="saw", st=((1.4983, .8, 0),), a=.003, d=.3, s=1, r=.03, lp=5),
+    dict(l=.439, w="saw", st=((.5, .8, 0),), a=.003, d=.3, s=1, r=.03, lp=5),
+    # synth pad
+    dict(l=.357, w="sine", st=((2, .4, 0), (3, .2, 0)), fm=(2, 1.2, .8), a=.015, d=.5, s=.8, r=.6),
+    dict(l=.435, w="saw", st=((1, 1, 8),), a=.05, d=.5, s=.9, r=.6, lp=1.5),
+    dict(l=.595, w="saw", st=((1, 1, 12), (1, 1, -12)), a=.1, d=.5, s=.8, r=.5, lp=3, fe=2, ft=.5),
+    dict(l=.52, w=(1, .8, .9, .6, .4, .5, .3), st=((1, 1, 7),), vib=(4, 8, .5), a=.06, d=.5, s=.9, r=.7),
+    dict(l=.284, w="saw", vib=(3, 6, .5), a=.06, d=.5, s=.9, r=.5, lp=2, fe=1.5, ft=.8),
+    dict(l=.349, w="sine", st=((2.01, .6, 0), (3.47, .4, 0), (5.3, .3, 0)), a=.025, d=.5, s=.9, r=.7),
+    dict(l=.339, w="sine", st=((2, .5, 0), (4, .25, 0)), trem=(3, .3), a=.05, d=.5, s=.9, r=.8),
+    dict(l=.161, w="saw", a=.03, d=.5, s=.9, r=.6, lp=1, q=3.5, fe=6, ft=1.2),
+    # synth effects
+    dict(l=.356, w="sine", fm=(7.1, 3, .05), nz=(.3, .3, 3), a=.005, d=.4, s=.3, r=.3),
+    dict(l=.509, w="saw", st=((1, 1, 10), (.5, .6, -6)), vib=(2, 8, .4), a=.06, d=.5, s=.9, r=.9, lp=2),
+    dict(l=.382, w="sine", fm=(7, 2, .4), st=((3, .3, 0),), a=.002, d=1, s=.1, r=.4),
+    dict(l=.367, w="tri", st=((2, .5, 0),), trem=(2, .4), a=.035, d=.5, s=.9, r=.6, lp=3),
+    dict(l=.559, w="saw", st=((2, .5, 0), (4, .25, 0)), a=.2, d=.5, s=.9, r=.6, lp=10),
+    dict(l=.208, w="saw", vib=(3, 60, 0), a=.2, d=.5, s=.9, r=.5, lp=2, q=12),
+    dict(l=.192, w="square", echo=(.18, .45), a=.005, d=.4, s=.5, r=.2, lp=3),
+    dict(l=.198, w="sine", fm=(.5, 6, .6), bend=(2, .3), a=.02, d=.5, s=.8, r=.4),
+    # folk
+    dict(l=.372, w="saw", st=((2, .3, 3),), bend=(.3, .1), a=.002, d=1.2, s=.1, r=.3, lp=8, q=5, fe=4, ft=.2),
+    dict(l=.6, w=(1, .85, .9, .6, .7, .5, .5, .4, .35, .3, .25, .2), bend=(.12, .03), a=.008, d=.3, s=0, r=.05, lp=9, q=2.5),
+    dict(l=.473, w="saw", nz=(.25, .02, 8), a=.001, d=.3, s=0, r=.05, lp=6, q=6),
+    dict(l=.437, w=(1, .4), bend=(.5, .02), a=.002, d=.7, s=0, r=.2),
+    dict(l=.456, w="sine", fm=(5.4, 1.5, .05), a=.001, d=.5, s=0, r=.2),
+    dict(l=.458, w="saw", st=((.5, .4, 0), (1, .5, 6)), a=.02, d=.3, s=1, r=.1, lp=6, q=2),
+    dict(l=.297, w="saw", vib=(6.5, 25, .05), bend=(-.3, .04), nz=(.05, .2, 5), a=.03, d=.3, s=.9, r=.08, lp=7),
+    dict(l=.352, w=(.3, 1, 1, .8, .6, .5), vib=(6, 20, .1), a=.03, d=.3, s=.9, r=.08, lp=6),
+    # percussive
+    dict(l=.364, w="sine", fm=(8, 2, .3), a=.001, d=.8, s=0, r=.3),
+    dict(l=.73, w="tri", st=((2.3, .5, 0),), a=.001, d=.2, s=0, r=.08),
+    dict(l=.583, w="sine", st=((2, .5, 0), (3.9, .3, 0)), bend=(.2, .02), a=.002, d=.5, s=0, r=.2),
+    dict(l=.723, w="sine", st=((2.6, .5, 0),), a=.001, d=.06, s=0, r=.03),
+    dict(l=.437, w="sine", bend=(1, .05), nz=(.5, .05, 2), a=.001, d=.5, s=0, r=.2),
+    dict(l=.508, w="sine", st=((1.6, .3, 0),), bend=(.5, .1), a=.001, d=.35, s=0, r=.15),
+    dict(l=.497, w="tri", bend=(1, .2), a=.001, d=.3, s=0, r=.1),
+    dict(l=.63, noise=True, rev=True, lp=12, a=.01, d=.3, s=1, r=.05),
+    # sound effects
+    dict(l=2.702, noise=True, bp=True, lp=2, q=2, bend=(1, .08), a=.002, d=.1, s=0, r=.05),
+    dict(l=1.473, noise=True, bp=True, lp=1, q=1, a=.05, d=.3, s=.8, r=.15),
+    dict(l=.63, noise=True, lp=4, trem=(.3, .6), a=.06, d=.5, s=.9, r=.6),
+    dict(l=.205, w="sine", vib=(12, 200, 0), bend=(5, .05), a=.005, d=.3, s=.9, r=.05),
+    dict(l=.375, w="square", st=((1.25, .6, 0),), trem=(20, 1), a=.005, d=.3, s=.9, r=.05, lp=4),
+    dict(l=1.248, noise=True, lp=1, trem=(12, 1), a=.1, d=.3, s=.9, r=.2),
+    dict(l=.889, noise=True, bp=True, lp=3, q=.7, trem=(17, .8), a=.05, d=.3, s=.9, r=.3),
+    dict(l=.684, noise=True, lp=6, a=.001, d=.3, s=0, r=.1),
 ]
 
 
-def _note_samples(prog, pitch, dur, rate, glide_from=None, arp=None, rnd=None, vib=None):
-    """One note: a list of floats (-1..1), dur seconds plus its release."""
-    import math
-    wave, duty, att, dec, sus, rel = _FAMILY[prog // 8]
-    if prog // 8 == 6:  # ensemble: the attack is slow, the "sustain" is the waveform's own
-        att = 0.08
-    n_on, n = max(1, int(dur * rate)), max(1, int(dur * rate)) + int(rel * rate)
-    hz = lambda p: 440.0 * 2 ** ((p - 69) / 12)
-    out, ph = [0.0] * n, 0.0
-    gt = min(GLIDE_MAX, GLIDE_SEC + GLIDE_PER * abs(pitch - glide_from), dur / 2) if glide_from is not None and not arp else 0
-    step_n = max(1, int(arp[0] / 1000 * rate)) if arp else 0
-    inc = hz(pitch) / rate
-    held = 0.0
-    for i in range(n):
-        t = i / rate
-        if arp:  # fast arp: the pitch jumps to each step's offset (no new attack)
-            inc = hz(pitch + arp[1][(i // step_n) % len(arp[1])]) / rate
-        elif gt and t < gt:  # glide: from the earlier pitch, linearly in pitch
-            inc = hz(glide_from + (pitch - glide_from) * t / gt) / rate
-        elif gt:
-            inc = hz(pitch) / rate
-            gt = 0
-        step = inc
-        if vib and vib["depth"] and t * 1000 >= vib["delay"]:  # vibrato: straight for the delay, then growing to full depth
-            on, rise = t - vib["delay"] / 1000, min(vib["delay"], VIB_RISE) / 1000
-            step = inc * 2 ** (vib["depth"] * (min(1.0, on / rise) if rise else 1.0) * math.sin(2 * math.pi * vib["rate"] * on) / 1200)
-        ph = (ph + step) % 1.0
-        if wave == "square" or wave == "pulse":
-            v = 1.0 if ph < duty else -1.0
-        elif wave == "tri":
-            v = 4.0 * abs(ph - 0.5) - 1.0
-        elif wave == "saw":
-            v = 2.0 * ph - 1.0
-        else:
-            v = rnd.uniform(-1.0, 1.0)
-        if i < n_on:  # the envelope: attack, then a decay towards sustain (or held)
-            a = min(1.0, t / att) if att else 1.0
-            a *= (sus + (1 - sus) * math.exp(-t / dec)) if dec else sus
-            held = a
-        else:
-            a = held * (1 - (i - n_on) / max(1, n - n_on))
-        out[i] = v * a
+def _ramp(v0, v1, n):
+    """n gains from v0 to v1, exponentially."""
+    k = (v1 / v0) ** (1 / max(1, n))
+    return list(itertools.accumulate(itertools.repeat(k, max(0, n - 1)), operator.mul, initial=v0))
+
+
+def _fall(tau, rate):
+    """1 falling towards 0 with time constant tau (Web Audio's setTargetAtTime), as far as it can be heard (-60 dB)."""
+    n = max(1, int(7 * tau * rate))
+    return _ramp(1.0, math.exp(-n / (tau * rate)), n)
+
+
+def _coefs(kind, f, q, rate):
+    """A Web Audio BiquadFilterNode's coefficients (b0, b1, b2, a1, a2)."""
+    w = 2 * math.pi * min(f, rate * 0.499) / rate
+    c, a = math.cos(w), math.sin(w) / 2 / (q if kind == "bandpass" else 10 ** (q / 20))  # only a bandpass's Q isn't in dB
+    b0, b1, b2 = {"lowpass": ((1 - c) / 2, 1 - c, (1 - c) / 2), "highpass": ((1 + c) / 2, -1 - c, (1 + c) / 2), "bandpass": (a, 0, -a)}[kind]
+    return b0 / (1 + a), b1 / (1 + a), b2 / (1 + a), -2 * c / (1 + a), (1 - a) / (1 + a)
+
+
+def _biquad(xs, coefs):
+    """Samples through a filter. coefs: one set of coefficients per 32 samples, the last one kept."""
+    xs, coefs, z1, z2 = iter(xs), iter(coefs), 0.0, 0.0
+    b0, b1, b2, a1, a2 = next(coefs)
+    while True:
+        out = []
+        for x in itertools.islice(xs, 32):
+            y = b0 * x + z1
+            z1 = b1 * x - a1 * y + z2
+            z2 = b2 * x - a2 * y
+            out.append(y)
+        if not out:
+            return
+        yield from out
+        b0, b1, b2, a1, a2 = next(coefs, (b0, b1, b2, a1, a2))
+
+
+@functools.lru_cache(None)
+def _turns(n):
+    return [cmath.rect(1, math.pi * k / n) for k in range(n)]
+
+
+def _ifft(x, n):
+    """The inverse Fourier transform, n long, of x and zeros after it (the shorter x is, the fewer rounds it takes)."""
+    if len(x) == 1:
+        return x * n
+    n //= 2
+    even, odd = _ifft(x[::2], n), list(map(operator.mul, _ifft(x[1::2], n), _turns(n)))
+    return [*map(operator.add, even, odd), *map(operator.sub, even, odd)]
+
+
+def _harmonics(w, f, rate):
+    """The amplitudes of a waveform's harmonics 1, 2, 3... at f Hz, as far as they can be heard."""
+    top = int(min(rate * 0.49, 18000) / f)
+    if w == "square":  # (a band-limited square or saw overshoots; browsers scale it back to a peak of 1)
+        return [h % 2 * 4 / math.pi / h / 1.179 for h in range(1, top + 1)]
+    if w == "saw":
+        return [(-1) ** (h + 1) * 2 / math.pi / h / 1.179 for h in range(1, top + 1)]
+    if w == "tri":
+        return [math.sin(math.pi * h / 2) * 8 / (math.pi * h) ** 2 for h in range(1, top + 1)]
+    return [1.0][:top] if w == "sine" else [a / _peak(w) for a in w[:top]]
+
+
+@functools.lru_cache(None)
+def _peak(w):
+    return max(map(abs, _table(w, 1, 1, None)))
+
+
+def _table(amps, f, rate, coefs, fine=8):
+    """One cycle of a wave (a power of 2 long) from its harmonics' amplitudes, heard through a filter if there is one.
+    fine: how closely it's drawn. The tables are read at the nearest point, and a coarse one hisses at a moving pitch."""
+    n = 64
+    while n <= len(amps):
+        n *= 2
+    x = [0j] * n
+    for h, a in enumerate(amps, 1):
+        if a and coefs:
+            b0, b1, b2, a1, a2 = coefs
+            z = cmath.rect(1, -2 * math.pi * h * f / rate)
+            a = a * (b0 + z * (b1 + z * b2)) / (1 + z * (a1 + z * a2))
+        x[h] = a
+    return [v.imag for v in _ifft(x, n * fine)]
+
+
+@functools.lru_cache(None)
+def _noise(rate):
+    """Two seconds of noise, the player's own (its noiseBuffer), number for number."""
+    seed, out = 12345, []
+    for _ in range(rate * 2):
+        seed = int(seed * 1103515245.0 + 12345) & 0x7FFFFFFF  # (in floating point, as JavaScript does it)
+        out.append(seed / 0x3FFFFFFF - 1)
     return out
 
 
-def _exp_env(points, rate, n):
-    """A gain curve from Web Audio-style events: [(time, value, 'set' | 'exp')], held after the last one."""
-    import math
-    out = [0.0] * n
-    pts = sorted(points, key=lambda p: p[0])
-    j, v0, t0 = 0, pts[0][1], 0.0
-    for i in range(n):
-        t = i / rate
-        while j < len(pts) and pts[j][0] <= t:
-            v0, t0 = pts[j][1], pts[j][0]
-            j += 1
-        if j < len(pts) and pts[j][2] == "exp":
-            t1, v1 = pts[j][0], pts[j][1]
-            out[i] = v0 * (v1 / v0) ** ((t - t0) / (t1 - t0))
+def _steady(table, step, phase):
+    """A table played at a fixed pitch, without end: a stretch that holds a whole number of cycles, repeated."""
+    cycles = fractions.Fraction(step).limit_denominator(2048)
+    n, size, step = cycles.denominator, len(table), float(cycles) * len(table)
+    at, table = [(phase * size + i * step) % size for i in range(n)], table + table[:2]  # (read between its points)
+    return itertools.cycle([table[int(x)] + (table[int(x) + 1] - table[int(x)]) * (x % 1) for x in at])
+
+
+def _moving(tables, step, phase, moves):
+    """Tables played at a moving pitch. moves: (samples, times the pitch, which table) stretches."""
+    pos, k, mask = int(phase * len(tables[0]) * 65536), len(tables[0]) * 65536 * step, len(tables[0]) - 1
+    for n, mult, i in moves:
+        table, s = tables[i], int(k * mult)
+        yield from [table[p >> 16 & mask] for p in range(pos, pos + n * s, s)]
+        pos += n * s
+
+
+def _fm(fm, step, mod_step, phase, level, rate, moves, follow):
+    """A sine whose phase another sine pushes back and forth (fm: its pitch ratio, how hard, how fast that fades).
+    follow: whether the pushing sine moves with the pitch (in vibrato it does, so the tone stays the same)."""
+    ratio, index, fall = fm
+    w, start, tau, wave = 2 * math.pi * step, phase * ratio % 1, 2 * math.pi, _table([1.0], 1, 1, None)
+    first = tau * phase + index / ratio * math.cos(tau * start)
+    depth = itertools.chain([index / ratio * (0.15 + 0.85 * v) for v in _fall(fall / 3, rate)], itertools.repeat(index / ratio * 0.15))
+    push, turns = _steady(wave, mod_step * ratio, start + 0.25), itertools.count(first, w)
+    if moves:
+        ks, again = itertools.tee(k for n, k, _ in moves for k in (k,) * n)
+        k0 = 1 if follow else next(itertools.tee(again)[1])
+        first += (k0 - 1) * index / ratio * math.cos(tau * start)
+        turns = itertools.accumulate(map(w.__mul__, ks), initial=first)
+        if follow:
+            turns, x = itertools.tee(turns)
+            pace = ratio * mod_step / step  # (without the layer's own detuning)
+            push = (math.cos(pace * (v - first) + tau * start) for v in x)
         else:
-            out[i] = v0
-    return out
+            depth = map(operator.mul, depth, again)
+    return map(level.__mul__, map(math.sin, map(operator.sub, turns, map(operator.mul, depth, push))))
 
 
-def _env_gain(peak, decay, rate, n, attack=0.001):
-    """The reference synth's envGain: 0.0001 up to `peak` over `attack`, then down to 0.0001 over `decay`."""
-    return _exp_env([(0, 0.0001, "set"), (attack, peak, "exp"), (attack + decay, 0.0001, "exp")], rate, n)
+def _lfo(hz, rate, fn):
+    """One cycle of fn(sine), repeated."""
+    n = max(1, round(rate / hz))
+    return itertools.cycle([fn(math.sin(2 * math.pi * i / n)) for i in range(n)])
 
 
-def _biquad(x, kind, freq, rate, q=1.0):
-    """A Web Audio BiquadFilterNode (highpass or bandpass), by the Web Audio spec's formulas."""
-    import math
-    w = 2 * math.pi * min(freq, rate / 2 * 0.999) / rate
-    cw, sw = math.cos(w), math.sin(w)
-    if kind == "highpass":
-        a = sw / (2 * 10 ** (q / 20))  # Web Audio reads a highpass's Q in dB
-        b0, b1, b2 = (1 + cw) / 2, -(1 + cw), (1 + cw) / 2
-    else:  # bandpass, 0 dB at the centre
-        a = sw / (2 * q)
-        b0, b1, b2 = a, 0.0, -a
-    a0, a1, a2 = 1 + a, -2 * cw, 1 - a
-    b0, b1, b2, a1, a2 = b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
-    y, x1, x2, y1, y2 = [0.0] * len(x), 0.0, 0.0, 0.0, 0.0
-    for i, v in enumerate(x):
-        o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        x2, x1, y2, y1 = x1, v, y1, o
-        y[i] = o
-    return y
+def _note_samples(prog, pitch, dur, rate, phase=0.0, glide_from=None, arp=None, vib=None):
+    """One note as sq1-player.js's voiceNote plays it, release and all: an array of floats."""
+    add, mul, chain, repeat = operator.add, operator.mul, itertools.chain, itertools.repeat
+    R = RECIPES[prog]
+    get, freq = R.get, 440 * 2 ** ((pitch - 69) / 12)
+    a, d, s, r = get("a", 0.005), get("d", 0.3), get("s", 0.8), get("r", 0.1)
+    n_on = int((dur if "rev" in R else max(0.03, dur - min(0.02, dur * 0.1))) * rate)
 
+    # the envelope: attack, decay towards the sustain level, release
+    if "rev" in R:
+        env = _ramp(0.0001, 1.0, n_on)
+    else:
+        n_a = max(1, int(a * rate))
+        env = [i / n_a for i in range(min(n_a, n_on))]
+        env += [s + (1 - s) * v for v in _fall(d / 3, rate)[:n_on - len(env)]] if s < 1 else []
+    held = n_on - len(env)  # decayed: at the sustain level, or silent and done
+    last = s if held > 0 else env[-1]
+    tail = [v * last for v in _fall(0.01 if "rev" in R else r / 3, rate)] if last > 0.0003 else []
+    n = n_on + len(tail) if tail else len(env)
+    env = chain(env, repeat(s, held), tail)
 
-def _osc(shape, freqs, rate):
-    """A band-limited oscillator (sine, triangle or square) following a per-sample frequency list."""
-    import math
-    out, ph, nyq = [0.0] * len(freqs), 0.0, rate / 2
-    for i, f in enumerate(freqs):
-        ph += f / rate
-        x = 2 * math.pi * ph
-        if shape == "sine":
-            out[i] = math.sin(x)
+    # pitch: steady (None), or stretches of 32 samples that each have their own
+    moves, det = None, 1  # det: whether the layers keep their detuning (a bend ends with them in tune)
+    step_n = max(1, round(arp[0] / 1000 * rate)) if arp else 0
+    cents = None
+    if arp:
+        cents = lambda t: 0  # (the steps are in moves, below)
+    elif glide_from is not None and glide_from != pitch:
+        gt = min(GLIDE_MAX, GLIDE_SEC + GLIDE_PER * abs(pitch - glide_from), dur / 2)
+        cents = lambda t: (glide_from - pitch) * 100 * max(0, 1 - t / gt)
+    elif "bend" in R:
+        cents, det = lambda t: R["bend"][0] * 100 * math.exp(-3 * t / R["bend"][1]), 0
+    if vib:  # the song's own vibrato replaces the instrument's
+        wait, depth, hz = vib.get("delay", 0) / 1000, vib["depth"], vib.get("rate", 0)
+        rise = min(wait, VIB_RISE / 1000)
+    else:
+        hz, depth, rise = get("vib", (5, 0, 0))
+        wait, rise = 0, rise + 0.05
+    if cents or depth:
+        def moves():
+            i = 0
+            while i < n:
+                t = (i + 16) / rate
+                c = cents(t) if cents else 0
+                if depth and t > wait:
+                    c += depth * min(1, (t - wait) / rise if rise else 1) * math.sin(2 * math.pi * hz * (t - wait))
+                j = i // step_n % len(arp[1]) if arp else 0
+                m = min(32, step_n - i % step_n) if arp else 32  # (a step starts on its own sample)
+                yield m, 2 ** (c / 1200 + (arp[1][j] / 12 if arp else 0)), j
+                i += m
+
+    # the filter: worked into the waves where it stands still, run sample by sample where a resonance moves or a fast
+    # arp jumps (a wave with its filter worked in clicks at each jump)
+    kind, coefs, fade, sweep = "bandpass" if "bp" in R else "lowpass", [None], None, None
+    if "lp" in R:
+        q, ft, fe = get("q", 1 if "bp" in R else 0.7), get("ft", 0.2), get("fe", 0)
+        cut = min(16000, freq * R["lp"] + (0 if "bp" in R else 300))
+        top = min(18000, cut * (1 + fe))
+        coefs = [_coefs(kind, cut, q, rate)]
+        if fe > 0 and ft < 0.4 and q <= 1:  # a quick sweep is a fade from a bright filter to the dark one
+            fade = _fall(ft / 3, rate)[:n]
+            coefs.append(_coefs(kind, top, q, rate))
+        elif fe:
+            sweep = [_coefs(kind, cut + (top - cut) * math.exp(-3 * i * 32 / rate / ft), q, rate) for i in range(int(min(n / rate, 2.5 * ft) * rate / 32) + 1)]
+            coefs = [None]
+
+    # the sources
+    layers = ((1, 1, 0),) + get("st", ())
+    total, parts, brights = sum(x[1] for x in layers), [], []
+    for ratio, level, cts in layers:
+        f = freq * ratio * 2 ** (cts * det / 1200)
+        if "noise" in R:
+            break
+        if "fm" in R:
+            parts.append(_fm(R["fm"], f / rate, freq * ratio / rate, phase * ratio, level / total, rate, moves and moves(), vib))
             continue
-        v, h = 0.0, 1
-        while h * f < nyq:
-            if shape == "square":
-                v += math.sin(h * x) / h
-            else:  # triangle
-                v += (-1) ** ((h - 1) // 2) * math.sin(h * x) / (h * h)
-            h += 2
-        out[i] = v * (4 / math.pi if shape == "square" else 8 / math.pi ** 2)
-    if shape == "square":  # as browsers do, a band-limited square is scaled so its ripple peaks at 1
-        top = max(map(abs, out), default=0) or 1
-        out = [v / top for v in out]
+        offs = arp[1] if arp and moves else [0]
+        for co in [None] if arp else coefs:
+            tabs = []
+            for o in offs:
+                fo = f * 2 ** (o / 12)
+                tabs.append([v * level / total for v in _table(_harmonics(R["w"], fo, rate), fo, rate, co, 64 if moves else 8)])
+            size = max(map(len, tabs))
+            tabs = [t if len(t) == size else [t[i * len(t) // size] for i in range(size)] for t in tabs]
+            src = _moving(tabs, f / rate, phase * ratio % 1, moves()) if moves else _steady(tabs[0], f / rate, phase * ratio % 1)
+            (brights if co and co is not coefs[0] else parts).append(src)
+    if "noise" in R:
+        parts = [_biquad(itertools.cycle(_noise(rate)), coefs)]
+    raw, parts = (parts, []) if arp and coefs[0] and "noise" not in R else ([], parts)  # what still has to go through the filter
+    if "pc" in R:  # a short partial at the start
+        ratio, level, fall = R["pc"]
+        w = 2 * math.pi * freq * ratio / rate
+        raw.append(chain([level * v * math.sin(w * i) for i, v in enumerate(_fall(fall / 3, rate))], repeat(0.0)))
+    if "nz" in R:  # breath or pick noise around the note, fading out with it
+        level, fall, ratio = R["nz"]
+        loud = chain([level * (0.35 + 0.65 * v) for v in _fall(fall / 3, rate)], repeat(level * 0.35))
+        loud = list(itertools.islice(loud, n_on))
+        loud = chain(loud, [loud[-1] * v for v in _fall(r / 3, rate)], repeat(0.0))
+        raw.append(map(mul, _biquad(itertools.cycle(_noise(rate)), [_coefs("bandpass", min(15000, freq * ratio), 0.8, rate)]), loud))
+    if raw:
+        for layer, co, x in zip((parts, brights), coefs, itertools.tee(_sum(raw), len(coefs))):
+            layer.append(_biquad(x, [co]) if co else x)
+    out = _sum(parts)
+    if fade:
+        out = map(lambda dark, light, k: dark + (light - dark) * k, out, _sum(brights), chain(fade, repeat(0.0)))
+    if sweep:
+        out = _biquad(out, sweep)
+    if "dr" in R:
+        k, norm, tanh = R["dr"], math.tanh(R["dr"]), math.tanh
+        out = (tanh(k * max(-1.0, min(1.0, x))) / norm for x in out)
+    if "trem" in R:
+        beat, amount = R["trem"]
+        out = map(mul, out, _lfo(beat, rate, lambda v: 1 - amount / 2 + v * amount / 2))
+    out = array.array("f", itertools.islice(map(mul, out, map(R["l"].__mul__, env)), n))
+    if "echo" in R:
+        gap, dry = int((R["echo"][0] + 0.0029) * rate), out  # (browsers add an audio block to a feedback delay)
+        out = out + array.array("f", bytes(4 * 6 * gap))
+        for i in range(1, 7):
+            _mix(out, _scaled(dry, R["echo"][1] ** i), i * gap)
     return out
 
 
-def _drum_samples(k, rate, rnd):
-    """One kit sound (0 kick ... 7 crash), as floats: the reference synth's recipes (drumHit in sq1-player.js),
-    worked out sample by sample, so the drums sound the same here as in the reference player."""
-    lens = [0.36, 0.22, 0.1, 0.35, 0.26, 0.13, 0.13, 1.15]
-    n = int(lens[k] * rate)
-    t = [i / rate for i in range(n)]
-    noise = lambda: [rnd.uniform(-1, 1) for _ in range(n)]
-    ramp = lambda f0, f1, d: [f0 * (f1 / f0) ** min(1.0, s / d) for s in t]  # an exponential frequency ramp
-    mul = lambda a, b: [x * y for x, y in zip(a, b)]
-    if k == 0:  # kick: a sine falling from 150 to 45 Hz
-        return mul(_osc("sine", ramp(150, 45, 0.12), rate), _env_gain(0.9, 0.3, rate, n))
-    if k == 1:  # snare: high-passed noise plus a short falling triangle
-        a = mul(_biquad(noise(), "highpass", 1200, rate), _env_gain(0.42, 0.16, rate, n))
-        b = mul(_osc("triangle", ramp(220, 160, 0.05), rate), _env_gain(0.32, 0.07, rate, n))
-        return [x + y for x, y in zip(a, b)]
-    if k in (2, 3):  # hats: bright noise, short or long
-        return mul(_biquad(noise(), "highpass", 7000, rate), _env_gain(0.26, 0.045 if k == 2 else 0.3, rate, n))
-    if k == 4:  # clap: three quick bursts of band-passed noise, then a tail
-        ev = [(0, 0.0001, "set")]
-        for dt in (0, 0.011, 0.022):
-            ev += [(dt, 0.5, "set"), (dt + 0.009, 0.06, "exp")]
-        ev += [(0.031, 0.4, "set"), (0.2, 0.0001, "exp")]
-        return mul(_biquad(noise(), "bandpass", 1400, rate, 1.2), _exp_env(ev, rate, n))
-    if k in (5, 6):  # blocks: square blips a fifth apart, band-passed
-        fr = 392 if k == 5 else 587
-        return mul(_biquad(_osc("square", ramp(fr * 1.06, fr, 0.012), rate), "bandpass", fr * 1.5, rate, 1.4),
-                   _env_gain(0.55, 0.07, rate, n))
-    # crash: long washy noise
-    return mul(_biquad(noise(), "highpass", 4500, rate), _env_gain(0.28, 1.1, rate, n, 0.003))
+def _sum(parts):
+    return functools.reduce(lambda a, b: map(operator.add, a, b), parts)
 
 
-def render_audio(song, rate=RENDER_RATE, passes=1):
-    """The song as audio: a list of floats (-1..1), mono, `passes` times through (loop it only if loops(song)), plus
-    RENDER_TAIL seconds for the last notes. Turned down if it would clip, never up."""
-    import random
-    rnd = random.Random(1)
+def _scaled(samples, gain):
+    return array.array("f", map(gain.__mul__, samples))
+
+
+def _mix(buf, samples, at):
+    """Adds samples to buf from index `at`, making room if they run past its end."""
+    if at + len(samples) > len(buf):
+        buf.frombytes(bytes(4 * (at + len(samples) - len(buf))))
+    end = at + len(samples)
+    buf[at:end] = array.array("f", map(operator.add, buf[at:end], samples))
+
+
+def _drum_samples(k, rate):
+    """One kit sound (0 kick ... 7 crash), as sq1-player.js's drumHit plays it."""
+    mul = operator.mul
+    env = lambda peak, decay, attack=0.001: _ramp(0.0001, peak, int(attack * rate)) + _ramp(peak, 0.0001, int(decay * rate))
+    noise = lambda kind, f, q=0: _biquad(_noise(rate), [_coefs(kind, f, q, rate)])
+
+    def tone(w, f0, f1, d):  # a wave falling from f0 to f1 Hz over d seconds
+        moves = ((1, m, 0) for m in itertools.chain(_ramp(f0 / f1, 1.0, int(d * rate)), itertools.repeat(1.0)))
+        return _moving([_table(_harmonics(w, f0, rate), f1, rate, None, 64)], f1 / rate, 0, moves)
+
+    if k == 0:
+        out = map(mul, tone("sine", 150, 45, 0.12), env(0.9, 0.3))
+    elif k == 1:
+        a = map(mul, noise("highpass", 1200), env(0.42, 0.16))
+        b = map(mul, tone("tri", 220, 160, 0.05), env(0.32, 0.07) + [0.0] * rate)
+        out = map(operator.add, a, b)
+    elif k == 4:  # clap: three quick bursts and a tail
+        bursts = [v for n in (0.011, 0.011, 0.009) for v in (_ramp(0.5, 0.06, int(0.009 * rate)) + [0.06] * rate)[:int(n * rate)]]
+        out = map(mul, noise("bandpass", 1400, 1.2), bursts + _ramp(0.4, 0.0001, int(0.169 * rate)))
+    elif k in (5, 6):
+        f = 392 if k == 5 else 587
+        out = map(mul, _biquad(tone("square", f * 1.06, f, 0.012), [_coefs("bandpass", f * 1.5, 1.4, rate)]), env(0.55, 0.07))
+    else:
+        f, *shape = {2: (7000, 0.26, 0.045), 3: (7000, 0.26, 0.3), 7: (4500, 0.28, 1.1, 0.003)}[k]
+        out = map(mul, noise("highpass", f), env(*shape))
+    return array.array("f", out)
+
+
+def render_audio(song, rate=RENDER_RATE, passes=1, should_stop=None):
+    """The song as audio: an array of floats (-1..1), mono, `passes` times through (loop it only if loops(song)), plus
+    the time the last notes take to ring out. Turned down if it would be too loud, never up. should_stop: called
+    between notes; when it returns True, the render ends there and returns None."""
     step = 60 / song["bpm"] / song["spq"]
     total = song_length(song)
     s0 = swung_step(song, 0)
     at = lambda st: (swung_step(song, st) - s0) * step  # a stored step's time in seconds, from the first step
-    pass_sec = at(total)
-    buf = [0.0] * (int((pass_sec * passes + RENDER_TAIL) * rate) + 1)
+    voices = [0.0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625, 0.5625]  # where in the wave each voice starts
 
-    def add(samples, t, gain):
-        i0 = int(t * rate)
-        for j, v in enumerate(samples[:len(buf) - i0]):
-            buf[i0 + j] += v * gain
-
-    # the mix: as the reference synth, a voice group counts as one part sharing its level, and with more than two
-    # parts the voices together are scaled by sqrt(2 / parts); drums on their own bus at half level
+    # the mix: a voice group counts as one part sharing its level, and with more than two parts the voices together are
+    # scaled by sqrt(2 / parts); drums are at half level
     parts = play_parts(song)
-    groups = song.get("groups") or []
-    grouped = {k: ks for ks in groups for k in ks}
-    on = [k for k, v in enumerate(parts) if v["notes"]]
-    n_parts = len({tuple(grouped[k]) if k in grouped else (k,) for k in on})
+    grouped = {k: ks for ks in song.get("groups") or [] for k in ks}
+    n_parts = len({tuple(grouped.get(k, (k,))) for k, v in enumerate(parts) if v["notes"]})
     bus = (2 / n_parts) ** 0.5 if n_parts > 2 else 1.0
+    todo = []  # (what to play: the arguments of _note_samples or a kit sound, when, how loud)
     for k, v in enumerate(parts):
-        if not v["notes"]:
-            continue
         g = grouped.get(k)
-        share = 1.0 if not g or song["parts"][g[0]].get("fast") else 1 / len([x for x in g if song["parts"][x]["notes"]]) ** 0.5
-        gain = 0.3 * bus * share * level_gain(v.get("level"))
-        froms = glide_froms(v)
-        for p_i in range(passes):
-            off = p_i * pass_sec
-            for n, fr in zip(v["notes"], froms):
-                s, l, p = n[0], n[1], n[2]
-                arp = n[3] if len(n) > 3 else None
-                add(_note_samples(v["voice"], p, at(s + l) - at(s), rate, fr if (p_i or s) else None, arp, rnd, v.get("vib")), off + at(s), gain)
-    kit = {}
-    dgain = 0.5 * level_gain(song["drums"].get("level"))
-    for p_i in range(passes):
-        for st, k, soft in drum_events(song, total):
-            if k not in kit:
-                kit[k] = _drum_samples(k, rate, rnd)
-            add(kit[k], p_i * pass_sec + at(st), dgain * (SOFT_GAIN if soft else 1.0))
-    peak = max((abs(x) for x in buf), default=0)
-    if peak > 0.95:
-        buf = [x * 0.95 / peak for x in buf]
-    return buf
+        share = 1.0 if not g or song["parts"][g[0]].get("fast") else 1 / max(1, len([x for x in g if song["parts"][x]["notes"]])) ** 0.5
+        vib = tuple((v.get("vib") or {}).items())
+        for n, fr in zip(v["notes"], glide_froms(v)):
+            arp = (n[3][0], tuple(n[3][1])) if len(n) > 3 else None
+            what = (v["voice"], n[2], round(at(n[0] + n[1]) - at(n[0]), 6), rate, voices[k], fr, arp, vib)
+            todo.append((what, at(n[0]), bus * share * level_gain(v.get("level"))))
+    for st, k, soft in drum_events(song, total):
+        todo.append((k, at(st), 0.5 * level_gain(song["drums"].get("level")) * (SOFT_GAIN if soft else 1.0)))
+
+    # the same note or hit is worked out once and kept until its last use
+    left, made = Counter((what, gain) for what, _, gain in todo), {}
+    pass_n = int(at(total) * rate)
+    buf = array.array("f", bytes(4 * pass_n))
+    for what, t, gain in todo:
+        if should_stop and should_stop():
+            return None
+        key = what, gain
+        if key not in made:
+            made[key] = _scaled(_drum_samples(what, rate) if isinstance(what, int) else _note_samples(*what[:7], dict(what[7])), gain)
+        _mix(buf, made[key], int(t * rate))
+        left[key] -= 1
+        if not left[key]:
+            del made[key]
+    once = buf
+    for p in range(1, passes):
+        if p == 1:
+            buf = buf[:]
+        _mix(buf, once, int(at(total) * p * rate))
+    # as in the player: 1.4 times the parts' sum, and never over 0.8
+    gain = min(1.4, 0.8 / max(max(buf, default=0), -min(buf, default=0), 1e-9))
+    return _scaled(buf, gain)
 
 
 def write_wav(path, samples, rate=RENDER_RATE):
     """Samples (floats, -1..1) as a 16-bit mono WAV."""
-    import array, sys, wave
+    import sys, wave
     a = array.array("h", (max(-32767, min(32767, int(x * 32767))) for x in samples))
     if sys.byteorder == "big":
         a.byteswap()
@@ -2636,7 +2930,7 @@ def main(argv=None):
     p.add_argument("--dump", action="store_true")
     p.set_defaults(func=cmd_decode)
 
-    p = sub.add_parser("render", help="render a sequence to a WAV (a small chip-style synth, no dependencies)")
+    p = sub.add_parser("render", help="render a sequence to a WAV (sounds like the editor; no dependencies)")
     p.add_argument("payload", help='"sq1:..." text, hex, or a .bin file')
     p.add_argument("-o", "--output", default="decoded.wav")
     p.add_argument("--rate", type=int, default=RENDER_RATE, help=f"sample rate (default {RENDER_RATE})")

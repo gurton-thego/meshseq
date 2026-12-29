@@ -11056,7 +11056,7 @@ function drumHit(c0, out, k, t) {
     const n = noiseSrc(c), f = filt(c, "bandpass", 1400, 1.2), g = c.createGain();
     g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);
     for (const dt of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.5, t + dt); g.gain.exponentialRampToValueAtTime(0.06, t + dt + 0.009); }
-    g.gain.setValueAtTime(0.4, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    g.gain.setValueAtTime(0.4, t + 0.022 + 0.009); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); // (added up as the last burst's end is: t + 0.031 can round to just before it, which cuts the tail)
     n.connect(f); f.connect(g); g.connect(out); run(n, 0.21);
   } else if (k === 5 || k === 6) { // blocks: short synthetic blips, a fifth apart, for woodblock, rim, clave or cowbell parts (GM 77 and 76 in a .mid)
     const fr = k === 5 ? 392 : 587, o = c.createOscillator(), f = filt(c, "bandpass", fr * 1.5, 1.4);
